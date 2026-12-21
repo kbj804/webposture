@@ -3,17 +3,20 @@ from __future__ import annotations
 import ipaddress
 import socket
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from naecheck.models import Observation, RequestRecord
 from naecheck.ownership.dns_verify import DnsLookupError
 from naecheck.ownership.domain import parse_target
 from naecheck.ownership.guard import VerifiedTarget, require_verified
 from naecheck.ownership.store import HOME_ENV, DomainStore
 from naecheck.probes.http import HttpExchange, HttpObservation
+from naecheck.probes.tls_cert import CertObservation
+from naecheck.probes.tls_hello import TlsHelloObservation
 
 NOW = datetime(2027, 1, 4, 1, 30, tzinfo=UTC)
 
@@ -100,3 +103,67 @@ def page(
 ) -> HttpObservation:
     """Observation whose final HTTPS response carries ``headers``."""
     return HttpObservation(host="example.com", secure=[exchange(status, headers)], **extra)
+
+
+class StaticProbe:
+    """A probe that returns a prepared observation. Still only runs through the gate."""
+
+    def __init__(self, name: str, data: HttpObservation | TlsHelloObservation | CertObservation):
+        self.name = name
+        self._data = data
+
+    def run(self, target: VerifiedTarget) -> Observation:
+        return Observation(probe=self.name, data=self._data.model_dump(mode="json"))
+
+
+def good_hello(**overrides: Any) -> TlsHelloObservation:
+    """A server with TLS 1.2 and 1.3 only and a preferred hybrid group."""
+    values: dict[str, Any] = {
+        "host": "example.com",
+        "address": PUBLIC_ADDRESS,
+        "versions": {"TLS 1.3": True, "TLS 1.2": True, "TLS 1.1": False, "TLS 1.0": False},
+        "weak_suites": [],
+        "rsa_key_exchange": [],
+        "retry_works": True,
+        "groups": {
+            "x25519": True,
+            "secp256r1": True,
+            "secp384r1": False,
+            "X25519MLKEM768": True,
+            "SecP256r1MLKEM768": False,
+            "SecP384r1MLKEM1024": False,
+        },
+        "preferred_group": "X25519MLKEM768",
+        "preference_offered": ["X25519MLKEM768", "x25519", "secp256r1", "secp384r1"],
+        "requests": [
+            RequestRecord(
+                method="TLS",
+                url="example.com:443 ClientHello (TLS 1.3)",
+                address=PUBLIC_ADDRESS,
+                result="HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, X25519MLKEM768)",
+            )
+        ],
+    }
+    values.update(overrides)
+    return TlsHelloObservation(**values)
+
+
+def good_cert(**overrides: Any) -> CertObservation:
+    """A trusted 90-day ECDSA certificate."""
+    values: dict[str, Any] = {
+        "host": "example.com",
+        "address": PUBLIC_ADDRESS,
+        "verified": True,
+        "negotiated_version": "TLSv1.3",
+        "subject": "example.com",
+        "issuer": "Example CA",
+        "names": ["example.com"],
+        "not_before": NOW - timedelta(days=10),
+        "not_after": NOW + timedelta(days=80),
+        "key_type": "ECDSA",
+        "key_bits": 256,
+        "curve": "secp256r1",
+        "signature_algorithm": "ecdsa-with-SHA256",
+    }
+    values.update(overrides)
+    return CertObservation(**values)

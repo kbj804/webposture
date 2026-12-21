@@ -5,6 +5,7 @@
 # - note: 적용하기 전에 알아 둘 점.
 #
 # 상태: 초판. nginx 예시만 있다. Apache와 Caddy 예시는 M3에서 넣는다.
+# nginx 지시어는 nginx 공식 문서의 이름을 따른다.
 version: 0.1-draft
 items:
   https_redirect:
@@ -17,6 +18,37 @@ items:
           return 301 https://$host$request_uri;
       }
     note: server_name은 내 도메인으로 바꾸세요.
+  tls_protocols:
+    action: TLS 1.0과 1.1을 끄고 TLS 1.2와 1.3만 받으세요.
+    nginx: |
+      ssl_protocols TLSv1.2 TLSv1.3;
+    note: >-
+      TLS 1.3은 nginx 1.13 이상과 OpenSSL 1.1.1 이상에서 쓸 수 있어요.
+      CDN이나 로드밸런서를 쓰면 그쪽 설정에서 최소 TLS 버전을 올리세요.
+  tls_weak_suites:
+    action: RC4, DES, 3DES, NULL, EXPORT 스위트를 끄고 AEAD 스위트만 남기세요.
+    nginx: |
+      ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+      ssl_prefer_server_ciphers off;
+    note: ssl_ciphers는 TLS 1.2 이하에만 적용돼요. TLS 1.3 스위트는 모두 안전해서 따로 줄이지 않아도 돼요.
+  tls_forward_secrecy:
+    action: RSA 키 교환 스위트를 끄고 ECDHE 키 교환 스위트만 남기세요.
+    nginx: |
+      ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+      ssl_prefer_server_ciphers off;
+    note: >-
+      RSA 키 교환은 서버 개인키가 나중에 유출되면 예전에 오간 통신까지 풀려요.
+      아주 오래된 클라이언트를 지원해야 한다면 접속 기록에서 실제로 쓰이는지 먼저 확인하세요.
+  cert_validity:
+    action: 브라우저가 받아들이는 인증서로 바꾸세요. 만료됐으면 갱신하고, 호스트 이름이 인증서에 들어 있는지와 중간 인증서까지 함께 보내는지 확인하세요.
+    nginx: |
+      # 서버 인증서와 중간 인증서를 이어 붙인 파일을 지정해요.
+      ssl_certificate     /etc/ssl/example.com/fullchain.pem;
+      ssl_certificate_key /etc/ssl/example.com/privkey.pem;
+    note: 만료를 막으려면 자동 갱신을 쓰세요. 유효기간이 짧은 인증서를 자동으로 갱신하면 나중에 알고리즘을 바꾸기도 쉬워요.
+  cert_key:
+    action: 인증서를 RSA 2048비트 이상이나 ECDSA P-256 이상의 키로 다시 발급받으세요.
+    note: 새 키를 만들어 인증서를 다시 발급받아야 해요. 기존 인증서의 키 길이는 바꿀 수 없어요.
   hsts:
     action: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두세요.
     nginx: |
@@ -68,3 +100,20 @@ items:
   cookie_samesite:
     action: 쿠키에 SameSite=Lax나 SameSite=Strict를 넣으세요.
     note: 다른 사이트에 넣어서 쓰는 기능 때문에 SameSite=None이 꼭 필요한 쿠키는 예외로 두고 이유를 기록하세요.
+  pqc_hybrid_groups:
+    action: >-
+      TLS 1.3 키 교환에 하이브리드 ML-KEM 그룹(X25519MLKEM768)을 켜세요.
+      OpenSSL 3.5 이상이 필요해요.
+    nginx: |
+      # OpenSSL 3.5 이상으로 빌드한 nginx는 이 줄이 없어도 하이브리드 그룹을 써요.
+      # ssl_ecdh_curve를 직접 적었다면 하이브리드 그룹이 빠지지 않게 맨 앞에 넣으세요.
+      ssl_protocols TLSv1.2 TLSv1.3;
+      ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+    note: >-
+      nginx -V 로 nginx가 어떤 OpenSSL로 빌드됐는지 확인하세요. 3.5보다 낮으면 위 설정에서
+      오류가 나요. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보세요.
+  pqc_hybrid_preference:
+    action: 키 교환 그룹 목록에서 하이브리드 그룹을 기존 그룹보다 앞에 두세요.
+    nginx: |
+      ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+    note: 지금은 하이브리드 그룹을 지원하지만 기존 그룹을 먼저 골라요. 순서만 바꾸면 돼요.

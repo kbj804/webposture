@@ -1,0 +1,278 @@
+"""Verdicts of the checks that read the TLS probes, and the inputs of the readiness score."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from conftest import NOW, good_cert, good_hello
+
+from naecheck.checks import pqc, tls
+from naecheck.models import Status
+from naecheck.scan import evaluate_tls, pqc_inputs
+from naecheck.scoring.pqc_score import Grade, score
+
+PASS, FAIL, NA, UNKNOWN = Status.PASS, Status.FAIL, Status.NOT_APPLICABLE, Status.UNKNOWN
+
+NO_HYBRID = {
+    "x25519": True,
+    "secp256r1": True,
+    "secp384r1": True,
+    "X25519MLKEM768": False,
+    "SecP256r1MLKEM768": False,
+    "SecP384r1MLKEM1024": False,
+}
+UNREACHABLE: dict[str, Any] = {
+    "error": "연결을 거부했어요",
+    "versions": {},
+    "weak_suites": None,
+    "rsa_key_exchange": None,
+    "groups": {},
+    "preferred_group": None,
+    "retry_works": None,
+}
+
+
+def versions(
+    v13: bool | None, v12: bool | None, v11: bool | None, v10: bool | None
+) -> dict[str, Any]:
+    return {"versions": {"TLS 1.3": v13, "TLS 1.2": v12, "TLS 1.1": v11, "TLS 1.0": v10}}
+
+
+# --- TLS-02 ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("observed", "expected"),
+    [
+        (versions(True, True, False, False), PASS),
+        (versions(True, False, False, False), PASS),
+        (versions(True, True, True, False), FAIL),
+        (versions(True, True, False, True), FAIL),
+        (versions(False, True, False, False), FAIL),
+        (versions(True, True, None, False), UNKNOWN),
+        (versions(None, True, False, False), UNKNOWN),
+        # A known old version is a failure even when something else is unknown.
+        (versions(None, True, True, None), FAIL),
+    ],
+)
+def test_protocol_versions(observed: dict[str, Any], expected: Status) -> None:
+    cert = good_cert(negotiated_version="TLSv1.2")
+    assert tls.check_protocol_versions(good_hello(**observed), cert).status is expected
+
+
+def test_tls13_seen_in_an_ordinary_handshake_counts() -> None:
+    hello = good_hello(**versions(False, True, False, False))
+    assert tls.check_protocol_versions(hello, good_cert()).status is PASS
+    assert (
+        tls.check_protocol_versions(hello, good_cert(negotiated_version="TLSv1.2")).status is FAIL
+    )
+
+
+def test_ssl3_is_reported() -> None:
+    observed = versions(True, True, False, False)
+    observed["versions"]["SSL 3.0"] = True
+    finding = tls.check_protocol_versions(good_hello(**observed), good_cert())
+    assert finding.status is FAIL and "SSL 3.0" in finding.summary
+
+
+# --- TLS-03, TLS-04 ---------------------------------------------------------------------
+
+
+def test_weak_suites() -> None:
+    assert tls.check_weak_suites(good_hello()).status is PASS
+    assert tls.check_weak_suites(good_hello(weak_suites=None)).status is UNKNOWN
+    finding = tls.check_weak_suites(good_hello(weak_suites=["TLS_RSA_WITH_3DES_EDE_CBC_SHA"]))
+    assert finding.status is FAIL
+    assert "`TLS_RSA_WITH_3DES_EDE_CBC_SHA`" in finding.summary
+
+
+def test_forward_secrecy() -> None:
+    assert tls.check_forward_secrecy(good_hello()).status is PASS
+    assert tls.check_forward_secrecy(good_hello(rsa_key_exchange=None)).status is UNKNOWN
+    finding = tls.check_forward_secrecy(
+        good_hello(rsa_key_exchange=["TLS_RSA_WITH_AES_128_GCM_SHA256"])
+    )
+    assert finding.status is FAIL
+
+
+# --- TLS-05, TLS-06 ---------------------------------------------------------------------
+
+
+def test_valid_certificate_shows_expiry_in_kst() -> None:
+    # NOW is 2027-01-04 01:30 UTC. Eighty days later, 01:30 UTC is the 25th in Korea too.
+    finding = tls.check_certificate(good_cert(), NOW)
+    assert finding.status is PASS
+    assert "만료일 2027-03-25(80일 남음)" in finding.summary
+    assert "`Example CA`" in finding.summary
+    late = good_cert(not_after=NOW.replace(hour=16) + timedelta(days=1))
+    assert "만료일 2027-01-06" in tls.check_certificate(late, NOW).summary
+
+
+def test_refused_certificate() -> None:
+    cert = good_cert(verified=False, verify_code=10, verify_reason="인증서가 만료됐어요")
+    finding = tls.check_certificate(cert, NOW)
+    assert finding.status is FAIL and "인증서가 만료됐어요" in finding.summary
+
+
+def test_certificate_unknown_when_no_handshake_completed() -> None:
+    cert = good_cert(
+        verified=None, key_type=None, error="TLS 연결을 맺지 못해 인증서를 읽지 못했어요"
+    )
+    assert tls.check_certificate(cert, NOW).status is UNKNOWN
+    assert tls.check_certificate_key(cert).status is UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("key_type", "bits", "expected"),
+    [
+        ("RSA", 2048, PASS),
+        ("RSA", 4096, PASS),
+        ("RSA", 1024, FAIL),
+        ("ECDSA", 256, PASS),
+        ("ECDSA", 384, PASS),
+        ("ECDSA", 224, FAIL),
+        ("Ed25519", 256, PASS),
+        ("DSA", 2048, FAIL),
+        ("기타", None, UNKNOWN),
+    ],
+)
+def test_certificate_key(key_type: str, bits: int | None, expected: Status) -> None:
+    finding = tls.check_certificate_key(good_cert(key_type=key_type, key_bits=bits, curve=None))
+    assert finding.status is expected
+
+
+# --- PQC-01, PQC-02 ---------------------------------------------------------------------
+
+
+def test_hybrid_supported_and_preferred() -> None:
+    support = pqc.check_hybrid_support(good_hello(), good_cert())
+    assert support.status is PASS and "X25519MLKEM768" in support.summary
+    assert pqc.check_hybrid_preference(good_hello(), good_cert()).status is PASS
+
+
+def test_hybrid_supported_but_not_preferred() -> None:
+    hello = good_hello(preferred_group="x25519")
+    assert pqc.check_hybrid_support(hello, good_cert()).status is PASS
+    finding = pqc.check_hybrid_preference(hello, good_cert())
+    assert finding.status is FAIL and "`x25519`" in finding.summary
+
+
+def test_no_hybrid_group() -> None:
+    hello = good_hello(groups=NO_HYBRID, preferred_group=None)
+    support = pqc.check_hybrid_support(hello, good_cert())
+    assert support.status is FAIL
+    assert "x25519, secp256r1, secp384r1" in support.summary
+    # Preference is not a second failure for the same gap.
+    assert pqc.check_hybrid_preference(hello, good_cert()).status is NA
+
+
+def test_no_tls13_means_no_hybrid() -> None:
+    hello = good_hello(
+        **versions(False, True, False, False),
+        groups=dict.fromkeys(["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"], False),
+        preferred_group=None,
+        retry_works=False,
+    )
+    finding = pqc.check_hybrid_support(hello, good_cert(negotiated_version="TLSv1.2"))
+    assert finding.status is FAIL and "TLS 1.3을 지원하지 않아서" in finding.summary
+
+
+def test_server_that_does_not_answer_the_retry_method_is_unknown() -> None:
+    # An ordinary handshake negotiated TLS 1.3, but the empty-key-share hello got no retry.
+    hello = good_hello(
+        **versions(False, True, False, False),
+        groups=dict.fromkeys(NO_HYBRID, None),
+        preferred_group=None,
+        retry_works=False,
+    )
+    assert pqc.check_hybrid_support(hello, good_cert()).status is UNKNOWN
+    assert pqc.check_hybrid_preference(hello, good_cert()).status is UNKNOWN
+
+
+def test_preference_unknown_when_the_combined_hello_was_not_answered() -> None:
+    finding = pqc.check_hybrid_preference(good_hello(preferred_group=None), good_cert())
+    assert finding.status is UNKNOWN
+
+
+def test_everything_is_unknown_when_port_443_is_unreachable() -> None:
+    hello = good_hello(**UNREACHABLE)
+    cert = good_cert(verified=None, key_type=None, error="연결을 거부했어요", address=None)
+    findings = evaluate_tls(hello, cert, NOW)
+    assert [finding.id for finding in findings] == [
+        "TLS-02",
+        "TLS-03",
+        "TLS-04",
+        "TLS-05",
+        "TLS-06",
+        "PQC-01",
+        "PQC-02",
+    ]
+    assert {finding.status for finding in findings} == {UNKNOWN}
+    assert "연결을 거부했어요" in findings[0].summary
+
+
+# --- readiness score --------------------------------------------------------------------
+
+
+def readiness(hello: Any, cert: Any) -> tuple[int, Grade] | None:
+    key = tls.check_certificate_key(cert)
+    inputs = pqc_inputs(hello, cert, key)
+    if inputs is None:
+        return None
+    result = score(inputs)
+    return result.points, result.grade
+
+
+def test_score_of_a_fully_ready_server() -> None:
+    assert readiness(good_hello(), good_cert()) == (100, Grade.A)
+
+
+def test_score_without_hybrid_key_exchange_tops_out_at_fifty() -> None:
+    hello = good_hello(groups=NO_HYBRID, preferred_group=None)
+    assert readiness(hello, good_cert()) == (50, Grade.C)
+
+
+def test_score_of_a_legacy_server() -> None:
+    hello = good_hello(
+        **versions(False, True, True, True),
+        groups=dict.fromkeys(["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"], False),
+        preferred_group=None,
+        retry_works=False,
+        weak_suites=["TLS_RSA_WITH_3DES_EDE_CBC_SHA"],
+        rsa_key_exchange=["TLS_RSA_WITH_AES_128_CBC_SHA"],
+    )
+    cert = good_cert(
+        negotiated_version="TLSv1.2",
+        key_type="RSA",
+        key_bits=2048,
+        not_after=NOW + timedelta(days=355),
+    )
+    # Only the certificate key earns points: 5.
+    assert readiness(hello, cert) == (5, Grade.D)
+
+
+def test_score_hybrid_not_preferred_and_long_lived_certificate() -> None:
+    hello = good_hello(preferred_group="x25519")
+    cert = good_cert(not_after=NOW + timedelta(days=388))
+    assert readiness(hello, cert) == (80, Grade.B)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        versions(True, True, None, False),
+        {"weak_suites": None},
+        {"rsa_key_exchange": None},
+        {"preferred_group": None},
+        {"groups": dict.fromkeys(NO_HYBRID, None), "preferred_group": None},
+        UNREACHABLE,
+    ],
+)
+def test_no_score_when_an_input_is_unknown(overrides: dict[str, Any]) -> None:
+    assert readiness(good_hello(**overrides), good_cert()) is None
+
+
+def test_no_score_when_the_certificate_key_is_unknown() -> None:
+    assert readiness(good_hello(), good_cert(key_type=None, key_bits=None)) is None

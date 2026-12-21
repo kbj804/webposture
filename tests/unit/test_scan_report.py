@@ -9,13 +9,14 @@ from typing import Any
 
 import httpx
 import pytest
-from conftest import NOW, verified_target
+from conftest import NOW, StaticProbe, good_cert, good_hello, verified_target
 from typer.testing import CliRunner
 
 import naecheck.cli
 import naecheck.scan
 from naecheck import USER_AGENT, __version__
 from naecheck.audit import audit_path
+from naecheck.checks import load_checks
 from naecheck.cli import app
 from naecheck.exit_codes import ExitCode
 from naecheck.models import SCHEMA_VERSION, Report, Status
@@ -23,8 +24,10 @@ from naecheck.ownership.guard import VerifiedTarget
 from naecheck.ownership.store import DomainStore
 from naecheck.probes.http import HttpProbe
 from naecheck.probes.limits import RequestBudget
+from naecheck.probes.tls_cert import CertObservation
+from naecheck.probes.tls_hello import TlsHelloObservation
 from naecheck.report.render import cell, kst, render_json, render_markdown
-from naecheck.scan import ScanFailedError, run_scan
+from naecheck.scan import ProbeSet, ScanFailedError, run_scan
 
 runner = CliRunner()
 
@@ -68,9 +71,53 @@ def probe(handler: Any) -> HttpProbe:
     )
 
 
-def scan(store: DomainStore, handler: Any, host: str = "example.com") -> Report:
+def probe_set(
+    handler: Any,
+    hello: TlsHelloObservation | None = None,
+    cert: CertObservation | None = None,
+) -> ProbeSet:
+    """A real HTTP probe on an in-memory transport, and prepared TLS observations."""
+    return ProbeSet(
+        http=probe(handler),
+        tls_hello=StaticProbe("tls_hello", hello or good_hello()),
+        tls_cert=StaticProbe("tls_cert", cert or good_cert()),
+    )
+
+
+NO_TLS = good_hello(
+    error="연결 시간이 초과됐어요",
+    versions={},
+    weak_suites=None,
+    rsa_key_exchange=None,
+    groups={},
+    preferred_group=None,
+    requests=[],
+)
+NO_CERT = good_cert(address=None, verified=None, key_type=None, error="연결 시간이 초과됐어요")
+NO_HYBRID = good_hello(
+    groups={
+        "x25519": True,
+        "secp256r1": True,
+        "secp384r1": False,
+        "X25519MLKEM768": False,
+        "SecP256r1MLKEM768": False,
+        "SecP384r1MLKEM1024": False,
+    },
+    preferred_group=None,
+)
+
+
+def scan(
+    store: DomainStore,
+    handler: Any,
+    host: str = "example.com",
+    *,
+    hello: TlsHelloObservation | None = None,
+    cert: CertObservation | None = None,
+) -> Report:
     scanned_at = datetime(2027, 1, 4, 1, 45, tzinfo=UTC)
-    return run_scan(verified_target(store, host), http_probe=probe(handler), now=scanned_at)
+    probes = probe_set(handler, hello, cert)
+    return run_scan(verified_target(store, host), probes=probes, now=scanned_at)
 
 
 # --- run_scan -------------------------------------------------------------------------
@@ -82,28 +129,47 @@ def test_scan_builds_a_report(store: DomainStore) -> None:
     assert report.tool_version == __version__
     assert (report.host, report.domain) == ("example.com", "example.com")
     assert report.ownership_checked_at == NOW
-    assert len(report.findings) == 11
-    assert [item.id for item in report.skipped] == [
-        "TLS-02",
-        "TLS-03",
-        "TLS-04",
-        "TLS-05",
-        "TLS-06",
-        "PQC-01",
-        "PQC-02",
-    ]
-    assert report.pqc_score is None
-    assert [record.status for record in report.requests] == [200, 200, 200]
+    assert [finding.id for finding in report.findings] == list(load_checks())
+    assert len(report.findings) == 18
+    assert report.skipped == []
+    assert (report.pqc_score, report.pqc_grade) == (100, "A")
+    assert report.pqc_breakdown["hybrid_supported"] == 40
+    assert report.tls_groups["X25519MLKEM768"] is True
+    assert [record.method for record in report.requests] == ["GET", "GET", "GET", "TLS"]
 
 
 def test_scan_fails_when_nothing_answers(store: DomainStore) -> None:
-    with pytest.raises(ScanFailedError, match=r"example\.com"):
-        scan(store, unreachable)
+    with pytest.raises(ScanFailedError, match=r"example\.com") as failure:
+        scan(store, unreachable, hello=NO_TLS, cert=NO_CERT)
+    assert "프록시" in str(failure.value)
+
+
+def test_scan_reports_tls_alone_when_http_does_not_answer(store: DomainStore) -> None:
+    report = scan(store, unreachable)
+    by_id = {finding.id: finding.status for finding in report.findings}
+    assert by_id["TLS-02"] is Status.PASS and by_id["PQC-01"] is Status.PASS
+    assert by_id["TLS-01"] is Status.UNKNOWN and by_id["HDR-01"] is Status.UNKNOWN
+    assert report.pqc_score == 100
+
+
+def test_no_score_and_a_note_when_tls_is_unknown(store: DomainStore) -> None:
+    report = scan(store, weak_site, hello=NO_TLS, cert=NO_CERT)
+    assert report.pqc_score is None and report.pqc_grade is None
+    assert any("점수를 계산하지 않았어요" in note for note in report.notes)
+    text = render_markdown(report)
+    assert "- 양자내성 준비도: 계산하지 못했어요" in text
+    assert "점수를 계산하지 못했어요." in text
+    assert "지원하는 하이브리드 그룹: 확인하지 못했어요" in text
+
+
+def test_scan_notes_a_failed_control(store: DomainStore) -> None:
+    report = scan(store, weak_site, hello=good_hello(control_failed=True))
+    assert any("접속 제한" in note for note in report.notes)
 
 
 def test_scan_only_takes_a_verified_target() -> None:
     with pytest.raises(TypeError):
-        run_scan("example.com", http_probe=probe(good_site))  # type: ignore[arg-type]
+        run_scan("example.com", probes=probe_set(good_site))  # type: ignore[arg-type]
 
 
 def test_scan_notes_a_redirect_to_another_host_and_a_cdn(store: DomainStore) -> None:
@@ -127,7 +193,23 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "- 점검 일시: 2027-01-04 10:45 (KST)" in text
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
     assert "| 취약 | 9 (상 1, 중 5, 하 3) |" in text
-    assert "| 아직 점검하지 않음 | 7 |" in text
+    assert "| 양호 | 9 |" in text
+    assert "아직 점검하지 않음" not in text
+    assert "- 양자내성 준비도: 100점 (A 등급)" in text
+    assert "**100점, A 등급**이에요." in text
+    assert "| 하이브리드 키 교환 지원 (PQC-01) | 40 | 40 |" in text
+    assert "| 합계 | 100 | 100 |" in text
+    assert "- 지원하는 하이브리드 그룹: X25519MLKEM768" in text
+    assert "- 지원하는 기존 그룹: x25519, secp256r1" in text
+    assert "고른 그룹: `X25519MLKEM768`" in text
+    assert "- 인증서 서명 알고리즘: `ecdsa-with-SHA256`" in text
+    assert "- 인증서 유효기간: 90일" in text
+    assert "### 전환 일정" in text and "| NIST IR 8547 |" in text
+    assert "| PQC-01 | 하이브리드 키 교환 | 양호 | 상 |" in text
+    assert (
+        "| TLS-05 | 인증서 유효성 | 양호 | 상 | 체인과 호스트 이름이 맞아요. 만료일 2027-03-25"
+        in text
+    )
     # The most severe failure leads the list of things to fix.
     first_fix = text.split("### 먼저 고칠 것")[1].split("## 항목별 결과")[0]
     assert first_fix.strip().startswith("1. [TLS-01] HTTPS 강제 (중요도 상)")
@@ -136,8 +218,10 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "| HDR-05 | 서버 정보 노출 | 취약 | 하 |" in text
     assert "`server: nginx/1.18.0`" in text
     assert "| TLS-07 | HSTS | 취약 | 중 |" in text and "CI-17 (관련)" in text
-    assert "아래 항목은 판정하지 않았어요. 양호라는 뜻이 아니에요." in text
-    assert "| PQC-01 | 하이브리드 키 교환 |" in text
+    assert (
+        "| 4 | TLS `example.com:443 ClientHello (TLS 1.3)` | `93.184.216.34` "
+        "| HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, X25519MLKEM768) |"
+    ) in text
     assert "### [TLS-01] HTTPS 강제" in text
     assert "return 301 https://$host$request_uri;" in text
     assert f"User-Agent `{USER_AGENT}`" in text
@@ -175,9 +259,9 @@ def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> No
         )
 
     text = render_markdown(scan(store, handler))
-    table = text.split("## 항목별 결과")[1].split("### 아직 점검하지 않은 항목")[0]
+    table = text.split("## 항목별 결과")[1].split("## 양자내성 준비도")[0]
     rows = [line for line in table.splitlines() if line.startswith("| ") and "-0" in line[:9]]
-    assert len(rows) == 11
+    assert len(rows) == 18
     for row in rows:
         # Seven columns: every pipe that came from the server must be escaped.
         assert row.replace("\\|", "").count("|") == 8, row
@@ -229,7 +313,7 @@ def verified_cli(
         return verified_target(store, host)
 
     monkeypatch.setattr(naecheck.cli, "require_verified", fake_require_verified)
-    monkeypatch.setattr(naecheck.scan, "HttpProbe", lambda budget: probe(handler))
+    monkeypatch.setattr(naecheck.scan, "default_probes", lambda: probe_set(handler))
     monkeypatch.chdir(tmp_path)
     return sent
 
@@ -237,7 +321,8 @@ def verified_cli(
 def test_cli_scan_writes_report_md(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양호 2개" in result.output
+    assert "example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양호 9개" in result.output
+    assert "양자내성 준비도: 100점 (A 등급)." in result.output
     assert "리포트: report.md" in result.output
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert text.startswith("# example.com 보안 점검 결과")
@@ -249,7 +334,8 @@ def test_cli_scan_json_to_stdout(verified_cli: list[httpx.Request], tmp_path: Pa
     assert result.exit_code == ExitCode.OK
     data = json.loads(result.stdout)
     assert data["host"] == "example.com"
-    assert len(data["findings"]) == 11
+    assert len(data["findings"]) == 18
+    assert data["pqc_score"] == 100
     assert not (tmp_path / "report.json").exists()
 
 
@@ -268,7 +354,7 @@ def test_cli_scan_writes_the_audit_log(verified_cli: list[httpx.Request]) -> Non
     assert [line["event"] for line in lines] == ["scan", "scan_done"]
     assert lines[0]["host"] == "example.com"
     assert lines[0]["addresses"] == ["93.184.216.34"]
-    assert lines[1]["requests"] == 3
+    assert lines[1]["requests"] == 4
     assert audit_path().stat().st_mode & 0o077 == 0
 
 
@@ -282,12 +368,47 @@ def test_cli_scan_does_not_run_when_the_audit_log_cannot_be_written(
     assert verified_cli == []
 
 
-def test_cli_fail_under_is_refused_before_anything_is_sent(
-    verified_cli: list[httpx.Request],
+def run_cli_with(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    hello: TlsHelloObservation,
+    cert: CertObservation | None,
+    *args: str,
+) -> Any:
+    monkeypatch.setattr(
+        naecheck.cli, "require_verified", lambda host, *, store: verified_target(store, host)
+    )
+    monkeypatch.setattr(naecheck.scan, "default_probes", lambda: probe_set(good_site, hello, cert))
+    monkeypatch.chdir(tmp_path)
+    return runner.invoke(app, ["scan", "example.com", *args])
+
+
+def test_cli_fail_under_passes_when_the_grade_is_high_enough(
+    home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    result = runner.invoke(app, ["scan", "example.com", "--fail-under", "B"])
+    result = run_cli_with(monkeypatch, tmp_path, good_hello(), None, "--fail-under", "A")
+    assert result.exit_code == ExitCode.OK, result.output
+
+
+def test_cli_fail_under_fails_below_the_threshold_but_still_writes_the_report(
+    home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = run_cli_with(monkeypatch, tmp_path, NO_HYBRID, None, "--fail-under", "b")
+    assert result.exit_code == ExitCode.BELOW_THRESHOLD
+    assert "C 등급(50점)" in result.output
+    assert (tmp_path / "report.md").exists()
+    # The same server passes a threshold of C.
+    assert run_cli_with(monkeypatch, tmp_path, NO_HYBRID, None, "--fail-under", "C").exit_code == 0
+
+
+def test_cli_fail_under_cannot_pass_without_a_score(
+    home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = run_cli_with(monkeypatch, tmp_path, NO_TLS, NO_CERT, "--fail-under", "D")
     assert result.exit_code == ExitCode.SCAN_FAILED
-    assert verified_cli == []
+    assert "판단할 수 없어요" in result.output
+    # Without the option the same scan is an ordinary, finished scan.
+    assert run_cli_with(monkeypatch, tmp_path, NO_TLS, NO_CERT).exit_code == ExitCode.OK
 
 
 def test_cli_scan_reports_an_unreachable_host(
@@ -296,7 +417,9 @@ def test_cli_scan_reports_an_unreachable_host(
     monkeypatch.setattr(
         naecheck.cli, "require_verified", lambda host, *, store: verified_target(store, host)
     )
-    monkeypatch.setattr(naecheck.scan, "HttpProbe", lambda budget: probe(unreachable))
+    monkeypatch.setattr(
+        naecheck.scan, "default_probes", lambda: probe_set(unreachable, NO_TLS, NO_CERT)
+    )
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.SCAN_FAILED
@@ -307,10 +430,10 @@ def test_cli_scan_reports_an_unreachable_host(
 def test_cli_scan_of_an_unverified_domain_sends_nothing(
     home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def explode(budget: RequestBudget) -> HttpProbe:
+    def explode() -> ProbeSet:
         raise AssertionError("an unverified domain must never reach a probe")
 
-    monkeypatch.setattr(naecheck.scan, "HttpProbe", explode)
+    monkeypatch.setattr(naecheck.scan, "default_probes", explode)
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.NOT_VERIFIED

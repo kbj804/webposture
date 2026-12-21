@@ -12,6 +12,8 @@ Rules the probe keeps:
   checked, so a DNS change after the gate cannot steer the scan somewhere else. The host
   name still travels in the ``Host`` header and in the TLS SNI, and the certificate is
   verified against the host name.
+- It connects directly. Proxy settings in the environment are ignored, so what it sees is
+  the server and not a proxy's view of it.
 - It never follows a redirect to another host. That host has not passed the gate.
 - It does not read response bodies.
 - It drops cookie values and keeps only the headers the checks need, so a report can be
@@ -31,6 +33,7 @@ from naecheck import USER_AGENT
 from naecheck.models import Observation, RequestRecord
 from naecheck.ownership.guard import VerifiedTarget
 from naecheck.probes.limits import RequestBudget, RequestBudgetExceededError
+from naecheck.probes.tls_cert import trusted_context
 
 MAX_REDIRECTS = 3
 MAX_ADDRESSES = 3
@@ -291,7 +294,13 @@ class HttpProbe:
         timeout = httpx.Timeout(self.read_timeout, connect=self.connect_timeout)
         error: str | None = None
         with httpx.Client(
-            transport=self.transport, timeout=timeout, follow_redirects=False
+            transport=self.transport,
+            timeout=timeout,
+            follow_redirects=False,
+            # Straight to the verified address: no proxy from the environment, and the
+            # same Mozilla root list as the certificate probe.
+            trust_env=False,
+            verify=trusted_context(),
         ) as client:
             session = _Session(client=client, target=target, budget=self.budget, log=observed)
             try:

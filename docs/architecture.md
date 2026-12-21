@@ -33,14 +33,14 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 | `src/naecheck/audit.py` | 점검 기록 (`~/.naecheck/audit.log`) |
 | `src/naecheck/models.py` | Target, Observation, Finding, Report |
 | `src/naecheck/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
-| `src/naecheck/probes/` | TLS ClientHello, 인증서, HTTP 프로브 |
+| `src/naecheck/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
 | `src/naecheck/checks/` | 항목별 판정 |
 | `src/naecheck/scoring/` | 양자내성 준비도 점수 |
 | `src/naecheck/standards/` | 점검 항목과 기준 매핑 데이터 |
 | `src/naecheck/report/` | 한국어 리포트 템플릿과 렌더링 |
 | `skills/naecheck/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 도는 단위 테스트 |
-| `tests/lab/` | Docker 테스트 서버 (M2) |
+| `tests/lab/` | Docker nginx 테스트 서버 (직접 실행, CI에서는 돌지 않아요) |
 
 ## HTTP 프로브가 지키는 것
 
@@ -49,11 +49,21 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 - 응답 본문을 읽지 않아요. 쿠키 값은 관측 단계에서 지우고, 헤더는 판정에 쓰는 것만 남겨요.
 - 모든 연결은 `probes.limits.RequestBudget`을 거쳐요. 점검 한 번에 100회, 초당 5회가 상한이에요.
 
+## TLS 프로브가 지키는 것
+
+- `tls_hello`는 직접 만든 ClientHello를 보내고 서버의 첫 응답(ServerHello, HelloRetryRequest, alert)만 읽은 뒤 끊어요. 핸드셰이크를 끝내지 않으니 내 컴퓨터의 OpenSSL이 무엇을 지원하는지와 상관없어요. 바이트를 만들고 읽는 코드는 `probes/tls_wire.py`에 있어요.
+- 하이브리드 그룹은 `supported_groups`에 그룹 하나, 빈 `key_share`로 묻고 HelloRetryRequest가 그 그룹을 고르는지로 판단해요.
+- 답은 세 가지예요. 받음, 분명히 거절(alert 또는 연결 끊음), 알 수 없음(시간 초과, TLS가 아닌 응답). 알 수 없음은 판정에서 점검 불가가 돼요.
+- 연결이 끊겨서 얻은 "거절"이 하나라도 있으면 마지막에 대조 확인을 해요. 처음에 답을 받았던 ClientHello를 다시 보내서 답이 없으면, 접속 제한에 걸린 것으로 보고 그런 판정을 모두 알 수 없음으로 돌려요.
+- `tls_cert`는 보통의 핸드셰이크로 인증서를 검증해요. 신뢰 목록은 `certifi`의 Mozilla 루트 목록이에요. 검증에 실패하면 검증 없는 핸드셰이크로 인증서만 읽어요.
+- 세 프로브는 요청 상한 하나를 함께 써요(`scan.default_probes`).
+
 ## 판정 원칙
 
 - 확실하지 않으면 취약이 아니라 점검 불가예요. 첫 페이지가 2xx가 아니면 "헤더가 없다"는 사실만으로 취약을 주지 않아요(`checks/page.py`).
 - 서버에서 온 글자를 요약 문장에 넣을 때는 `checks.quote()`로 감싸요. 리포트가 Markdown이라서 헤더 값이 표나 링크를 깨뜨리지 못하게 하려는 거예요.
 - 아직 구현하지 않은 항목은 `Report.skipped`에 넣어요. 빠진 항목이 양호로 읽히면 안 돼요.
+- 양자내성 준비도 점수는 입력이 하나라도 알 수 없음이면 내지 않아요(`scan.pqc_inputs`).
 
 ## 새 프로브를 추가할 때
 

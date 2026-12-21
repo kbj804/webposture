@@ -8,15 +8,20 @@ that has not passed the ownership gate.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from naecheck import __version__
-from naecheck.checks import cookies, headers, load_checks, quote, standards_version, tls
-from naecheck.models import Finding, Report, SkippedCheck
+from naecheck.checks import cookies, headers, load_checks, pqc, quote, standards_version, tls
+from naecheck.models import Finding, Report, Status
 from naecheck.ownership.guard import VerifiedTarget
 from naecheck.probes import Probe, run_probe
 from naecheck.probes.http import HttpObservation, HttpProbe
 from naecheck.probes.limits import RequestBudget
+from naecheck.probes.tls_cert import CertObservation, TlsCertProbe
+from naecheck.probes.tls_hello import TlsHelloObservation, TlsHelloProbe
+from naecheck.probes.tls_wire import HYBRID_GROUPS
+from naecheck.scoring.pqc_score import PqcInputs, PqcScore, score
 
 HttpCheck = Callable[[HttpObservation], Finding]
 
@@ -33,12 +38,28 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
     "CKY-02": cookies.check_http_only,
     "CKY-03": cookies.check_same_site,
 }
-
-NOT_YET = "이 버전은 아직 점검하지 않아요. TLS 프로브가 들어오는 다음 버전에서 점검해요."
+TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "PQC-01", "PQC-02")
 
 
 class ScanFailedError(Exception):
     """Nothing could be observed, so there is nothing honest to report."""
+
+
+@dataclass
+class ProbeSet:
+    http: Probe
+    tls_hello: Probe
+    tls_cert: Probe
+
+
+def default_probes() -> ProbeSet:
+    """The real probes, sharing one request budget for the whole scan."""
+    budget = RequestBudget()
+    return ProbeSet(
+        http=HttpProbe(budget=budget),
+        tls_hello=TlsHelloProbe(budget=budget),
+        tls_cert=TlsCertProbe(budget=budget),
+    )
 
 
 def evaluate_http(observed: HttpObservation) -> list[Finding]:
@@ -48,18 +69,84 @@ def evaluate_http(observed: HttpObservation) -> list[Finding]:
     ]
 
 
-def notes_for(observed: HttpObservation) -> list[str]:
+def evaluate_tls(hello: TlsHelloObservation, cert: CertObservation, now: datetime) -> list[Finding]:
+    """Run every check that reads the TLS probes."""
+    return [
+        tls.check_protocol_versions(hello, cert),
+        tls.check_weak_suites(hello),
+        tls.check_forward_secrecy(hello),
+        tls.check_certificate(cert, now),
+        tls.check_certificate_key(cert),
+        pqc.check_hybrid_support(hello, cert),
+        pqc.check_hybrid_preference(hello, cert),
+    ]
+
+
+def pqc_inputs(
+    hello: TlsHelloObservation, cert: CertObservation, key_finding: Finding
+) -> PqcInputs | None:
+    """Inputs for the readiness score, or ``None`` when any of them is unknown.
+
+    A score computed from guesses would look more certain than it is, so an unknown input
+    means no score at all.
+    """
+    tls13 = tls.supports_tls13(hello, cert)
+    hybrid = pqc.hybrid_supported(hello, cert)
+    old = [hello.versions.get(name) for name in tls.LEGACY]
+    legacy_disabled = False if any(old) else (True if all(v is False for v in old) else None)
+    if hybrid and hello.preferred_group is None:
+        preferred: bool | None = None
+    else:
+        preferred = bool(hybrid) and hello.preferred_group in HYBRID_GROUPS
+    key_ok = {Status.PASS: True, Status.FAIL: False}.get(key_finding.status)
+
+    values = (
+        tls13,
+        hybrid,
+        preferred,
+        legacy_disabled,
+        hello.rsa_key_exchange,
+        hello.weak_suites,
+        key_ok,
+    )
+    if hello.error or any(value is None for value in values):
+        return None
+    return PqcInputs(
+        tls13=bool(tls13),
+        hybrid_supported=bool(hybrid),
+        hybrid_preferred=bool(preferred),
+        legacy_tls_disabled=bool(legacy_disabled),
+        rsa_kex_disabled=hello.rsa_key_exchange == [],
+        weak_suites_disabled=hello.weak_suites == [],
+        cert_key_ok=bool(key_ok),
+        cert_lifetime_days=cert.lifetime_days,
+    )
+
+
+def notes_for(
+    http: HttpObservation, hello: TlsHelloObservation, readiness: PqcScore | None
+) -> list[str]:
     notes: list[str] = []
-    if observed.external_redirect:
+    if http.external_redirect:
         notes.append(
-            f"첫 응답이 다른 호스트({quote(observed.external_redirect)})로 넘어가요. "
+            f"첫 응답이 다른 호스트({quote(http.external_redirect)})로 넘어가요. "
             "naecheck은 인증한 호스트 밖으로 따라가지 않아요. 그 호스트의 결과가 필요하면 "
             "그 호스트 이름으로 따로 점검하세요."
         )
-    if observed.cdn:
+    if http.cdn:
         notes.append(
-            f"응답이 {observed.cdn}를 거쳐서 와요(CDN 경유). 헤더 일부는 원본 서버가 아니라 "
-            "CDN 설정에서 붙였을 수 있어요."
+            f"응답이 {http.cdn}를 거쳐서 와요(CDN 경유). 헤더와 TLS 설정 일부는 원본 서버가 "
+            "아니라 CDN 설정에서 정해졌을 수 있어요."
+        )
+    if hello.control_failed:
+        notes.append(
+            "점검 도중 서버가 TLS 요청에 답하지 않기 시작했어요. 접속 제한에 걸렸을 수 있어요. "
+            "연결이 끊겨서 얻은 판정은 믿을 수 없어 점검 불가로 돌렸어요."
+        )
+    if readiness is None:
+        notes.append(
+            "TLS 항목 일부를 확인하지 못해서 양자내성 준비도 점수를 계산하지 않았어요. "
+            "추측으로 채운 점수는 내지 않아요."
         )
     return notes
 
@@ -67,43 +154,62 @@ def notes_for(observed: HttpObservation) -> list[str]:
 def run_scan(
     target: VerifiedTarget,
     *,
-    http_probe: Probe | None = None,
+    probes: ProbeSet | None = None,
     now: datetime | None = None,
 ) -> Report:
     """Scan ``target`` and return the report.
 
     Raises:
-        ScanFailedError: neither HTTP nor HTTPS answered.
+        ScanFailedError: nothing answered on port 80 or 443.
     """
-    budget = RequestBudget()
-    observation = run_probe(http_probe or HttpProbe(budget=budget), target)
-    observed = HttpObservation.from_observation(observation)
+    moment = now if now is not None else datetime.now(UTC)
+    probe_set = probes or default_probes()
 
-    if observed.plain is None and not observed.secure:
+    http_result = run_probe(probe_set.http, target)
+    http = HttpObservation.from_observation(http_result)
+    hello_result = run_probe(probe_set.tls_hello, target)
+    hello = TlsHelloObservation.from_observation(hello_result)
+    cert_result = run_probe(probe_set.tls_cert, target)
+    cert = CertObservation.from_observation(cert_result)
+
+    if http.plain is None and not http.secure and hello.error and cert.address is None:
         reasons = [
-            f"HTTP: {observed.plain_error or '응답 없음'}",
-            f"HTTPS: {observed.secure_error or '응답 없음'}",
+            f"HTTP: {http.plain_error or '응답 없음'}",
+            f"HTTPS: {http.secure_error or '응답 없음'}",
+            f"TLS: {hello.error}",
         ]
-        raise ScanFailedError(f"{target.host}에 접속하지 못했어요. " + ", ".join(reasons))
+        raise ScanFailedError(
+            f"{target.host}에 접속하지 못했어요. {', '.join(reasons)}. "
+            "naecheck은 프록시를 거치지 않고 서버에 직접 접속해요. "
+            "직접 나가는 연결이 막힌 네트워크에서는 점검할 수 없어요."
+        )
 
-    notes = notes_for(observed)
-    if observation.error:
-        notes.append(observation.error)
+    by_id = {finding.id: finding for finding in evaluate_http(http)}
+    by_id.update({finding.id: finding for finding in evaluate_tls(hello, cert, moment)})
+    findings = [by_id[check_id] for check_id in load_checks() if check_id in by_id]
 
-    skipped = [
-        SkippedCheck(id=spec.id, title=spec.title, reason=NOT_YET)
-        for spec in load_checks().values()
-        if spec.id not in HTTP_CHECKS
-    ]
+    inputs = pqc_inputs(hello, cert, by_id["TLS-06"])
+    readiness = score(inputs) if inputs is not None else None
+
+    notes = notes_for(http, hello, readiness)
+    notes.extend(
+        result.error for result in (http_result, hello_result, cert_result) if result.error
+    )
     return Report(
         tool_version=__version__,
         standards_version=standards_version(),
         host=target.host,
         domain=target.domain,
-        scanned_at=now if now is not None else datetime.now(UTC),
+        scanned_at=moment,
         ownership_checked_at=target.checked_at,
-        findings=evaluate_http(observed),
-        skipped=skipped,
-        requests=observed.requests,
+        findings=findings,
+        requests=[*http.requests, *hello.requests, *cert.requests],
         notes=notes,
+        pqc_score=readiness.points if readiness else None,
+        pqc_grade=readiness.grade.value if readiness else None,
+        pqc_breakdown=readiness.breakdown if readiness else {},
+        tls_groups=hello.groups,
+        tls_preferred_group=hello.preferred_group,
+        certificate_signature=cert.signature_algorithm,
+        certificate_lifetime_days=cert.lifetime_days,
     )

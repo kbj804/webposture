@@ -30,7 +30,13 @@ from naecheck.ownership.guard import (
 from naecheck.ownership.store import DomainStore
 from naecheck.ownership.token import record_name, record_value
 from naecheck.report.remediation import get_remediation
-from naecheck.report.render import fail_breakdown, render_json, render_markdown, summary_counts
+from naecheck.report.render import (
+    fail_breakdown,
+    pqc_line,
+    render_json,
+    render_markdown,
+    summary_counts,
+)
 from naecheck.scan import ScanFailedError, run_scan
 from naecheck.scoring.pqc_score import Grade
 
@@ -202,9 +208,31 @@ def _summary_line(report: Report) -> str:
     return (
         f"{report.host} 점검을 마쳤어요. "
         f"취약 {counts['fail']}개{fail_breakdown(report)}, 양호 {counts['pass']}개, "
-        f"점검 불가 {counts['unknown']}개, 해당 없음 {counts['not_applicable']}개, "
-        f"아직 점검하지 않는 항목 {len(report.skipped)}개."
+        f"점검 불가 {counts['unknown']}개, 해당 없음 {counts['not_applicable']}개. "
+        f"양자내성 준비도: {pqc_line(report)}."
     )
+
+
+_GRADE_ORDER = [Grade.D, Grade.C, Grade.B, Grade.A]
+
+
+def _apply_threshold(report: Report, fail_under: Grade | None) -> None:
+    """Exit non-zero when ``--fail-under`` is set and the readiness grade is below it."""
+    if fail_under is None:
+        return
+    if report.pqc_grade is None:
+        # A threshold that cannot be judged must not pass silently.
+        raise _fail(
+            "양자내성 준비도 점수를 계산하지 못해서 --fail-under 기준을 판단할 수 없어요.",
+            ExitCode.SCAN_FAILED,
+        )
+    grade = Grade(report.pqc_grade)
+    if _GRADE_ORDER.index(grade) < _GRADE_ORDER.index(fail_under):
+        raise _fail(
+            f"양자내성 준비도가 {grade.value} 등급({report.pqc_score}점)이라 "
+            f"기준인 {fail_under.value} 등급에 못 미쳐요.",
+            ExitCode.BELOW_THRESHOLD,
+        )
 
 
 @app.command()
@@ -247,14 +275,6 @@ def scan(
     except VerificationUnavailableError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
 
-    if fail_under is not None:
-        # Refuse before sending anything: a threshold that cannot be judged must not pass.
-        raise _fail(
-            "--fail-under는 양자내성 준비도 점수가 나오는 버전부터 쓸 수 있어요. "
-            "이 버전은 아직 점수를 계산하지 않아서 점검하지 않았어요.",
-            ExitCode.SCAN_FAILED,
-        )
-
     try:
         audit.record(
             "scan",
@@ -277,6 +297,7 @@ def scan(
         # Plain write: Rich would wrap long lines and break Markdown tables and JSON.
         typer.echo(text, nl=False)
         err.print(_summary_line(report), markup=False, soft_wrap=True)
+        _apply_threshold(report, fail_under)
         return
 
     path = Path(output) if output else _default_output(report_format)
@@ -286,3 +307,4 @@ def scan(
         raise _fail(f"리포트를 {path}에 쓰지 못했어요: {exc}", ExitCode.SCAN_FAILED) from exc
     _say(_summary_line(report))
     _say(f"리포트: {path}")
+    _apply_threshold(report, fail_under)

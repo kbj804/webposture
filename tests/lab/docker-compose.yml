@@ -1,0 +1,30 @@
+# Known-answer nginx servers for the TLS probes. See README.md. Loopback only.
+x-nginx: &nginx
+  image: nginx:1.29
+  restart: "no"
+
+services:
+  modern:
+    <<: *nginx
+    ports: ["127.0.0.1:8441:443"]
+    volumes:
+      - ./nginx/modern.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro
+  no-hybrid:
+    <<: *nginx
+    ports: ["127.0.0.1:8442:443"]
+    volumes:
+      - ./nginx/no-hybrid.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro
+  hybrid-last:
+    <<: *nginx
+    ports: ["127.0.0.1:8443:443"]
+    volumes:
+      - ./nginx/hybrid-last.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro
+  legacy:
+    <<: *nginx
+    ports: ["127.0.0.1:8444:443"]
+    volumes:
+      - ./nginx/legacy.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro

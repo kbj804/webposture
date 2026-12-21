@@ -15,7 +15,9 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from naecheck import USER_AGENT
 from naecheck.checks import quote
 from naecheck.models import Finding, Report, Severity, Status
+from naecheck.probes.tls_wire import CLASSIC_GROUPS, HYBRID_GROUPS
 from naecheck.report.remediation import get_remediation
+from naecheck.scoring.pqc_score import MAX_CERT_LIFETIME_DAYS, WEIGHTS
 
 KST = timezone(timedelta(hours=9), "KST")
 """Korea has no daylight saving time, so a fixed offset is exact."""
@@ -90,10 +92,47 @@ def fail_breakdown(report: Report) -> str:
     return f" ({', '.join(parts)})"
 
 
-def _pqc_line(report: Report) -> str:
+def pqc_line(report: Report) -> str:
     if report.pqc_score is None:
-        return "아직 측정하지 않아요 (TLS 프로브가 들어오는 다음 버전부터)"
-    return f"{report.pqc_score}점 ({report.pqc_grade})"
+        return "계산하지 못했어요"
+    return f"{report.pqc_score}점 ({report.pqc_grade} 등급)"
+
+
+SCORE_LABELS: dict[str, str] = {
+    "tls13": "TLS 1.3 지원",
+    "hybrid_supported": "하이브리드 키 교환 지원 (PQC-01)",
+    "hybrid_preferred": "하이브리드 우선 선택 (PQC-02)",
+    "legacy_tls_disabled": "TLS 1.0, 1.1 꺼짐 (TLS-02)",
+    "rsa_kex_disabled": "RSA 키 교환 꺼짐 (TLS-04)",
+    "weak_suites_disabled": "약한 암호 스위트 꺼짐 (TLS-03)",
+    "cert_key_ok": "인증서 키 길이 충족 (TLS-06)",
+    "short_lived_cert": f"인증서 유효기간 {MAX_CERT_LIFETIME_DAYS}일 이하",
+}
+
+
+def score_rows(report: Report) -> list[tuple[str, int, int]]:
+    """``(label, points available, points earned)`` for each scoring item."""
+    return [(SCORE_LABELS[key], WEIGHTS[key], report.pqc_breakdown.get(key, 0)) for key in WEIGHTS]
+
+
+def group_lines(report: Report) -> dict[str, str]:
+    """Supported groups as text, hybrid and classic apart."""
+
+    def names(source: dict[str, int]) -> str:
+        known = {name: report.tls_groups.get(name) for name in source}
+        if not report.tls_groups or all(value is None for value in known.values()):
+            return "확인하지 못했어요"
+        supported = [name for name, value in known.items() if value]
+        return ", ".join(supported) if supported else "없음"
+
+    return {"hybrid": names(HYBRID_GROUPS), "classic": names(CLASSIC_GROUPS)}
+
+
+@cache
+def timeline() -> dict[str, Any]:
+    text = resources.files("naecheck.standards").joinpath("pqc_timeline.yaml").read_text("utf-8")
+    loaded: dict[str, Any] = yaml.safe_load(text)
+    return loaded
 
 
 @cache
@@ -122,7 +161,10 @@ def render_markdown(report: Report) -> str:
         "target_line": target_line,
         "scanned_at": kst(report.scanned_at),
         "ownership_at": kst(report.ownership_checked_at),
-        "pqc_line": _pqc_line(report),
+        "pqc_line": pqc_line(report),
+        "score_rows": score_rows(report),
+        "groups": group_lines(report),
+        "timeline": timeline(),
         "counts": summary_counts(report),
         "fail_breakdown": fail_breakdown(report),
         "top": fixes[:TOP_FIXES],

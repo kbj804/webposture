@@ -1,13 +1,243 @@
-"""Certificate probe: validity period, key size and signature algorithm (milestone M2)."""
+"""Certificate probe: is the certificate valid for the host, and what key does it carry?
+
+Two ordinary TLS handshakes at most, both to an address the ownership gate checked:
+
+1. A verifying handshake, the way a browser would do it. Success means the chain leads to
+   a trusted root, the certificate is inside its validity period and it names the host.
+2. Only if that fails: a handshake that verifies nothing, to read the certificate that
+   was refused. Nothing is sent over it.
+
+The trust store is the Mozilla root list shipped with ``certifi``, so the verdict does not
+depend on what happens to be installed on the machine that runs the scan.
+"""
 
 from __future__ import annotations
 
-from naecheck.models import Observation
+import contextlib
+import socket
+import ssl
+import warnings
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+
+import certifi
+from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
+from pydantic import BaseModel, Field
+
+from naecheck.models import Observation, RequestRecord
 from naecheck.ownership.guard import VerifiedTarget
+from naecheck.probes.limits import RequestBudget, RequestBudgetExceededError
+from naecheck.probes.tls_hello import Connect, describe_os_error, direct_connect
+
+MAX_ADDRESSES = 3
+
+# OpenSSL verification error codes (X509_V_ERR_*) with a Korean explanation.
+VERIFY_REASONS: dict[int, str] = {
+    9: "인증서의 유효기간이 아직 시작되지 않았어요",
+    10: "인증서가 만료됐어요",
+    18: "자체 서명 인증서예요",
+    19: "인증서 체인에 신뢰할 수 없는 자체 서명 인증서가 있어요",
+    20: "발급자 인증서를 찾을 수 없어요(신뢰할 수 없는 발급자이거나 중간 인증서 누락)",
+    21: "체인을 검증할 수 없어요(중간 인증서 누락)",
+    62: "인증서가 이 호스트 이름용이 아니에요",
+    66: "인증서 키가 너무 약해요",
+    67: "CA 인증서 키가 너무 약해요",
+    68: "인증서 서명 알고리즘이 너무 약해요",
+}
 
 
+def trusted_context() -> ssl.SSLContext:
+    """Verifying client context with the Mozilla root list."""
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def reading_context() -> ssl.SSLContext:
+    """Context that accepts any certificate and any protocol, to read what was refused."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        context.minimum_version = ssl.TLSVersion.TLSv1
+    with contextlib.suppress(ssl.SSLError):
+        context.set_ciphers("ALL:@SECLEVEL=0")
+    return context
+
+
+class CertObservation(BaseModel):
+    host: str
+    address: str | None = None
+    error: str | None = None
+    """Set when no handshake completed, so there is no certificate to look at."""
+
+    verified: bool | None = None
+    """True: a verifying handshake succeeded. False: the certificate was refused.
+    None: the handshake failed for a reason that says nothing about the certificate."""
+
+    verify_code: int | None = None
+    verify_reason: str | None = None
+    negotiated_version: str | None = None
+    """Protocol of the verifying handshake, e.g. ``TLSv1.3``."""
+
+    subject: str | None = None
+    issuer: str | None = None
+    names: list[str] = Field(default_factory=list)
+    not_before: datetime | None = None
+    not_after: datetime | None = None
+    key_type: str | None = None
+    """``RSA``, ``ECDSA``, ``Ed25519``, ``Ed448``, ``DSA`` or ``기타``."""
+
+    key_bits: int | None = None
+    curve: str | None = None
+    signature_algorithm: str | None = None
+    requests: list[RequestRecord] = Field(default_factory=list)
+
+    @property
+    def lifetime_days(self) -> int | None:
+        if self.not_before is None or self.not_after is None:
+            return None
+        return (self.not_after - self.not_before).days
+
+    @classmethod
+    def from_observation(cls, observation: Observation) -> CertObservation:
+        return cls.model_validate(observation.data)
+
+
+def _common_name(name: x509.Name) -> str:
+    attributes = name.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+    if attributes:
+        return str(attributes[0].value)
+    return name.rfc4514_string()
+
+
+def describe_certificate(der: bytes, observed: CertObservation) -> None:
+    """Fill the certificate fields of ``observed`` from a DER certificate."""
+    certificate = x509.load_der_x509_certificate(der)
+    observed.subject = _common_name(certificate.subject)
+    observed.issuer = _common_name(certificate.issuer)
+    observed.not_before = certificate.not_valid_before_utc
+    observed.not_after = certificate.not_valid_after_utc
+    try:
+        san = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        observed.names = [str(name) for name in san.value.get_values_for_type(x509.DNSName)]
+    except x509.ExtensionNotFound:
+        observed.names = []
+
+    key = certificate.public_key()
+    if isinstance(key, rsa.RSAPublicKey):
+        observed.key_type, observed.key_bits = "RSA", key.key_size
+    elif isinstance(key, ec.EllipticCurvePublicKey):
+        observed.key_type, observed.key_bits = "ECDSA", key.curve.key_size
+        observed.curve = key.curve.name
+    elif isinstance(key, ed25519.Ed25519PublicKey):
+        observed.key_type, observed.key_bits = "Ed25519", 256
+    elif isinstance(key, ed448.Ed448PublicKey):
+        observed.key_type, observed.key_bits = "Ed448", 456
+    elif isinstance(key, dsa.DSAPublicKey):
+        observed.key_type, observed.key_bits = "DSA", key.key_size
+    else:
+        observed.key_type = "기타"
+
+    algorithm = certificate.signature_algorithm_oid
+    observed.signature_algorithm = getattr(algorithm, "_name", None) or algorithm.dotted_string
+
+
+@dataclass
 class TlsCertProbe:
     name = "tls_cert"
 
+    budget: RequestBudget = field(default_factory=RequestBudget)
+    timeout: float = 5.0
+    connect: Connect = direct_connect
+    context_factory: Callable[[], ssl.SSLContext] = trusted_context
+    """Only tests replace ``connect`` and ``context_factory``."""
+
     def run(self, target: VerifiedTarget) -> Observation:
-        raise NotImplementedError("certificate probe arrives in milestone M2")
+        observed = CertObservation(host=target.host)
+        error: str | None = None
+        try:
+            self._probe(target, observed)
+        except RequestBudgetExceededError as exc:
+            error = str(exc)
+        return Observation(probe=self.name, data=observed.model_dump(mode="json"), error=error)
+
+    def _probe(self, target: VerifiedTarget, observed: CertObservation) -> None:
+        sock = self._open(target, observed)
+        if sock is None:
+            return
+        der = self._verified_handshake(sock, target, observed)
+        if der is None:
+            der = self._reading_handshake(target, observed)
+        if der is None:
+            if observed.verified is None and observed.error is None:
+                observed.error = "TLS 연결을 맺지 못해 인증서를 읽지 못했어요"
+            return
+        try:
+            describe_certificate(der, observed)
+        except ValueError:
+            observed.error = "서버가 준 인증서를 해석하지 못했어요"
+
+    def _open(self, target: VerifiedTarget, observed: CertObservation) -> socket.socket | None:
+        last: OSError | None = None
+        for address in target.addresses[:MAX_ADDRESSES]:
+            self.budget.spend()
+            try:
+                sock = self.connect(address, 443, self.timeout)
+            except OSError as exc:
+                last = exc
+                continue
+            observed.address = address
+            return sock
+        observed.error = describe_os_error(last)
+        return None
+
+    def _log(
+        self, target: VerifiedTarget, observed: CertObservation, label: str, result: str
+    ) -> None:
+        observed.requests.append(
+            RequestRecord(
+                method="TLS",
+                url=f"{target.host}:443 핸드셰이크 ({label})",
+                address=observed.address or "-",
+                result=result,
+            )
+        )
+
+    def _verified_handshake(
+        self, sock: socket.socket, target: VerifiedTarget, observed: CertObservation
+    ) -> bytes | None:
+        label = "인증서 검증"
+        try:
+            with sock, self.context_factory().wrap_socket(sock, server_hostname=target.host) as tls:
+                observed.verified = True
+                observed.negotiated_version = tls.version()
+                self._log(target, observed, label, f"성공 ({tls.version()})")
+                return tls.getpeercert(binary_form=True)
+        except ssl.SSLCertVerificationError as exc:
+            observed.verified = False
+            observed.verify_code = exc.verify_code
+            observed.verify_reason = VERIFY_REASONS.get(exc.verify_code, exc.verify_message)
+            self._log(target, observed, label, f"검증 실패 ({exc.verify_message})")
+        except (ssl.SSLError, OSError):
+            self._log(target, observed, label, "TLS 연결 실패")
+        return None
+
+    def _reading_handshake(self, target: VerifiedTarget, observed: CertObservation) -> bytes | None:
+        label = "인증서 읽기, 검증 없음"
+        if observed.address is None:
+            return None
+        self.budget.spend()
+        try:
+            sock = self.connect(observed.address, 443, self.timeout)
+        except OSError:
+            self._log(target, observed, label, "연결 실패")
+            return None
+        try:
+            with sock, reading_context().wrap_socket(sock, server_hostname=target.host) as tls:
+                self._log(target, observed, label, f"성공 ({tls.version()})")
+                return tls.getpeercert(binary_form=True)
+        except (ssl.SSLError, OSError):
+            self._log(target, observed, label, "TLS 연결 실패")
+            return None

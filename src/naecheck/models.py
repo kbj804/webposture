@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
 
 
 class Status(StrEnum):
@@ -82,9 +82,14 @@ class RequestRecord(BaseModel):
     them against the server's access log."""
 
     method: str
+    """``GET`` for an HTTP request, ``TLS`` for a handshake."""
+
     url: str
     address: str
     status: int | None = None
+    result: str | None = None
+    """What a TLS handshake came back with, e.g. ``alert handshake_failure``."""
+
     error: str | None = None
 
 
@@ -106,4 +111,15 @@ class Report(BaseModel):
     another host or a CDN in front of the server."""
 
     pqc_score: int | None = None
+    """Post-quantum readiness, 0 to 100. ``None`` when an input could not be determined."""
+
     pqc_grade: str | None = None
+    pqc_breakdown: dict[str, int] = Field(default_factory=dict)
+    """Points earned per scoring item (see :mod:`naecheck.scoring.pqc_score`)."""
+
+    tls_groups: dict[str, bool | None] = Field(default_factory=dict)
+    """Key exchange groups and whether the server supports them. ``None``: unknown."""
+
+    tls_preferred_group: str | None = None
+    certificate_signature: str | None = None
+    certificate_lifetime_days: int | None = None
