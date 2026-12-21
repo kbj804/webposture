@@ -7,10 +7,13 @@
 #   인증 심사 판단을 대신하지 않는다.
 # - remediation: 조치 방법 문구의 키. 문구는 remediation.yaml에 있다.
 #
-# 상태: KISA 항목 코드와 ISMS-P 번호는 2차 자료로 확인했다. KISA 가이드 원문 PDF와
-# ISMS-P 고시 원문은 아직 직접 대조하지 못했다(kisa_web.yaml, isms_p.yaml 참고).
-# 그래서 버전에 draft를 남겨 둔다.
-version: 0.2-draft
+# 상태: KISA 항목 코드는 가이드 원문 PDF에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서
+# 확인했다(kisa_web.yaml, isms_p.yaml 참고). ISMS-P 고시 원문은 직접 대조하지 못했다.
+#
+# SN(데이터 평문 전송)의 판단 기준은 "중요 정보 전송 구간에 암호화 통신 적용"이다. 그래서
+# HTTPS 강제(TLS-01)만 kisa_web으로 잇고, 암호화 통신의 강도를 보는 TLS-02~05와 TLS-07은
+# kisa_web_related로 잇는다.
+version: "0.2"
 checks:
   - id: TLS-01
     title: HTTPS 강제
@@ -23,28 +26,28 @@ checks:
     title: 프로토콜 버전
     pass_criteria: TLS 1.2 이상만 받고 TLS 1.3을 지원한다.
     severity: 상
-    kisa_web: [SN]
+    kisa_web_related: [SN]
     isms_p: ["2.7.1"]
     remediation: tls_protocols
   - id: TLS-03
     title: 약한 암호 스위트
     pass_criteria: RC4, 3DES, NULL, EXPORT 스위트를 받지 않는다.
     severity: 상
-    kisa_web: [SN]
+    kisa_web_related: [SN]
     isms_p: ["2.7.1"]
     remediation: tls_weak_suites
   - id: TLS-04
     title: 전방향 안전성
     pass_criteria: RSA 키 교환 스위트를 받지 않는다.
     severity: 중
-    kisa_web: [SN]
+    kisa_web_related: [SN]
     isms_p: ["2.7.1"]
     remediation: tls_forward_secrecy
   - id: TLS-05
     title: 인증서 유효성
     pass_criteria: 인증서가 만료 전이고 체인과 호스트 이름이 맞다.
     severity: 상
-    kisa_web: [SN]
+    kisa_web_related: [SN]
     isms_p: ["2.7.2"]
     remediation: cert_validity
   - id: TLS-06

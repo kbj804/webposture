@@ -181,6 +181,19 @@ def render_markdown(report: Report) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
 
+_UNPRINTABLE = re.compile(r"[\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]")
+
+
+def _escape_unprintable(text: str) -> str:
+    """Write DEL, C1 controls and bidi or zero-width marks as ``\\uXXXX``.
+
+    JSON already escapes the C0 controls. These pass through as raw characters, and a
+    header value that carries them could move the cursor or reorder text when the JSON is
+    shown in a terminal. Escaped, the value is still the same string to a JSON parser.
+    """
+    return _UNPRINTABLE.sub(lambda match: f"\\u{ord(match.group()):04x}", text)
+
+
 def render_json(report: Report) -> str:
     """The JSON form is the report model itself; ``schema_version`` pins the format."""
-    return report.model_dump_json(indent=2) + "\n"
+    return _escape_unprintable(report.model_dump_json(indent=2)) + "\n"

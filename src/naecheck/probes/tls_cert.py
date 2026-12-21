@@ -112,6 +112,13 @@ def _common_name(name: x509.Name) -> str:
     return name.rfc4514_string()
 
 
+def _is_dsa(key: object) -> bool:
+    """``cryptography`` warns whenever its DSA classes are touched; naecheck only names the type."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return isinstance(key, dsa.DSAPublicKey)
+
+
 def describe_certificate(der: bytes, observed: CertObservation) -> None:
     """Fill the certificate fields of ``observed`` from a DER certificate."""
     certificate = x509.load_der_x509_certificate(der)
@@ -125,7 +132,12 @@ def describe_certificate(der: bytes, observed: CertObservation) -> None:
     except x509.ExtensionNotFound:
         observed.names = []
 
-    key = certificate.public_key()
+    try:
+        key = certificate.public_key()
+    except Exception:
+        # A key type this version of ``cryptography`` cannot load (ML-DSA, SM2, GOST ...).
+        # Catch broadly: the library raises its own UnsupportedAlgorithm here, not ValueError.
+        key = None
     if isinstance(key, rsa.RSAPublicKey):
         observed.key_type, observed.key_bits = "RSA", key.key_size
     elif isinstance(key, ec.EllipticCurvePublicKey):
@@ -135,8 +147,8 @@ def describe_certificate(der: bytes, observed: CertObservation) -> None:
         observed.key_type, observed.key_bits = "Ed25519", 256
     elif isinstance(key, ed448.Ed448PublicKey):
         observed.key_type, observed.key_bits = "Ed448", 456
-    elif isinstance(key, dsa.DSAPublicKey):
-        observed.key_type, observed.key_bits = "DSA", key.key_size
+    elif _is_dsa(key):
+        observed.key_type, observed.key_bits = "DSA", key.key_size  # type: ignore[union-attr]
     else:
         observed.key_type = "기타"
 
@@ -176,7 +188,8 @@ class TlsCertProbe:
             return
         try:
             describe_certificate(der, observed)
-        except ValueError:
+        except Exception:
+            # Whatever a server sends as a certificate must not crash the scan.
             observed.error = "서버가 준 인증서를 해석하지 못했어요"
 
     def _open(self, target: VerifiedTarget, observed: CertObservation) -> socket.socket | None:

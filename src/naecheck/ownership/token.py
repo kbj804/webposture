@@ -1,7 +1,13 @@
-"""Verification token and the DNS TXT record that carries it."""
+"""Verification token and the DNS TXT record that proves it.
+
+The token stays in the local store. DNS carries only its SHA-256 digest, so reading a
+domain's public TXT record does not give anyone what they would need to write a matching
+entry into their own store.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 
 RECORD_LABEL = "_naecheck"
@@ -19,6 +25,11 @@ def record_name(domain: str) -> str:
     return f"{RECORD_LABEL}.{domain}"
 
 
+def token_digest(token: str) -> str:
+    """Hex SHA-256 of the token. This, not the token, is what goes into DNS."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def record_value(token: str) -> str:
-    """Value of the TXT record, e.g. ``naecheck-verify=<token>``."""
-    return f"{VALUE_PREFIX}{token}"
+    """Value of the TXT record, e.g. ``naecheck-verify=<sha256 of the token>``."""
+    return f"{VALUE_PREFIX}{token_digest(token)}"

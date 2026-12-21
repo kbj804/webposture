@@ -22,6 +22,10 @@ def default_home() -> Path:
     return Path(override) if override else Path.home() / ".naecheck"
 
 
+class StoreError(Exception):
+    """The local store exists but cannot be read."""
+
+
 class DomainRecord(BaseModel):
     domain: str
     token: str
@@ -69,11 +73,18 @@ class DomainStore:
     def _load(self) -> dict[str, DomainRecord]:
         if not self.path.exists():
             return {}
-        raw = json.loads(self.path.read_text(encoding="utf-8"))
-        return {
-            domain: DomainRecord.model_validate(value)
-            for domain, value in raw.get("domains", {}).items()
-        }
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            return {
+                domain: DomainRecord.model_validate(value)
+                for domain, value in raw["domains"].items()
+            }
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            # ValueError covers both broken JSON and pydantic's ValidationError.
+            raise StoreError(
+                f"인증 기록 파일({self.path})을 읽지 못했어요. 파일이 손상됐을 수 있어요. "
+                "파일을 지우고 `naecheck verify start`부터 다시 하면 돼요."
+            ) from exc
 
     def _save(self, records: dict[str, DomainRecord]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

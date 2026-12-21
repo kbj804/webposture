@@ -26,6 +26,10 @@ def hybrid_supported(
     hybrids = hello.hybrid_groups
     if any(hybrids.values()):
         return True
+    if hello.versions.get("TLS 1.3") is not True and supports_tls13(hello, cert):
+        # Only the ordinary handshake saw TLS 1.3. The hello test did not, so it never
+        # asked about groups, and "no hybrid group" would be a guess.
+        return None
     if supports_tls13(hello, cert) is False:
         return False
     if all(value is False for value in hybrids.values()):

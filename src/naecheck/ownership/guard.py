@@ -70,12 +70,30 @@ def system_lookup(host: str) -> list[str]:
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
+# IPv6 ranges that carry an IPv4 address inside them. ``is_global`` looks only at the outer
+# address, so the inner one is checked as well: 64:ff9b::a00:1 is 10.0.0.1 behind NAT64.
+_NAT64_NETWORKS = (
+    ipaddress.ip_network("64:ff9b::/96"),
+    ipaddress.ip_network("64:ff9b:1::/48"),
+)
+_IPV4_COMPATIBLE = ipaddress.ip_network("::/96")
+
+
 def is_public_address(address: str) -> bool:
-    """True for globally routable addresses. Private, loopback and link-local are refused."""
+    """True for globally routable unicast addresses.
+
+    Private, loopback, link-local, multicast and unspecified addresses are refused, and so
+    are IPv6 forms that wrap one of them (IPv4-mapped, IPv4-compatible, NAT64).
+    """
     ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    return ip.is_global
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
+        elif ip in _IPV4_COMPATIBLE:
+            return False
+        elif any(ip in network for network in _NAT64_NETWORKS):
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global and not ip.is_multicast
 
 
 def require_verified(

@@ -179,6 +179,21 @@ def test_no_tls13_means_no_hybrid() -> None:
     assert finding.status is FAIL and "TLS 1.3을 지원하지 않아서" in finding.summary
 
 
+def test_hybrid_is_unknown_when_only_the_ordinary_handshake_saw_tls13() -> None:
+    """The hello test missed TLS 1.3, so it never asked about groups. That is not a "no"."""
+    hello = good_hello(
+        **versions(False, True, False, False),
+        groups=dict.fromkeys(["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"], False),
+        preferred_group=None,
+        retry_works=False,
+    )
+    cert = good_cert(negotiated_version="TLSv1.3")
+    assert pqc.hybrid_supported(hello, cert) is None
+    assert pqc.check_hybrid_support(hello, cert).status is UNKNOWN
+    assert pqc.check_hybrid_preference(hello, cert).status is UNKNOWN
+    assert readiness(hello, cert) is None
+
+
 def test_server_that_does_not_answer_the_retry_method_is_unknown() -> None:
     # An ordinary handshake negotiated TLS 1.3, but the empty-key-share hello got no retry.
     hello = good_hello(
@@ -276,3 +291,32 @@ def test_no_score_when_an_input_is_unknown(overrides: dict[str, Any]) -> None:
 
 def test_no_score_when_the_certificate_key_is_unknown() -> None:
     assert readiness(good_hello(), good_cert(key_type=None, key_bits=None)) is None
+
+
+def test_certificate_with_a_key_type_the_library_cannot_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ML-DSA, SM2 or GOST keys make ``public_key()`` raise. The scan must go on."""
+    import trustme
+    from cryptography import x509
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    from naecheck.probes import tls_cert
+
+    pem = trustme.CA().issue_cert("example.com").cert_chain_pems[0].bytes()
+    real = x509.load_pem_x509_certificate(pem)
+
+    class UnknownKey:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(real, name)
+
+        def public_key(self) -> Any:
+            raise UnsupportedAlgorithm("unknown key type")
+
+    monkeypatch.setattr(tls_cert.x509, "load_der_x509_certificate", lambda der: UnknownKey())
+    observed = tls_cert.CertObservation(host="example.com")
+    tls_cert.describe_certificate(b"", observed)
+
+    assert observed.key_type == "기타"
+    assert observed.names == ["example.com"]
+    assert tls.check_certificate_key(observed).status is UNKNOWN

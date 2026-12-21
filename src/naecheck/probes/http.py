@@ -39,6 +39,7 @@ MAX_REDIRECTS = 3
 MAX_ADDRESSES = 3
 MAX_HEADER_VALUE = 8000
 REDACTED = "(값 생략)"
+NAMELESS_COOKIE = "(이름 없음)"
 
 CORS_TEST_ORIGIN = "https://naecheck-cors-probe.invalid"
 """``.invalid`` is reserved (RFC 2606), so this origin can never be a real site."""
@@ -186,12 +187,34 @@ def _kept_headers(response: httpx.Response) -> list[tuple[str, str]]:
     return kept
 
 
+_COOKIE_ATTRIBUTES = frozenset(
+    {"secure", "httponly", "samesite", "path", "domain", "expires", "max-age", "partitioned"}
+)
+
+
 def redact_cookie(header: str) -> str:
-    """``sid=abc123; Secure`` becomes ``sid=(값 생략); Secure``."""
-    pair, _, attributes = header.partition(";")
-    name, _, _ = pair.partition("=")
-    redacted = f"{name.strip()}={REDACTED}"
-    return f"{redacted};{attributes}" if attributes else redacted
+    """``sid=abc123; Secure`` becomes ``sid=(값 생략); Secure``.
+
+    Only the cookie name and the standard attributes are kept. A cookie sent without a
+    name is all value, so nothing of it is kept, and anything after a comma in an attribute
+    is dropped because it may be a second cookie folded into the same header line.
+    """
+    pair, _, rest = header.partition(";")
+    name, separator, _ = pair.partition("=")
+    shown = name.strip() if separator else ""
+    parts = [f"{shown or NAMELESS_COOKIE}={REDACTED}"]
+    for attribute in rest.split(";"):
+        key, has_value, value = attribute.strip().partition("=")
+        lowered = key.strip().lower()
+        if lowered not in _COOKIE_ATTRIBUTES:
+            continue
+        if not has_value:
+            parts.append(key.strip().split(",", 1)[0].strip())
+            continue
+        # An Expires date has one comma of its own ("Wed, 21 Oct 2026 ...").
+        keep = 2 if lowered == "expires" else 1
+        parts.append(f"{key.strip()}={','.join(value.split(',')[:keep]).strip()}")
+    return "; ".join(parts)
 
 
 def detect_cdn(response: httpx.Response) -> str | None:

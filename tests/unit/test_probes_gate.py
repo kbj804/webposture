@@ -11,6 +11,7 @@ import naecheck.probes
 from naecheck.models import Observation
 from naecheck.ownership.guard import VerifiedTarget, require_verified
 from naecheck.ownership.store import DomainStore
+from naecheck.ownership.token import record_value
 from naecheck.probes import run_probe
 
 
@@ -36,7 +37,7 @@ def test_run_probe_rejects_anything_but_a_verified_target(not_a_target: object) 
 def test_run_probe_accepts_a_verified_target(store: DomainStore) -> None:
     record = store.start("example.com", NOW)
     store.mark_verified("example.com", NOW)
-    records = {"_naecheck.example.com": [f"naecheck-verify={record.token}"]}
+    records = {"_naecheck.example.com": [record_value(record.token)]}
     target = require_verified(
         "example.com",
         store=store,

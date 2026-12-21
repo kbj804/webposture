@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Loui (kbj804)" }]
 keywords = ["security", "tls", "pqc", "post-quantum", "ml-kem", "kisa", "isms-p", "scanner"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
@@ -43,7 +43,7 @@ Homepage = "https://github.com/kbj804/naecheck"
 Issues = "https://github.com/kbj804/naecheck/issues"
 
 [project.scripts]
-naecheck = "naecheck.cli:app"
+naecheck = "naecheck.cli:run"
 
 [dependency-groups]
 dev = [

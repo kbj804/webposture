@@ -2,15 +2,19 @@
 
 The resolvers are fixed on purpose. If they could be changed by an option or an
 environment variable, a fake resolver would be an easy way around ownership verification.
+For the same reason the lookup ignores proxy and CA settings from the environment: it
+connects straight to the resolver and trusts only the certifi bundle.
 """
 
 from __future__ import annotations
 
 import hmac
+import ssl
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+import certifi
 import dns.exception
 import dns.message
 import dns.rcode
@@ -56,7 +60,14 @@ class DohResolver:
             "user-agent": USER_AGENT,
         }
         try:
-            with httpx.Client(transport=self.transport, timeout=self.timeout) as client:
+            # trust_env=False: HTTPS_PROXY, SSL_CERT_FILE and friends must not be able to put
+            # a stand-in resolver between naecheck and the real one.
+            with httpx.Client(
+                transport=self.transport,
+                timeout=self.timeout,
+                trust_env=False,
+                verify=_tls_context(),
+            ) as client:
                 response = client.post(self.endpoint, content=query.to_wire(), headers=headers)
                 response.raise_for_status()
             answer = dns.message.from_wire(response.content)
@@ -76,6 +87,11 @@ class DohResolver:
             for rdata in rrset:
                 values.append(b"".join(rdata.strings).decode("utf-8", errors="replace"))
         return values
+
+
+def _tls_context() -> ssl.SSLContext:
+    """Verify resolvers against the certifi bundle only, never a CA named by the environment."""
+    return ssl.create_default_context(cafile=certifi.where())
 
 
 DEFAULT_RESOLVERS: tuple[TxtResolver, ...] = (

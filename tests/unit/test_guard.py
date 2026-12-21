@@ -11,6 +11,7 @@ from naecheck.ownership.guard import (
     require_verified,
 )
 from naecheck.ownership.store import DomainStore
+from naecheck.ownership.token import record_value
 
 PUBLIC = ["93.184.216.34"]
 
@@ -18,7 +19,7 @@ PUBLIC = ["93.184.216.34"]
 def _verified(store: DomainStore, domain: str = "example.com") -> list[FakeResolver]:
     record = store.start(domain, NOW)
     store.mark_verified(domain, NOW)
-    records = {f"_naecheck.{domain}": [f"naecheck-verify={record.token}"]}
+    records = {f"_naecheck.{domain}": [record_value(record.token)]}
     return [FakeResolver("a", records), FakeResolver("b", records)]
 
 
@@ -57,7 +58,7 @@ def test_unknown_domain_is_refused_without_any_lookup(store: DomainStore) -> Non
 
 def test_started_but_unverified_domain_is_refused(store: DomainStore) -> None:
     record = store.start("example.com", NOW)
-    records = {"_naecheck.example.com": [f"naecheck-verify={record.token}"]}
+    records = {"_naecheck.example.com": [record_value(record.token)]}
     resolvers = [FakeResolver("a", records), FakeResolver("b", records)]
     with pytest.raises(NotVerifiedError):
         require_verified("example.com", store=store, resolvers=resolvers, lookup=_never)
@@ -127,6 +128,35 @@ def test_public_address_helper() -> None:
     assert is_public_address("93.184.216.34")
     assert is_public_address("2606:4700:4700::1111")
     assert not is_public_address("192.168.1.1")
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "10.0.0.1",
+        "169.254.169.254",
+        "100.64.0.1",
+        "0.0.0.0",
+        "224.0.0.1",
+        "::1",
+        "::",
+        "fe80::1",
+        "fc00::1",
+        "ff02::1",
+        "::ffff:10.0.0.1",
+        "::127.0.0.1",
+        "64:ff9b::a00:1",  # NAT64 form of 10.0.0.1
+        "64:ff9b::a9fe:a9fe",  # NAT64 form of 169.254.169.254
+        "64:ff9b:1::a00:1",
+    ],
+)
+def test_non_public_addresses_are_refused(address: str) -> None:
+    assert not is_public_address(address)
+
+
+def test_nat64_form_of_a_public_address_is_allowed() -> None:
+    assert is_public_address("64:ff9b::5db8:d822")  # 93.184.216.34
 
 
 def test_verified_target_cannot_be_built_by_hand() -> None:

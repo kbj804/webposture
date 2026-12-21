@@ -1,3 +1,6 @@
+from pathlib import Path
+from typing import Any
+
 import dns.message
 import dns.rcode
 import dns.rrset
@@ -11,9 +14,10 @@ from naecheck.ownership.dns_verify import (
     DohResolver,
     check_txt,
 )
+from naecheck.ownership.token import record_value
 
 NAME = "_naecheck.example.com"
-GOOD = {NAME: ["naecheck-verify=tok"]}
+GOOD = {NAME: [record_value("tok")]}
 
 
 def test_ok_only_when_every_resolver_matches() -> None:
@@ -32,7 +36,8 @@ def test_one_resolver_without_record_is_a_mismatch() -> None:
 
 
 def test_wrong_value_is_a_mismatch() -> None:
-    wrong = {NAME: ["naecheck-verify=other", "v=spf1 -all"]}
+    # The raw token in DNS is not accepted either: only its digest is.
+    wrong = {NAME: ["naecheck-verify=other", "naecheck-verify=tok", "v=spf1 -all"]}
     result = check_txt(
         "example.com", "tok", resolvers=[FakeResolver("a", wrong), FakeResolver("b", wrong)]
     )
@@ -122,3 +127,32 @@ def test_doh_resolver_garbage_body_is_an_error() -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(200, content=b"not dns"))
     with pytest.raises(DnsLookupError):
         _doh(transport).txt(NAME)
+
+
+def test_doh_ignores_proxy_and_ca_settings_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A proxy and a CA file named by the environment must not reach the ownership lookup.
+
+    With them honoured, a local proxy with its own CA could answer the TXT query for any
+    domain. The lookup is made against a closed local port so nothing leaves the machine.
+    """
+    bogus_ca = tmp_path / "ca.pem"
+    bogus_ca.write_text("not a certificate")
+    for name in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    monkeypatch.setenv("SSL_CERT_FILE", str(bogus_ca))
+
+    created: list[httpx.Client] = []
+    real_client = httpx.Client
+
+    def recording_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        client = real_client(*args, **kwargs)
+        created.append(client)
+        return client
+
+    monkeypatch.setattr(httpx, "Client", recording_client)
+    values = _doh(httpx.MockTransport(lambda request: _answer(request, "v"))).txt(NAME)
+
+    assert values == ["v"]
+    assert created and all(client.trust_env is False for client in created)

@@ -5,9 +5,10 @@ from conftest import NOW
 from typer.testing import CliRunner
 
 from naecheck import __version__
-from naecheck.cli import app
+from naecheck.cli import app, run
 from naecheck.exit_codes import ExitCode
 from naecheck.ownership.store import DomainStore
+from naecheck.ownership.token import record_value
 
 runner = CliRunner()
 
@@ -31,7 +32,7 @@ def test_verify_start_prints_the_txt_record(home: Path) -> None:
     record = DomainStore().get("example.co.kr")
     assert record is not None
     assert "_naecheck.example.co.kr" in result.output
-    assert f"naecheck-verify={record.token}" in result.output
+    assert record_value(record.token) in result.output
 
 
 def test_verify_start_rejects_a_public_suffix(home: Path) -> None:
@@ -95,3 +96,46 @@ def test_explain_unknown_check() -> None:
 def test_bare_groups_show_help(argv: list[str]) -> None:
     result = runner.invoke(app, argv)
     assert "Usage" in result.output
+
+
+def _run(monkeypatch: pytest.MonkeyPatch, *args: str) -> int:
+    monkeypatch.setattr("sys.argv", ["naecheck", *args])
+    with pytest.raises(SystemExit) as stopped:
+        run()
+    return int(stopped.value.code or 0)
+
+
+@pytest.mark.parametrize(
+    "content", ["{not json", "[]", '{"domains": {"example.com": {"token": 1}}}', "{}"]
+)
+def test_broken_store_is_a_failed_run_not_a_traceback(
+    monkeypatch: pytest.MonkeyPatch,
+    home: Path,
+    capsys: pytest.CaptureFixture[str],
+    content: str,
+) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "domains.json").write_text(content)
+
+    assert _run(monkeypatch, "domains") == ExitCode.SCAN_FAILED
+    assert _run(monkeypatch, "scan", "example.com") == ExitCode.SCAN_FAILED
+    captured = capsys.readouterr()
+    assert "인증 기록 파일" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_unexpected_error_exits_with_scan_failed(
+    monkeypatch: pytest.MonkeyPatch, home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exit code 1 means "below --fail-under", so a crash must not produce it."""
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("naecheck.cli.require_verified", boom)
+    assert _run(monkeypatch, "scan", "example.com") == ExitCode.SCAN_FAILED
+    assert "예상하지 못한 오류" in capsys.readouterr().err
+
+
+def test_version_through_the_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _run(monkeypatch, "--version") == ExitCode.OK

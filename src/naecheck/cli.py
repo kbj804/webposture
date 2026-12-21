@@ -6,6 +6,7 @@ Exit codes are defined in :mod:`naecheck.exit_codes`.
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -27,7 +28,7 @@ from naecheck.ownership.guard import (
     VerificationUnavailableError,
     require_verified,
 )
-from naecheck.ownership.store import DomainStore
+from naecheck.ownership.store import DomainStore, StoreError
 from naecheck.ownership.token import record_name, record_value
 from naecheck.report.remediation import get_remediation
 from naecheck.report.render import (
@@ -283,14 +284,19 @@ def scan(
             domain=target.domain,
             addresses=list(target.addresses),
         )
+    except audit.AuditLogError as exc:
+        raise _fail(f"점검하지 않았어요. {exc}", ExitCode.SCAN_FAILED) from exc
+    try:
         report = run_scan(target)
+    except ScanFailedError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+    try:
         audit.record(
             "scan_done", datetime.now(UTC), host=target.host, requests=len(report.requests)
         )
     except audit.AuditLogError as exc:
-        raise _fail(f"점검하지 않았어요. {exc}", ExitCode.SCAN_FAILED) from exc
-    except ScanFailedError as exc:
-        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+        # The scan already ran and its start is on record, so the report is still given.
+        err.print(f"점검은 마쳤지만 끝난 기록을 남기지 못했어요. {exc}", markup=False)
 
     text = render_json(report) if report_format is ReportFormat.JSON else render_markdown(report)
     if output == STDOUT:
@@ -308,3 +314,24 @@ def scan(
     _say(_summary_line(report))
     _say(f"리포트: {path}")
     _apply_threshold(report, fail_under)
+
+
+def run() -> None:
+    """Entry point of the ``naecheck`` command.
+
+    An error nobody planned for must not look like a finished scan. Without this, Python
+    would exit with code 1, which the CLI contract reserves for "below ``--fail-under``".
+    """
+    try:
+        app()
+    except StoreError as exc:
+        err.print(str(exc), markup=False, soft_wrap=True)
+        sys.exit(ExitCode.SCAN_FAILED)
+    except Exception as exc:
+        err.print(
+            f"예상하지 못한 오류로 멈췄어요: {type(exc).__name__}: {exc}\n"
+            "점검 결과는 없어요. 같은 오류가 반복되면 저장소 이슈로 알려 주세요.",
+            markup=False,
+            soft_wrap=True,
+        )
+        sys.exit(ExitCode.SCAN_FAILED)

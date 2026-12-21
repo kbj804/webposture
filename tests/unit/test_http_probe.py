@@ -14,6 +14,7 @@ from naecheck.probes import run_probe
 from naecheck.probes.http import (
     CORS_TEST_ORIGIN,
     MAX_REDIRECTS,
+    NAMELESS_COOKIE,
     REDACTED,
     HttpObservation,
     HttpProbe,
@@ -223,8 +224,22 @@ def test_cdn_is_detected_from_response_headers(store: DomainStore) -> None:
 
 def test_redact_cookie() -> None:
     assert redact_cookie("sid=abc; Path=/; Secure") == f"sid={REDACTED}; Path=/; Secure"
-    assert redact_cookie("flag") == f"flag={REDACTED}"
     assert redact_cookie("a=b=c") == f"a={REDACTED}"
+
+
+def test_redact_cookie_keeps_nothing_that_could_be_a_value() -> None:
+    # A cookie without a name is all value.
+    assert redact_cookie("SECRET; Secure") == f"{NAMELESS_COOKIE}={REDACTED}; Secure"
+    # Two cookies folded into one header line: the second one's value must not survive.
+    folded = redact_cookie("a=1; Path=/, b=SECRET; HttpOnly")
+    assert "SECRET" not in folded
+    assert folded == f"a={REDACTED}; Path=/; HttpOnly"
+    # The date in Expires keeps its own comma. Unknown attributes are dropped.
+    assert (
+        redact_cookie("a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT, b=SECRET; X-Thing=SECRET")
+        == f"a={REDACTED}; Expires=Wed, 21 Oct 2026 07:28:00 GMT"
+    )
+    assert redact_cookie("sid=1; SameSite=Lax; secure") == f"sid={REDACTED}; SameSite=Lax; secure"
 
 
 @pytest.mark.parametrize(

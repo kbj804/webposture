@@ -14,6 +14,7 @@ from naecheck.ownership.dns_verify import DnsLookupError
 from naecheck.ownership.domain import parse_target
 from naecheck.ownership.guard import VerifiedTarget, require_verified
 from naecheck.ownership.store import HOME_ENV, DomainStore
+from naecheck.ownership.token import record_value
 from naecheck.probes.http import HttpExchange, HttpObservation
 from naecheck.probes.tls_cert import CertObservation
 from naecheck.probes.tls_hello import TlsHelloObservation
@@ -75,7 +76,7 @@ def verified_target(
     domain = parse_target(host).domain
     record = store.start(domain, NOW)
     store.mark_verified(domain, NOW)
-    records = {f"_naecheck.{domain}": [f"naecheck-verify={record.token}"]}
+    records = {f"_naecheck.{domain}": [record_value(record.token)]}
     return require_verified(
         host,
         store=store,

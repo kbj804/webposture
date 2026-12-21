@@ -482,3 +482,19 @@ def test_the_skill_s_flow_from_json_to_a_fix(verified_cli: list[httpx.Request]) 
         explained = runner.invoke(app, ["explain", finding["id"]])
         assert explained.exit_code == ExitCode.OK
         assert "조치 방법:" in explained.output
+
+
+def test_json_report_escapes_characters_a_terminal_would_act_on() -> None:
+    from naecheck.checks import MAX_OBSERVED, make_finding
+    from naecheck.models import Status
+    from naecheck.report.render import _escape_unprintable
+
+    raw = "nginx\x9b2J\x7f\u202e" + "A" * 9000
+    finding = make_finding("HDR-05", Status.FAIL, "요약", {"server": raw, "list": [raw]})
+    assert len(finding.observed["server"]) == MAX_OBSERVED
+    assert len(finding.observed["list"][0]) == MAX_OBSERVED
+
+    text = _escape_unprintable(finding.model_dump_json())
+    assert "\x9b" not in text and "\x7f" not in text and "\u202e" not in text
+    # Still the same string once parsed.
+    assert json.loads(text)["observed"]["server"] == finding.observed["server"]

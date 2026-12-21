@@ -16,7 +16,16 @@ def test_token_is_random_and_long_enough() -> None:
 
 def test_record_name_and_value() -> None:
     assert record_name("example.com") == "_naecheck.example.com"
-    assert record_value("abc") == "naecheck-verify=abc"
+    # DNS carries the SHA-256 of the token, never the token itself.
+    assert (
+        record_value("abc")
+        == "naecheck-verify=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )
+
+
+def test_public_record_does_not_reveal_the_token() -> None:
+    token = new_token()
+    assert token not in record_value(token)
 
 
 def test_start_is_idempotent(store: DomainStore) -> None:

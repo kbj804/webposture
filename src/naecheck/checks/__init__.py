@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field
 from naecheck.models import Finding, Severity, Status
 
 MAX_QUOTED = 120
+MAX_OBSERVED = 300
+"""Longest server-supplied string kept in a finding's ``observed`` data."""
 
 
 class CheckSpec(BaseModel):
@@ -65,6 +67,17 @@ def quote(value: object) -> str:
     return f"`{text}`" if text else "(빈 값)"
 
 
+def _trim(value: Any) -> Any:
+    """Cut long strings inside ``observed``. A report needs the evidence, not 8 kB of header."""
+    if isinstance(value, str):
+        return value if len(value) <= MAX_OBSERVED else value[: MAX_OBSERVED - 1] + "…"
+    if isinstance(value, dict):
+        return {_trim(key): _trim(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_trim(item) for item in value]
+    return value
+
+
 def make_finding(
     check_id: str,
     status: Status,
@@ -79,7 +92,7 @@ def make_finding(
         status=status,
         severity=spec.severity,
         summary=summary,
-        observed=observed or {},
+        observed=_trim(observed or {}),
         kisa_web=spec.kisa_web,
         kisa_web_related=spec.kisa_web_related,
         isms_p=spec.isms_p,
