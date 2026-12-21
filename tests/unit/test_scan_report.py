@@ -1,0 +1,325 @@
+"""Scan orchestration, the Markdown and JSON reports, and the ``scan`` command."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from conftest import NOW, verified_target
+from typer.testing import CliRunner
+
+import naecheck.cli
+import naecheck.scan
+from naecheck import USER_AGENT, __version__
+from naecheck.audit import audit_path
+from naecheck.cli import app
+from naecheck.exit_codes import ExitCode
+from naecheck.models import SCHEMA_VERSION, Report, Status
+from naecheck.ownership.guard import VerifiedTarget
+from naecheck.ownership.store import DomainStore
+from naecheck.probes.http import HttpProbe
+from naecheck.probes.limits import RequestBudget
+from naecheck.report.render import cell, kst, render_json, render_markdown
+from naecheck.scan import ScanFailedError, run_scan
+
+runner = CliRunner()
+
+
+def weak_site(request: httpx.Request) -> httpx.Response:
+    """Serves over plain HTTP, leaks its version and sets a loose session cookie."""
+    if request.url.scheme == "http":
+        return httpx.Response(200)
+    return httpx.Response(
+        200,
+        headers=[
+            ("server", "nginx/1.18.0"),
+            ("x-content-type-options", "nosniff"),
+            ("set-cookie", "sessionid=never-shown-anywhere; Path=/"),
+        ],
+    )
+
+
+def good_site(request: httpx.Request) -> httpx.Response:
+    if request.url.scheme == "http":
+        return httpx.Response(301, headers={"location": "https://example.com/"})
+    return httpx.Response(
+        200,
+        headers=[
+            ("strict-transport-security", "max-age=31536000"),
+            ("content-security-policy", "default-src 'self'; frame-ancestors 'none'"),
+            ("x-content-type-options", "nosniff"),
+            ("referrer-policy", "no-referrer"),
+            ("set-cookie", "sessionid=x; Secure; HttpOnly; SameSite=Lax"),
+        ],
+    )
+
+
+def unreachable(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectTimeout("slow", request=request)
+
+
+def probe(handler: Any) -> HttpProbe:
+    return HttpProbe(
+        budget=RequestBudget(sleep=lambda _s: None), transport=httpx.MockTransport(handler)
+    )
+
+
+def scan(store: DomainStore, handler: Any, host: str = "example.com") -> Report:
+    scanned_at = datetime(2027, 1, 4, 1, 45, tzinfo=UTC)
+    return run_scan(verified_target(store, host), http_probe=probe(handler), now=scanned_at)
+
+
+# --- run_scan -------------------------------------------------------------------------
+
+
+def test_scan_builds_a_report(store: DomainStore) -> None:
+    report = scan(store, weak_site)
+    assert report.schema_version == SCHEMA_VERSION
+    assert report.tool_version == __version__
+    assert (report.host, report.domain) == ("example.com", "example.com")
+    assert report.ownership_checked_at == NOW
+    assert len(report.findings) == 11
+    assert [item.id for item in report.skipped] == [
+        "TLS-02",
+        "TLS-03",
+        "TLS-04",
+        "TLS-05",
+        "TLS-06",
+        "PQC-01",
+        "PQC-02",
+    ]
+    assert report.pqc_score is None
+    assert [record.status for record in report.requests] == [200, 200, 200]
+
+
+def test_scan_fails_when_nothing_answers(store: DomainStore) -> None:
+    with pytest.raises(ScanFailedError, match=r"example\.com"):
+        scan(store, unreachable)
+
+
+def test_scan_only_takes_a_verified_target() -> None:
+    with pytest.raises(TypeError):
+        run_scan("example.com", http_probe=probe(good_site))  # type: ignore[arg-type]
+
+
+def test_scan_notes_a_redirect_to_another_host_and_a_cdn(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            301, headers={"location": "https://www.example.com/", "cf-ray": "1-ICN"}
+        )
+
+    report = scan(store, handler)
+    assert any("www.example.com" in note for note in report.notes)
+    assert any("Cloudflare" in note for note in report.notes)
+
+
+# --- Markdown -------------------------------------------------------------------------
+
+
+def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
+    text = render_markdown(scan(store, weak_site))
+
+    assert text.startswith("# example.com 보안 점검 결과\n")
+    assert "- 점검 일시: 2027-01-04 10:45 (KST)" in text
+    assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
+    assert "| 취약 | 9 (상 1, 중 5, 하 3) |" in text
+    assert "| 아직 점검하지 않음 | 7 |" in text
+    # The most severe failure leads the list of things to fix.
+    first_fix = text.split("### 먼저 고칠 것")[1].split("## 항목별 결과")[0]
+    assert first_fix.strip().startswith("1. [TLS-01] HTTPS 강제 (중요도 상)")
+    assert first_fix.count("\n1. ") + first_fix.count("\n2. ") + first_fix.count("\n3. ") == 3
+    assert "4. [" not in first_fix
+    assert "| HDR-05 | 서버 정보 노출 | 취약 | 하 |" in text
+    assert "`server: nginx/1.18.0`" in text
+    assert "| TLS-07 | HSTS | 취약 | 중 |" in text and "CI-17 (관련)" in text
+    assert "아래 항목은 판정하지 않았어요. 양호라는 뜻이 아니에요." in text
+    assert "| PQC-01 | 하이브리드 키 교환 |" in text
+    assert "### [TLS-01] HTTPS 강제" in text
+    assert "return 301 https://$host$request_uri;" in text
+    assert f"User-Agent `{USER_AGENT}`" in text
+    assert "| 1 | GET `http://example.com/` | `93.184.216.34` | 200 |" in text
+    assert "CI-17 데이터평문전송" in text and "2.10.3 공개서버 보안" in text
+    assert "인증 심사를 대신하지 않" in text
+    assert "never-shown-anywhere" not in text
+    assert "\n\n\n" not in text
+
+
+def test_markdown_report_for_a_good_site(store: DomainStore) -> None:
+    report = scan(store, good_site)
+    assert {finding.status for finding in report.findings} == {Status.PASS}
+    text = render_markdown(report)
+    assert "| 취약 | 0 |" in text
+    assert "취약으로 판정한 항목이 없어요." in text
+    assert "취약으로 판정한 항목이 없어서 조치할 것이 없어요." in text
+    assert "```nginx" not in text
+
+
+def test_markdown_shows_the_verified_domain_for_a_subdomain(store: DomainStore) -> None:
+    text = render_markdown(scan(store, good_site, host="www.example.com"))
+    assert "- 점검 대상: `www.example.com` (인증한 도메인 `example.com`)" in text
+
+
+def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers=[
+                ("server", "x/1.0 | injected | cell `code` <img src=x onerror=alert(1)>"),
+                ("set-cookie", "a|b`c=1"),
+                ("referrer-policy", "bogus](http://evil.example) | x"),
+            ],
+        )
+
+    text = render_markdown(scan(store, handler))
+    table = text.split("## 항목별 결과")[1].split("### 아직 점검하지 않은 항목")[0]
+    rows = [line for line in table.splitlines() if line.startswith("| ") and "-0" in line[:9]]
+    assert len(rows) == 11
+    for row in rows:
+        # Seven columns: every pipe that came from the server must be escaped.
+        assert row.replace("\\|", "").count("|") == 8, row
+    # Markup from the server only ever appears inside a code span.
+    for line in text.splitlines():
+        if "<img" in line or "evil.example" in line:
+            before = line[: max(line.find("<img"), line.find("evil.example"))]
+            assert before.count("`") % 2 == 1, line
+
+
+def test_cell_and_kst_helpers() -> None:
+    assert cell("a|b\nc   d") == "a\\|b c d"
+    assert kst(datetime(2026, 12, 31, 15, 30, tzinfo=UTC)) == "2027-01-01 00:30"
+
+
+# --- JSON -----------------------------------------------------------------------------
+
+
+def test_json_report_round_trips(store: DomainStore) -> None:
+    report = scan(store, weak_site)
+    data = json.loads(render_json(report))
+    assert data["schema_version"] == SCHEMA_VERSION
+    banner = next(item for item in data["findings"] if item["id"] == "HDR-05")
+    assert banner["status"] == "취약"
+    assert banner["severity"] == "하"
+    assert banner["kisa_web"] == ["CI-05"]
+    assert banner["isms_p"] == ["2.10.3"]
+    assert banner["remediation"] == "server_banner"
+    assert banner["observed"] == {"server": ["nginx/1.18.0"]}
+    assert Report.model_validate(data) == report
+    assert "never-shown-anywhere" not in render_json(report)
+
+
+# --- CLI ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def verified_cli(
+    store: DomainStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> list[httpx.Request]:
+    """Make ``naecheck scan example.com`` run against ``weak_site`` with in-memory DNS."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return weak_site(request)
+
+    def fake_require_verified(host: str, *, store: DomainStore) -> VerifiedTarget:
+        return verified_target(store, host)
+
+    monkeypatch.setattr(naecheck.cli, "require_verified", fake_require_verified)
+    monkeypatch.setattr(naecheck.scan, "HttpProbe", lambda budget: probe(handler))
+    monkeypatch.chdir(tmp_path)
+    return sent
+
+
+def test_cli_scan_writes_report_md(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
+    result = runner.invoke(app, ["scan", "example.com"])
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양호 2개" in result.output
+    assert "리포트: report.md" in result.output
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert text.startswith("# example.com 보안 점검 결과")
+    assert len(verified_cli) == 3
+
+
+def test_cli_scan_json_to_stdout(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
+    result = runner.invoke(app, ["scan", "example.com", "--format", "json", "-o", "-"])
+    assert result.exit_code == ExitCode.OK
+    data = json.loads(result.stdout)
+    assert data["host"] == "example.com"
+    assert len(data["findings"]) == 11
+    assert not (tmp_path / "report.json").exists()
+
+
+def test_cli_scan_json_default_file_and_custom_path(
+    verified_cli: list[httpx.Request], tmp_path: Path
+) -> None:
+    assert runner.invoke(app, ["scan", "example.com", "--format", "json"]).exit_code == 0
+    assert json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))["findings"]
+    assert runner.invoke(app, ["scan", "example.com", "--output", "out.md"]).exit_code == 0
+    assert (tmp_path / "out.md").exists()
+
+
+def test_cli_scan_writes_the_audit_log(verified_cli: list[httpx.Request]) -> None:
+    runner.invoke(app, ["scan", "example.com"])
+    lines = [json.loads(line) for line in audit_path().read_text(encoding="utf-8").splitlines()]
+    assert [line["event"] for line in lines] == ["scan", "scan_done"]
+    assert lines[0]["host"] == "example.com"
+    assert lines[0]["addresses"] == ["93.184.216.34"]
+    assert lines[1]["requests"] == 3
+    assert audit_path().stat().st_mode & 0o077 == 0
+
+
+def test_cli_scan_does_not_run_when_the_audit_log_cannot_be_written(
+    verified_cli: list[httpx.Request],
+) -> None:
+    audit_path().mkdir(parents=True)  # a directory where the log file should be
+    result = runner.invoke(app, ["scan", "example.com"])
+    assert result.exit_code == ExitCode.SCAN_FAILED
+    assert "점검하지 않았어요" in result.output
+    assert verified_cli == []
+
+
+def test_cli_fail_under_is_refused_before_anything_is_sent(
+    verified_cli: list[httpx.Request],
+) -> None:
+    result = runner.invoke(app, ["scan", "example.com", "--fail-under", "B"])
+    assert result.exit_code == ExitCode.SCAN_FAILED
+    assert verified_cli == []
+
+
+def test_cli_scan_reports_an_unreachable_host(
+    store: DomainStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        naecheck.cli, "require_verified", lambda host, *, store: verified_target(store, host)
+    )
+    monkeypatch.setattr(naecheck.scan, "HttpProbe", lambda budget: probe(unreachable))
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["scan", "example.com"])
+    assert result.exit_code == ExitCode.SCAN_FAILED
+    assert "접속하지 못했어요" in result.output
+    assert not (tmp_path / "report.md").exists()
+
+
+def test_cli_scan_of_an_unverified_domain_sends_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def explode(budget: RequestBudget) -> HttpProbe:
+        raise AssertionError("an unverified domain must never reach a probe")
+
+    monkeypatch.setattr(naecheck.scan, "HttpProbe", explode)
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["scan", "example.com"])
+    assert result.exit_code == ExitCode.NOT_VERIFIED
+    assert not audit_path().exists()
+    assert list(tmp_path.iterdir()) == [] or not (tmp_path / "report.md").exists()
+
+
+def test_explain_shows_the_remediation() -> None:
+    result = runner.invoke(app, ["explain", "TLS-07"])
+    assert result.exit_code == 0
+    assert "조치 방법:" in result.output
+    assert "add_header Strict-Transport-Security" in result.output

@@ -29,6 +29,8 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 | 경로 | 역할 |
 | --- | --- |
 | `src/naecheck/cli.py` | Typer 명령 |
+| `src/naecheck/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
+| `src/naecheck/audit.py` | 점검 기록 (`~/.naecheck/audit.log`) |
 | `src/naecheck/models.py` | Target, Observation, Finding, Report |
 | `src/naecheck/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
 | `src/naecheck/probes/` | TLS ClientHello, 인증서, HTTP 프로브 |
@@ -39,6 +41,19 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 | `skills/naecheck/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 도는 단위 테스트 |
 | `tests/lab/` | Docker 테스트 서버 (M2) |
+
+## HTTP 프로브가 지키는 것
+
+- `target.addresses`로만 접속해요. URL에는 IP 주소를 넣고, 호스트 이름은 `Host` 헤더와 TLS SNI로 보내요. 인증서는 호스트 이름으로 검증해요.
+- 같은 호스트의 HTTPS 리다이렉트만 3번까지 따라가요. 다른 호스트, 다른 포트, HTTP로 가는 리다이렉트는 따라가지 않고 `external_redirect`에 적어요.
+- 응답 본문을 읽지 않아요. 쿠키 값은 관측 단계에서 지우고, 헤더는 판정에 쓰는 것만 남겨요.
+- 모든 연결은 `probes.limits.RequestBudget`을 거쳐요. 점검 한 번에 100회, 초당 5회가 상한이에요.
+
+## 판정 원칙
+
+- 확실하지 않으면 취약이 아니라 점검 불가예요. 첫 페이지가 2xx가 아니면 "헤더가 없다"는 사실만으로 취약을 주지 않아요(`checks/page.py`).
+- 서버에서 온 글자를 요약 문장에 넣을 때는 `checks.quote()`로 감싸요. 리포트가 Markdown이라서 헤더 값이 표나 링크를 깨뜨리지 못하게 하려는 거예요.
+- 아직 구현하지 않은 항목은 `Report.skipped`에 넣어요. 빠진 항목이 양호로 읽히면 안 돼요.
 
 ## 새 프로브를 추가할 때
 

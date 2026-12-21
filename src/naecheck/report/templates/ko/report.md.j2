@@ -1,3 +1,130 @@
-{#- Korean Markdown report. Filled in during milestone M1.
-    Sections: 표지, 요약, 항목별 결과, 양자내성 준비도, 조치 방법, 부록 -#}
+{#- Korean Markdown report.
+    Sections: 표지, 요약, 항목별 결과, 양자내성 준비도, 조치 방법, 부록.
+    Text that came from the scanned server reaches this template already wrapped in a
+    code span (naecheck.checks.quote). Table cells go through the `cell` filter. -#}
 # {{ report.host }} 보안 점검 결과
+
+- 점검 대상: {{ target_line }}
+- 점검 일시: {{ scanned_at }} (KST)
+- 소유 인증: DNS TXT 확인됨 ({{ ownership_at }} KST)
+- 양자내성 준비도: {{ pqc_line }}
+- 도구: naecheck {{ report.tool_version }} (점검 기준 {{ report.standards_version }})
+
+> 자동으로 돌린 자가 점검 결과예요. 인증 심사를 대신하지 않고, 자동 점검이 보지 못하는 문제가 있을 수 있어요.
+
+## 요약
+
+| 판정 | 항목 수 |
+| --- | --- |
+| 취약 | {{ counts.fail }}{{ fail_breakdown }} |
+| 양호 | {{ counts.pass }} |
+| 점검 불가 | {{ counts.unknown }} |
+| 해당 없음 | {{ counts.not_applicable }} |
+| 아직 점검하지 않음 | {{ report.skipped | length }} |
+
+{% for note in report.notes %}
+- {{ note }}
+{% endfor %}
+
+### 먼저 고칠 것
+
+{% if top %}
+{% for fix in top %}
+{{ loop.index }}. [{{ fix.finding.id }}] {{ fix.finding.title }} (중요도 {{ fix.finding.severity.value }}): {{ fix.finding.summary }}
+{% if fix.action %}
+   {{ fix.action }}
+{% endif %}
+{% endfor %}
+{% else %}
+취약으로 판정한 항목이 없어요.
+{% endif %}
+
+## 항목별 결과
+
+| ID | 점검 | 판정 | 중요도 | 관측한 값 | KISA | ISMS-P |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for finding in report.findings %}
+| {{ finding.id }} | {{ finding.title }} | {{ finding.status.value }} | {{ finding.severity.value }} | {{ finding.summary | cell }} | {{ kisa(finding) }} | {{ finding.isms_p | join(", ") }} |
+{% endfor %}
+
+{% if report.skipped %}
+### 아직 점검하지 않은 항목
+
+아래 항목은 판정하지 않았어요. 양호라는 뜻이 아니에요.
+
+| ID | 점검 | 이유 |
+| --- | --- | --- |
+{% for item in report.skipped %}
+| {{ item.id }} | {{ item.title }} | {{ item.reason | cell }} |
+{% endfor %}
+{% endif %}
+
+## 양자내성 준비도
+
+{% if report.pqc_score is none %}
+이 버전은 양자내성 준비도를 아직 측정하지 않아요. 하이브리드 키 교환(PQC-01, PQC-02) 점검과 점수는 TLS 프로브가 들어오는 다음 버전에서 나와요.
+{% else %}
+{{ report.pqc_score }}점, {{ report.pqc_grade }} 등급이에요.
+{% endif %}
+
+## 조치 방법
+
+{% if fixes %}
+취약으로 판정한 항목을 중요도 순서로 적었어요. 설정 예시는 nginx 기준이에요.
+
+{% for fix in fixes %}
+### [{{ fix.finding.id }}] {{ fix.finding.title }}
+
+{% if fix.action %}
+{{ fix.action }}
+{% else %}
+조치 방법 문구는 아직 준비 중이에요.
+{% endif %}
+
+{% if fix.nginx %}
+```nginx
+{{ fix.nginx }}
+```
+
+{% endif %}
+{% if fix.note %}
+{{ fix.note }}
+
+{% endif %}
+{% endfor %}
+nginx의 `add_header`는 하위 블록(`location` 등)에 `add_header`가 하나라도 있으면 상위 블록 것이 적용되지 않아요. 헤더를 넣은 뒤 다시 점검해서 확인하세요.
+{% else %}
+취약으로 판정한 항목이 없어서 조치할 것이 없어요.
+{% endif %}
+
+## 부록
+
+### 보낸 요청
+
+읽기 전용 GET 요청만 보냈고 응답 본문은 읽지 않았어요. 서버 접속 기록에서는 User-Agent `{{ user_agent }}`로 찾을 수 있어요.
+
+| 순서 | 요청 | 접속한 주소 | 결과 |
+| --- | --- | --- | --- |
+{% for request in report.requests %}
+| {{ loop.index }} | {{ request.method }} {{ request.url | code | cell }} | `{{ request.address }}` | {{ (request.status if request.status is not none else request.error) | cell }} |
+{% endfor %}
+
+### 점검 방법과 한계
+
+- 첫 페이지의 응답 헤더로 판정해요. 로그인 뒤 페이지, 다른 경로, 다른 하위 도메인은 보지 않았어요.
+- 다른 호스트로 가는 리다이렉트는 따라가지 않아요. 소유 인증을 확인한 호스트에만 요청을 보내요.
+- 쿠키는 이름과 속성만 봤어요. 쿠키 값은 저장하지 않아요. CKY-02의 세션 쿠키는 쿠키 이름으로 추정해요.
+- HDR-06은 요청에 `Origin` 헤더로 존재하지 않는 출처를 넣어 서버가 어떻게 답하는지 봤어요.
+- HTML 안의 `meta` 태그로 정한 정책은 보지 않아요.
+- 확실하지 않은 항목은 취약이 아니라 점검 불가로 적어요.
+
+### 기준
+
+- 판정 기준과 기준 매핑은 naecheck의 `checks.yaml` {{ report.standards_version }}이에요. 매핑은 아직 초안이고 KISA 가이드 원문과 대조하기 전이에요.
+- KISA 열은 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」의 웹 항목 코드예요. "(관련)"은 그 항목의 판정 기준은 아니지만 같은 위험을 줄이는 설정이라는 뜻이에요.{% if kisa_legend %} 이 리포트에 나온 코드: {{ kisa_legend | join(", ") }}.{% endif +%}
+- ISMS-P 열은 인증기준 번호예요. 이 연결은 naecheck의 해석이고 심사 판단을 대신하지 않아요.{% if isms_legend %} 이 리포트에 나온 번호: {{ isms_legend | join(", ") }}.{% endif +%}
+- 중요도(상, 중, 하)는 naecheck이 정한 값이에요.
+
+### 원본 데이터
+
+같은 결과를 JSON으로 받으려면 `naecheck scan {{ report.host }} --format json`을 실행하세요.

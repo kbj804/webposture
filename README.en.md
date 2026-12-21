@@ -4,7 +4,7 @@
 
 [한국어](README.md)
 
-> **Early development.** Domain ownership verification works today. Checks and reports are in progress; the first public release (v0.1) is planned for February 2027.
+> **Early development.** Ownership verification, 11 header and cookie checks and a first Korean Markdown report work today. TLS checks and the post-quantum readiness score are in progress; the first public release (v0.1) is planned for February 2027.
 
 ## What it does
 
@@ -33,10 +33,13 @@ uv run naecheck --help
 ```bash
 naecheck verify start example.com    # create a token and show the TXT record to add
 naecheck verify check example.com    # check DNS and record the verification
-naecheck scan example.com            # scan and write a report (in progress)
+naecheck scan example.com            # scan and write report.md
+naecheck scan example.com --format json -o -   # print JSON to stdout
 naecheck domains                     # list verified domains
-naecheck explain PQC-01              # explain a check
+naecheck explain TLS-07              # explain a check and how to fix it
 ```
+
+A scan sends a handful of read-only GET requests: one to `http://`, one to `https://` (following up to three redirects on the same host), and one more with an `Origin` header to see how CORS answers. It connects only to the IP addresses that were checked during verification, never follows a redirect to another host, does not read response bodies and does not store cookie values. A scan is limited to 100 connections and 5 per second, identifies itself with a `naecheck/<version>` User-Agent, lists every request it sent in the report, and logs each scan to `~/.naecheck/audit.log` on your machine. See [docs/sample-report.md](docs/sample-report.md) for a report made from a test fixture.
 
 Verification asks two public resolvers (Cloudflare and Google) over DNS over HTTPS, and both must return the expected value. `scan` re-checks the record every time it starts.
 

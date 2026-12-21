@@ -1,1 +1,166 @@
-"""Checks CKY-01 to CKY-03: cookie Secure, HttpOnly and SameSite (milestone M1)."""
+"""Checks CKY-01 to CKY-03: cookie Secure, HttpOnly and SameSite.
+
+Only cookies that the first page sets are visible. Cookies handed out after a login are
+outside what a read-only scan can see, and the report says so.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from naecheck.checks import make_finding, quote
+from naecheck.checks.page import no_https_summary
+from naecheck.models import Finding, Status
+from naecheck.probes.http import HttpObservation
+
+_SESSION_NAME = re.compile(r"sess|sid\b|^sid|auth|token|jwt|login|remember", re.IGNORECASE)
+# Double-submit CSRF tokens are read by JavaScript on purpose, so HttpOnly does not apply.
+_CSRF_NAME = re.compile(r"csrf|xsrf", re.IGNORECASE)
+
+NO_COOKIES = "첫 페이지가 쿠키를 주지 않아요. 로그인 뒤에 주는 쿠키는 이 점검으로 볼 수 없어요."
+
+
+@dataclass(frozen=True)
+class Cookie:
+    name: str
+    secure: bool
+    http_only: bool
+    same_site: str | None
+    """Lower-case value of the SameSite attribute, or ``None`` when it is absent."""
+
+    @property
+    def looks_like_session(self) -> bool:
+        return bool(_SESSION_NAME.search(self.name)) and not _CSRF_NAME.search(self.name)
+
+
+def parse_set_cookie(header: str) -> Cookie | None:
+    pair, _, rest = header.partition(";")
+    name = pair.partition("=")[0].strip()
+    if not name:
+        return None
+    attributes: dict[str, str] = {}
+    for part in rest.split(";"):
+        key, _, value = part.strip().partition("=")
+        if key:
+            attributes[key.strip().lower()] = value.strip()
+    same_site = attributes.get("samesite")
+    return Cookie(
+        name=name,
+        secure="secure" in attributes,
+        http_only="httponly" in attributes,
+        same_site=same_site.lower() if same_site is not None else None,
+    )
+
+
+def cookies_of(observed: HttpObservation) -> list[Cookie]:
+    """Cookies set anywhere on the HTTPS chain. A later cookie replaces an earlier one."""
+    found: dict[str, Cookie] = {}
+    for exchange in observed.secure:
+        for header in exchange.values("set-cookie"):
+            cookie = parse_set_cookie(header)
+            if cookie is not None:
+                found[cookie.name] = cookie
+    return list(found.values())
+
+
+def _names(cookies: list[Cookie]) -> str:
+    return ", ".join(quote(cookie.name) for cookie in cookies)
+
+
+def _same_site_text(cookie: Cookie) -> str:
+    if cookie.same_site is None:
+        return "SameSite 없음"
+    return quote(f"SameSite={cookie.same_site}")
+
+
+def _seen(cookies: list[Cookie]) -> dict[str, object]:
+    return {
+        "cookies": [
+            {
+                "name": cookie.name,
+                "secure": cookie.secure,
+                "http_only": cookie.http_only,
+                "same_site": cookie.same_site,
+            }
+            for cookie in cookies
+        ]
+    }
+
+
+def check_secure(observed: HttpObservation) -> Finding:
+    check_id = "CKY-01"
+    if not observed.secure:
+        return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
+    cookies = cookies_of(observed)
+    if not cookies:
+        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+
+    bad = [cookie for cookie in cookies if not cookie.secure]
+    if bad:
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            f"Secure 속성이 없는 쿠키가 있어요: {_names(bad)}.",
+            _seen(cookies),
+        )
+    return make_finding(
+        check_id, Status.PASS, f"쿠키 {len(cookies)}개 모두 Secure 속성이 있어요.", _seen(cookies)
+    )
+
+
+def check_http_only(observed: HttpObservation) -> Finding:
+    check_id = "CKY-02"
+    if not observed.secure:
+        return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
+    cookies = cookies_of(observed)
+    if not cookies:
+        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+
+    sessions = [cookie for cookie in cookies if cookie.looks_like_session]
+    if not sessions:
+        return make_finding(
+            check_id,
+            Status.NOT_APPLICABLE,
+            f"이름으로 볼 때 세션 쿠키로 보이는 쿠키가 없어요. 받은 쿠키: {_names(cookies)}.",
+            _seen(cookies),
+        )
+    bad = [cookie for cookie in sessions if not cookie.http_only]
+    if bad:
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            f"세션 쿠키로 보이는 쿠키에 HttpOnly 속성이 없어요: {_names(bad)}.",
+            _seen(cookies),
+        )
+    return make_finding(
+        check_id,
+        Status.PASS,
+        f"세션 쿠키로 보이는 쿠키({_names(sessions)})에 HttpOnly 속성이 있어요.",
+        _seen(cookies),
+    )
+
+
+def check_same_site(observed: HttpObservation) -> Finding:
+    check_id = "CKY-03"
+    if not observed.secure:
+        return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
+    cookies = cookies_of(observed)
+    if not cookies:
+        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+
+    bad = [cookie for cookie in cookies if cookie.same_site not in {"lax", "strict"}]
+    if bad:
+        details = ", ".join(f"{quote(cookie.name)}({_same_site_text(cookie)})" for cookie in bad)
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            f"SameSite가 Lax나 Strict가 아닌 쿠키가 있어요: {details}.",
+            _seen(cookies),
+        )
+    return make_finding(
+        check_id,
+        Status.PASS,
+        f"쿠키 {len(cookies)}개 모두 SameSite가 Lax나 Strict예요.",
+        _seen(cookies),
+    )

@@ -4,6 +4,8 @@ import yaml
 
 from naecheck.checks import get_check, load_checks
 from naecheck.probes.tls_hello import HYBRID_GROUPS
+from naecheck.report.remediation import load_remediations
+from naecheck.scan import HTTP_CHECKS
 
 
 def _data(name: str) -> dict:  # type: ignore[type-arg]
@@ -57,3 +59,14 @@ def test_hybrid_group_code_points() -> None:
         "SecP256r1MLKEM768": 4587,
         "SecP384r1MLKEM1024": 4589,
     }
+
+
+def test_every_implemented_check_has_a_remediation_text() -> None:
+    remediations = load_remediations()
+    checks = load_checks()
+    for check_id in HTTP_CHECKS:
+        key = checks[check_id].remediation
+        assert key in remediations, f"{check_id} has no remediation text"
+        assert remediations[key].action.strip()
+    # No text may be left without a check that points at it.
+    assert set(remediations) <= {spec.remediation for spec in checks.values()}

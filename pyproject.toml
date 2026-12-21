@@ -33,6 +33,7 @@ dependencies = [
     "tldextract>=5.1",
     "pydantic>=2.6",
     "pyyaml>=6",
+    "jinja2>=3.1",
 ]
 
 [project.urls]
@@ -48,6 +49,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "types-PyYAML>=6",
+    "trustme>=1.1",
 ]
 
 [tool.hatch.version]

@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 
 
 class Status(StrEnum):
@@ -58,6 +58,10 @@ class Finding(BaseModel):
     title: str
     status: Status
     severity: Severity
+    summary: str = ""
+    """One Korean sentence saying what was seen. Values that came from the server are
+    wrapped in backticks by :func:`naecheck.checks.quote`, so the text is safe in Markdown."""
+
     observed: dict[str, Any] = Field(default_factory=dict)
     kisa_web: list[str] = Field(default_factory=list)
     kisa_web_related: list[str] = Field(default_factory=list)
@@ -65,15 +69,41 @@ class Finding(BaseModel):
     remediation: str | None = None
 
 
+class SkippedCheck(BaseModel):
+    """A check this version does not run yet. Listed so that silence is not read as a pass."""
+
+    id: str
+    title: str
+    reason: str
+
+
+class RequestRecord(BaseModel):
+    """One connection the scan made. The report lists them all, so the owner can match
+    them against the server's access log."""
+
+    method: str
+    url: str
+    address: str
+    status: int | None = None
+    error: str | None = None
+
+
 class Report(BaseModel):
     """Result of one scan. ``schema_version`` pins the JSON format for the skill and MCP server."""
 
     schema_version: str = SCHEMA_VERSION
     tool_version: str
+    standards_version: str = ""
     host: str
     domain: str
     scanned_at: datetime
     ownership_checked_at: datetime
     findings: list[Finding] = Field(default_factory=list)
+    skipped: list[SkippedCheck] = Field(default_factory=list)
+    requests: list[RequestRecord] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    """Things the reader should know before trusting the verdicts, e.g. a redirect to
+    another host or a CDN in front of the server."""
+
     pqc_score: int | None = None
     pqc_grade: str | None = None

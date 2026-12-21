@@ -4,7 +4,7 @@
 
 [English](README.en.md)
 
-> **개발 초기 단계예요.** 지금은 도메인 소유 인증까지 동작해요. 점검 항목과 리포트는 개발 중이고, 첫 공개 버전(v0.1)은 2027년 2월을 목표로 해요.
+> **개발 초기 단계예요.** 지금은 소유 인증, 헤더·쿠키 점검 11개 항목, 한국어 Markdown 리포트 초판까지 동작해요. TLS 점검과 양자내성 준비도 점수는 개발 중이고, 첫 공개 버전(v0.1)은 2027년 2월을 목표로 해요.
 
 ## 무엇을 하나요
 
@@ -27,8 +27,10 @@ naecheck이 하지 않는 일이에요. 이 도구의 신뢰는 여기서 나와
 | --- | --- |
 | DNS TXT 소유 인증 (`verify start`, `verify check`, `domains`) | 동작 |
 | 인증하지 않은 도메인 거부 (`scan`, 종료 코드 2) | 동작 |
-| 점검 항목 설명 (`explain`) | 동작. 조치 방법 문구는 준비 중 |
-| 헤더·쿠키 점검, Markdown 리포트 | 개발 중 (M1) |
+| 점검 항목 설명과 조치 방법 (`explain`) | 동작. 조치 예시는 nginx만 |
+| HTTPS 강제, HSTS, 보안 헤더 6개, 쿠키 3개 점검 (`scan`) | 동작 |
+| 한국어 Markdown 리포트 초판, JSON 출력 | 동작 |
+| 점검 기록 (`~/.naecheck/audit.log`), 요청 상한 | 동작 |
 | TLS 프로브, 양자내성 준비도 점수 | 개발 중 (M2) |
 | KISA·ISMS-P 매핑 확정, Claude 스킬 | 개발 중 (M3) |
 
@@ -50,10 +52,30 @@ v0.1부터는 `uvx naecheck` 한 줄로 설치 없이 실행할 수 있게 할 �
 ```bash
 naecheck verify start example.com    # 토큰을 만들고 넣을 TXT 레코드를 알려 줘요
 naecheck verify check example.com    # DNS를 확인하고 인증을 기록해요
-naecheck scan example.com            # 점검하고 리포트를 만들어요 (개발 중)
+naecheck scan example.com            # 점검하고 report.md를 만들어요
+naecheck scan example.com --format json -o -   # JSON을 화면에 출력해요
 naecheck domains                     # 인증한 도메인 목록
-naecheck explain PQC-01              # 점검 항목 설명
+naecheck explain TLS-07              # 점검 항목 설명과 조치 방법
 ```
+
+### 점검은 이렇게 해요
+
+`naecheck scan example.com`은 소유 인증을 다시 확인한 뒤 읽기 전용 GET 요청을 몇 번 보내고 `report.md`를 만들어요.
+
+1. `http://example.com/`에 한 번 요청해서 HTTPS로 넘기는지 봐요.
+2. `https://example.com/`에 요청해서 첫 페이지의 응답 헤더와 쿠키 속성을 봐요. 같은 호스트 안의 리다이렉트만 3번까지 따라가요.
+3. 같은 주소에 `Origin` 헤더를 붙여 한 번 더 요청해서 CORS 응답을 봐요.
+
+지키는 것들이에요.
+
+- 소유 인증 때 확인한 IP 주소로만 접속해요. 다른 호스트로 가는 리다이렉트는 따라가지 않고 리포트에 적어요.
+- 응답 본문은 읽지 않아요. 쿠키는 이름과 속성만 보고 값은 저장하지 않아요.
+- 점검 한 번에 연결은 100회 이하, 초당 5회 이하예요.
+- 모든 요청의 User-Agent는 `naecheck/<버전> (+저장소 주소)`예요. 보낸 요청은 리포트 부록에 그대로 적혀요.
+- 언제 어떤 도메인을 점검했는지 내 컴퓨터의 `~/.naecheck/audit.log`에 남겨요.
+- 확실하지 않으면 취약이 아니라 점검 불가로 판정해요. 예를 들어 첫 페이지가 403이면 헤더가 없어도 취약으로 적지 않아요.
+
+리포트 예시는 [docs/sample-report.md](docs/sample-report.md)에 있어요. 테스트용 가짜 응답으로 만든 예시예요.
 
 ### 소유 인증은 이렇게 해요
 
@@ -86,7 +108,7 @@ naecheck explain PQC-01              # 점검 항목 설명
 
 ## 점검 항목 (v0.1 계획)
 
-18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 전체 목록과 기준 매핑은 [`checks.yaml`](src/naecheck/standards/checks.yaml)에 있어요.
+18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 지금은 HTTPS 강제, HSTS, 헤더 6개, 쿠키 3개까지 11개가 동작하고, 나머지 7개는 리포트에 "아직 점검하지 않은 항목"으로 나와요. 전체 목록과 기준 매핑은 [`checks.yaml`](src/naecheck/standards/checks.yaml)에 있어요.
 
 | 분류 | 항목 |
 | --- | --- |
@@ -108,8 +130,8 @@ KISA 항목 코드와 ISMS-P 번호 연결은 아직 초안이에요. KISA 가�
 | 마일스톤 | 내용 | 상태 |
 | --- | --- | --- |
 | M0 | 저장소 뼈대, 소유 인증 관문, CLI, CI | 완료 |
-| M1 | HTTP 프로브, 헤더·쿠키 점검, Markdown 리포트 초판 | 다음 |
-| M2 | TLS 프로브, 양자내성 준비도 점수, Docker 테스트 서버 | |
+| M1 | HTTP 프로브, 헤더·쿠키 점검, Markdown 리포트 초판 | 완료 |
+| M2 | TLS 프로브, 양자내성 준비도 점수, Docker 테스트 서버 | 다음 |
 | M3 | 한국형 리포트, 기준 매핑 확정, Claude 스킬 | |
 | v0.1 | PyPI 배포 | 2027년 2월 목표 |
 | v0.2 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | |

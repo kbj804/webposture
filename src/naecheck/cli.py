@@ -8,16 +8,17 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from naecheck import __version__
+from naecheck import __version__, audit
 from naecheck.checks import get_check, load_checks
 from naecheck.exit_codes import ExitCode
-from naecheck.models import Target
+from naecheck.models import Report, Target
 from naecheck.ownership.dns_verify import check_txt
 from naecheck.ownership.domain import InvalidDomainError, parse_target
 from naecheck.ownership.guard import (
@@ -28,6 +29,9 @@ from naecheck.ownership.guard import (
 )
 from naecheck.ownership.store import DomainStore
 from naecheck.ownership.token import record_name, record_value
+from naecheck.report.remediation import get_remediation
+from naecheck.report.render import fail_breakdown, render_json, render_markdown, summary_counts
+from naecheck.scan import ScanFailedError, run_scan
 from naecheck.scoring.pqc_score import Grade
 
 app = typer.Typer(
@@ -49,11 +53,11 @@ class ReportFormat(StrEnum):
 
 
 def _say(message: str = "") -> None:
-    out.print(message, markup=False)
+    out.print(message, markup=False, soft_wrap=True)
 
 
 def _fail(message: str, code: ExitCode) -> typer.Exit:
-    err.print(message, markup=False)
+    err.print(message, markup=False, soft_wrap=True)
     return typer.Exit(code)
 
 
@@ -173,7 +177,34 @@ def explain(
         _say(f"  KISA 웹 항목(관련): {', '.join(spec.kisa_web_related)}")
     if spec.isms_p:
         _say(f"  ISMS-P: {', '.join(spec.isms_p)}")
-    _say("  조치 방법 문구는 아직 준비 중이에요.")
+    remediation = get_remediation(spec.remediation)
+    if remediation is None:
+        _say("  조치 방법 문구는 아직 준비 중이에요.")
+        return
+    _say(f"  조치 방법: {remediation.action.strip()}")
+    if remediation.nginx:
+        _say("  nginx 예시:")
+        for line in remediation.nginx.rstrip().splitlines():
+            _say(f"    {line}")
+    if remediation.note:
+        _say(f"  참고: {remediation.note.strip()}")
+
+
+STDOUT = "-"
+
+
+def _default_output(report_format: ReportFormat) -> Path:
+    return Path(f"report.{report_format.value}")
+
+
+def _summary_line(report: Report) -> str:
+    counts = summary_counts(report)
+    return (
+        f"{report.host} 점검을 마쳤어요. "
+        f"취약 {counts['fail']}개{fail_breakdown(report)}, 양호 {counts['pass']}개, "
+        f"점검 불가 {counts['unknown']}개, 해당 없음 {counts['not_applicable']}개, "
+        f"아직 점검하지 않는 항목 {len(report.skipped)}개."
+    )
 
 
 @app.command()
@@ -182,6 +213,14 @@ def scan(
     report_format: Annotated[
         ReportFormat, typer.Option("--format", help="리포트 형식.")
     ] = ReportFormat.MARKDOWN,
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="리포트를 쓸 파일. 기본값은 report.md(또는 report.json). '-'면 화면에 출력해요.",
+        ),
+    ] = None,
     fail_under: Annotated[
         Grade | None,
         typer.Option(
@@ -208,10 +247,42 @@ def scan(
     except VerificationUnavailableError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
 
-    # Probes and checks land in milestones M1 and M2. Until then be honest about it
-    # instead of printing an empty report that could be mistaken for a clean result.
-    raise _fail(
-        f"{target.host}의 소유 인증은 확인했어요. "
-        "점검 항목은 아직 개발 중이라 이 버전에서는 점검 결과가 나오지 않아요.",
-        ExitCode.SCAN_FAILED,
-    )
+    if fail_under is not None:
+        # Refuse before sending anything: a threshold that cannot be judged must not pass.
+        raise _fail(
+            "--fail-under는 양자내성 준비도 점수가 나오는 버전부터 쓸 수 있어요. "
+            "이 버전은 아직 점수를 계산하지 않아서 점검하지 않았어요.",
+            ExitCode.SCAN_FAILED,
+        )
+
+    try:
+        audit.record(
+            "scan",
+            datetime.now(UTC),
+            host=target.host,
+            domain=target.domain,
+            addresses=list(target.addresses),
+        )
+        report = run_scan(target)
+        audit.record(
+            "scan_done", datetime.now(UTC), host=target.host, requests=len(report.requests)
+        )
+    except audit.AuditLogError as exc:
+        raise _fail(f"점검하지 않았어요. {exc}", ExitCode.SCAN_FAILED) from exc
+    except ScanFailedError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+
+    text = render_json(report) if report_format is ReportFormat.JSON else render_markdown(report)
+    if output == STDOUT:
+        # Plain write: Rich would wrap long lines and break Markdown tables and JSON.
+        typer.echo(text, nl=False)
+        err.print(_summary_line(report), markup=False, soft_wrap=True)
+        return
+
+    path = Path(output) if output else _default_output(report_format)
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(f"리포트를 {path}에 쓰지 못했어요: {exc}", ExitCode.SCAN_FAILED) from exc
+    _say(_summary_line(report))
+    _say(f"리포트: {path}")

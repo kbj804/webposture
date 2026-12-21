@@ -14,7 +14,7 @@ allowed-tools: Bash(naecheck *) Bash(uvx naecheck *)
 ## 순서
 
 1. 먼저 `naecheck domains`로 도메인이 인증돼 있는지 확인한다. 인증이 없으면 `naecheck verify start <도메인>`을 실행하고, 출력된 TXT 레코드를 DNS에 넣는 방법을 안내한다. 사용자가 레코드를 넣었다고 하면 `naecheck verify check <도메인>`을 실행한다.
-2. `naecheck scan <도메인> --format json`을 실행하고 결과 JSON을 읽는다.
+2. `naecheck scan <도메인> --format json -o -`를 실행하고 표준 출력의 결과 JSON을 읽는다. 사용자가 문서를 원하면 `naecheck scan <도메인>`으로 `report.md`를 만든다.
 3. 양자내성 준비도 점수와 먼저 고칠 3가지를 한국어로 요약하고, 사용자의 웹 서버(nginx, Apache, Caddy)에 맞는 설정을 제안한다. 항목 설명이 필요하면 `naecheck explain <항목 ID>`를 쓴다.
 
 ## 지킬 것

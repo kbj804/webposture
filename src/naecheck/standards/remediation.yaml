@@ -1,0 +1,70 @@
+# 조치 방법 문구. checks.yaml의 remediation 키로 찾는다.
+#
+# - action: 무엇을 해야 하는지 한두 문장.
+# - nginx: 복사해서 쓸 수 있는 nginx 설정 예시. 서버 설정으로 풀 수 없는 항목에는 없다.
+# - note: 적용하기 전에 알아 둘 점.
+#
+# 상태: 초판. nginx 예시만 있다. Apache와 Caddy 예시는 M3에서 넣는다.
+version: 0.1-draft
+items:
+  https_redirect:
+    action: 80번 포트로 들어온 요청을 모두 같은 주소의 HTTPS로 넘기세요.
+    nginx: |
+      server {
+          listen 80;
+          listen [::]:80;
+          server_name example.com;
+          return 301 https://$host$request_uri;
+      }
+    note: server_name은 내 도메인으로 바꾸세요.
+  hsts:
+    action: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두세요.
+    nginx: |
+      add_header Strict-Transport-Security "max-age=31536000" always;
+    note: >-
+      includeSubDomains는 모든 하위 도메인이 HTTPS로 서비스될 때만 붙이세요.
+      한 번 내보내면 브라우저가 max-age 동안 기억하니 짧은 값으로 먼저 시험해 보는 것도 방법이에요.
+  csp:
+    action: >-
+      Content-Security-Policy 헤더로 스크립트를 불러올 출처를 제한하세요.
+      인라인 스크립트는 nonce나 해시로 허용하고 'unsafe-inline'은 빼세요.
+    nginx: |
+      # 1단계: 보고만 하도록 넣고 브라우저 콘솔에서 막히는 것을 확인해요.
+      add_header Content-Security-Policy-Report-Only "default-src 'self'" always;
+      # 2단계: 정책을 다듬은 뒤 실제로 적용해요.
+      # add_header Content-Security-Policy "default-src 'self'" always;
+    note: 사이트마다 필요한 출처가 달라요. 위 값은 출발점이고 그대로 적용하면 화면이 깨질 수 있어요.
+  nosniff:
+    action: 모든 응답에 X-Content-Type-Options 헤더를 nosniff로 넣으세요.
+    nginx: |
+      add_header X-Content-Type-Options "nosniff" always;
+  frame_options:
+    action: 다른 사이트가 이 페이지를 프레임에 넣지 못하게 X-Frame-Options나 CSP frame-ancestors를 넣으세요.
+    nginx: |
+      add_header X-Frame-Options "SAMEORIGIN" always;
+    note: 다른 사이트에 넣어서 써야 하는 페이지라면 CSP frame-ancestors에 그 사이트만 적으세요.
+  referrer_policy:
+    action: Referrer-Policy 헤더를 넣어 다른 사이트로 나갈 때 전체 주소가 전달되지 않게 하세요.
+    nginx: |
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  server_banner:
+    action: Server, X-Powered-By 같은 응답 헤더에서 제품 버전을 빼세요.
+    nginx: |
+      server_tokens off;
+      # 뒤에 있는 애플리케이션이 붙이는 헤더는 이렇게 지워요.
+      proxy_hide_header X-Powered-By;
+    note: X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실해요. 예를 들어 PHP는 expose_php = Off예요.
+  cors:
+    action: >-
+      Access-Control-Allow-Credentials를 true로 줄 때는 Access-Control-Allow-Origin에
+      허용할 출처를 목록으로 정해 두고, 요청의 Origin을 그대로 돌려주지 마세요.
+    note: CORS 헤더는 보통 애플리케이션이나 프레임워크 설정에서 정해요. 허용 출처 목록을 코드에서 비교하는지 확인하세요.
+  cookie_secure:
+    action: 쿠키를 만들 때 Secure 속성을 넣어 HTTPS로만 전송되게 하세요.
+    note: 쿠키는 애플리케이션이나 프레임워크의 세션 설정에서 만들어요. 그 설정에서 Secure를 켜세요.
+  cookie_httponly:
+    action: 세션 쿠키에 HttpOnly 속성을 넣어 자바스크립트가 읽지 못하게 하세요.
+    note: 프레임워크의 세션 쿠키 설정에서 HttpOnly를 켜세요.
+  cookie_samesite:
+    action: 쿠키에 SameSite=Lax나 SameSite=Strict를 넣으세요.
+    note: 다른 사이트에 넣어서 쓰는 기능 때문에 SameSite=None이 꼭 필요한 쿠키는 예외로 두고 이유를 기록하세요.
