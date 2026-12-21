@@ -16,8 +16,8 @@ allowed-tools: Bash(naecheck *) Bash(uvx naecheck *)
 
 `naecheck --version`을 실행한다. 명령이 없으면 설치 방법을 안내하고 멈춘다. 대신 설치하지 않는다.
 
-- 저장소를 내려받은 경우: 저장소 폴더에서 `uv tool install .`
-- PyPI 배포 뒤: `uvx naecheck --version`
+- uv가 있으면: `uv tool install naecheck` (설치 없이 한 번만 쓰려면 `uvx naecheck`)
+- pipx가 있으면: `pipx install naecheck`
 
 ### 2. 소유 인증 확인
 

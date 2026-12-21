@@ -1,0 +1,18 @@
+name: 조치 방법·설정 예시 제안 (Fix example)
+description: 조치 방법 문구를 고치거나 서버 설정 예시를 더할 때
+labels: ["remediation"]
+body:
+  - type: input
+    id: check
+    attributes:
+      label: 점검 항목 ID
+      placeholder: "예: TLS-07"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안하는 문구나 설정 예시
+      description: 어떤 서버의 어떤 버전에서 확인했는지, 근거가 되는 공식 문서가 있으면 함께 적어 주세요.
+    validations:
+      required: true

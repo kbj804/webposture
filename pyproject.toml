@@ -40,7 +40,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/kbj804/naecheck"
+Repository = "https://github.com/kbj804/naecheck"
 Issues = "https://github.com/kbj804/naecheck/issues"
+Changelog = "https://github.com/kbj804/naecheck/blob/main/CHANGELOG.md"
 
 [project.scripts]
 naecheck = "naecheck.cli:run"
@@ -61,7 +63,18 @@ path = "src/naecheck/__init__.py"
 packages = ["src/naecheck"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "skills", "docs", "README.md", "README.en.md", "SECURITY.md", "LICENSE"]
+include = [
+    "src",
+    "tests",
+    "skills",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]

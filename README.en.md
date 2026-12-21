@@ -1,12 +1,31 @@
 # naecheck
 
+[![CI](https://github.com/kbj804/naecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/naecheck/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/naecheck)](https://pypi.org/project/naecheck/)
+[![Python](https://img.shields.io/pypi/pyversions/naecheck)](https://pypi.org/project/naecheck/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **Check only what is yours.** An open source Python tool that checks web security and post-quantum (PQC) readiness, only for domains whose ownership you have verified, and writes a Korean report mapped to KISA and ISMS-P criteria.
 
 [한국어](README.md)
 
-> **Early development.** Ownership verification, all 18 checks, the post-quantum readiness score, a Korean report with per-server fixes, and a Claude skill work today. naecheck is not on PyPI yet; the first public release (v0.1) is planned for February 2027.
-
 The name is short for "내 것만 체크" (*nae geot-man check*), Korean for "check only mine".
+
+> In a December 2026 survey, Censys found that 20.1% of internet-facing TLS services support post-quantum key exchange. In South Korea, the second-largest country by TLS services, it was 2.3%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) naecheck tells you which side your own server is on.
+
+## Quick start
+
+With [uv](https://docs.astral.sh/uv/) there is nothing to install. Put your own domain in place of `example.com`.
+
+```bash
+uvx naecheck verify start example.com   # shows the TXT record to add to DNS
+uvx naecheck verify check example.com   # checks the record and records the verification
+uvx naecheck scan example.com           # scans and writes report.md
+```
+
+The report lists each verdict with the value it rests on, the KISA and ISMS-P items, the three things to fix first, and configuration examples for nginx, Apache and Caddy. See the [sample report](docs/sample-report.md), which is made from a test fixture. Reports and command output are in Korean.
+
+> **v0.1 is the first public release.** Verdicts were checked against test servers, but few real services have been scanned so far. If a result looks wrong, please open an [issue](https://github.com/kbj804/naecheck/issues). What has not been verified yet is listed under [Known limitations](#known-limitations).
 
 ## What it does
 
@@ -23,26 +42,17 @@ What naecheck refuses to do is what makes it trustworthy.
 - **No leaderboards of other people's sites.**
 - **Not a substitute for a certification audit.** Reports are self-assessment material.
 
-## What works today
-
-| Feature | Status |
-| --- | --- |
-| DNS TXT ownership verification (`verify start`, `verify check`, `domains`) | Works |
-| Refusing unverified domains (`scan`, exit code 2) | Works |
-| HTTPS redirect, HSTS, six security headers, three cookie checks | Works |
-| TLS versions, weak suites, forward secrecy, certificate checks | Works |
-| Hybrid ML-KEM key exchange checks and readiness score | Works |
-| Korean Markdown report, JSON output, `--fail-under` | Works |
-| Fixes for nginx, Apache and Caddy (`explain` and the report) | Works |
-| Audit log (`~/.naecheck/audit.log`) and request budget | Works |
-| Claude skill ([`skills/naecheck`](skills/naecheck/SKILL.md)) | Works; not yet exercised end to end on a real domain |
-| KISA and ISMS-P mapping | Checked against secondary sources; not yet against the original documents |
-
-Reports and command output are in Korean. An English report is not planned for v0.1.
-
 ## Install
 
-naecheck is not on PyPI yet. Run it from a checkout with [uv](https://docs.astral.sh/uv/):
+Python 3.11 or later.
+
+```bash
+uvx naecheck --help            # run without installing
+uv tool install naecheck       # or install the command
+pipx install naecheck          # if you use pipx
+```
+
+From a checkout:
 
 ```bash
 git clone https://github.com/kbj804/naecheck.git
@@ -50,8 +60,6 @@ cd naecheck
 uv sync
 uv run naecheck --help
 ```
-
-From v0.1 the plan is a one-line `uvx naecheck`.
 
 ## Usage
 
@@ -93,7 +101,7 @@ See [docs/sample-report.md](docs/sample-report.md) for a report made from a test
 
    ```text
    Name:  _naecheck.example.com
-   Value: naecheck-verify=<token>
+   Value: naecheck-verify=<SHA-256 of the token>
    ```
 
 2. Add that record at your DNS provider.
@@ -103,9 +111,10 @@ See [docs/sample-report.md](docs/sample-report.md) for a report made from a test
 Good to know:
 
 - Verification is per registrable domain (`example.com`, `example.co.kr`). Subdomains of a verified domain need no separate verification.
-- The token is stored only on your machine (`~/.naecheck/domains.json`). Nothing is sent to a naecheck server; there is none.
-- The resolvers cannot be changed with an option, so a fake resolver cannot pass verification.
+- The token is stored only on your machine (`~/.naecheck/domains.json`). DNS carries only its SHA-256, so reading the public TXT record does not reveal the token. Nothing is sent to a naecheck server; there is none.
+- The resolvers cannot be changed with an option, and the lookup ignores proxy and certificate settings from the environment, so a fake resolver cannot pass verification. On a network that blocks DNS over HTTPS, verification and scanning do not work.
 - Only hosts with public IP addresses are scanned. Private, loopback and link-local addresses are refused.
+- naecheck connects to whatever server the verified domain's DNS points at. Whether that server is yours is the responsibility of whoever manages the DNS. For a subdomain that points at someone else's servers (hosted services, CDNs), check that their terms allow testing first.
 
 ### Exit codes
 
@@ -114,7 +123,7 @@ Good to know:
 | 0 | Scan finished and met the threshold |
 | 1 | Scan finished but is below `--fail-under` |
 | 2 | Domain not verified; nothing was scanned |
-| 3 | Scan could not run (for example a network error) |
+| 3 | Scan could not run (a network error or an unexpected error) |
 
 ## Checks
 
@@ -127,7 +136,7 @@ Eighteen checks, all decided from TLS handshakes and requests for the first page
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 
-Each check is linked to web items of KISA's vulnerability assessment guide for critical information infrastructure (SN plaintext transmission, XS cross-site scripting, IL information leakage, CC cookie tampering) and to ISMS-P certification criteria. The KISA codes and ISMS-P numbers were checked against secondary sources; the original KISA PDF and the official notice have not been compared directly yet, so the mapping version still says `draft`. The ISMS-P links are naecheck's reading and do not replace an auditor's judgment.
+Each check is linked to web items of KISA's 2026 vulnerability assessment guide for critical information infrastructure (SN plaintext transmission, XS cross-site scripting, IL information leakage, CC cookie tampering) and to ISMS-P certification criteria. The KISA codes were checked against the guide itself and the ISMS-P numbers against KISA's certification criteria handbook (November 2023). Which check maps to which item is naecheck's reading: a check that tests an item's own criterion carries the code, and a setting that only reduces the same risk is marked as related. None of this replaces an auditor's judgment.
 
 ## Post-quantum readiness
 
@@ -157,23 +166,38 @@ For each failed check the report says what to do and gives configuration example
 [`skills/naecheck`](skills/naecheck/SKILL.md) is an agent skill (written in Korean) that tells Claude Code and similar agents how to use naecheck: confirm ownership, scan, summarize the result, and suggest the fix for your web server.
 
 ```bash
-uv tool install .                     # install the naecheck command from the checkout
+uv tool install naecheck
+git clone https://github.com/kbj804/naecheck.git
 mkdir -p ~/.claude/skills
-cp -r skills/naecheck ~/.claude/skills/
+cp -r naecheck/skills/naecheck ~/.claude/skills/
 ```
 
 The skill also refuses unverified domains, and tells the agent not to fall back to other tools to scan them.
 
+## Known limitations
+
+What has not been verified is not described as verified. Still open in v0.1:
+
+- **Few real services scanned.** Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. Behind a firewall or CDN, expect more "could not check" results.
+- **The hybrid key exchange examples** need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
+- **The Docker lab (`tests/lab/test_lab.py`) and a comparison with testssl.sh** have not been run yet.
+- **Only the first page is read.** Cookies set after a login and headers on other paths are not seen.
+- **Behind a CDN**, the CDN's TLS configuration is measured, not the origin's. The report says so when it can tell.
+- **Reports are in Korean only.**
+- **The official ISMS-P notice** has not been compared directly; numbers and titles come from KISA's handbook.
+
 ## Roadmap
 
-| Milestone | Scope | Status |
+| Version | Scope | Status |
 | --- | --- | --- |
-| M0 | Repository skeleton, ownership gate, CLI, CI | Done |
-| M1 | HTTP probe, header and cookie checks, first Markdown report | Done |
-| M2 | TLS probes, readiness score, Docker test servers | Done (the Docker lab has not been run yet) |
-| M3 | Korean report, standards mapping, per-server fixes, Claude skill, English README | Done (the original KISA PDF has not been compared yet) |
-| v0.1 | PyPI release | Next, planned for February 2027 |
-| v0.2 | MCP server, HTML report, exposure checks, DNS checks | |
+| v0.1 | Ownership verification, 18 checks, readiness score, Korean report, per-server fixes, Claude skill | Released |
+| v0.2 | MCP server, HTML report, exposure checks, DNS checks | Next |
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing
+
+Bug reports, more fixes and configuration examples, and results from real servers are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean, with an English summary).
 
 ## Development
 
@@ -191,6 +215,7 @@ The structure and design rules are in [docs/architecture.md](docs/architecture.m
 - Use naecheck only on domains you own or are authorized to test.
 - Being able to edit DNS is not the same as being authorized to test. A company domain may need separate approval from your security team.
 - The report is an automated result, and automated checks miss things.
+- This is not legal advice. Testing systems without authorization can be a crime, in Korea under the Network Act among others.
 
 To report a vulnerability or misuse, see [SECURITY.md](SECURITY.md).
 
