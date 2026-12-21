@@ -1,0 +1,124 @@
+import dns.message
+import dns.rcode
+import dns.rrset
+import httpx
+import pytest
+from conftest import FakeResolver
+
+from naecheck.ownership.dns_verify import (
+    DEFAULT_RESOLVERS,
+    DnsLookupError,
+    DohResolver,
+    check_txt,
+)
+
+NAME = "_naecheck.example.com"
+GOOD = {NAME: ["naecheck-verify=tok"]}
+
+
+def test_ok_only_when_every_resolver_matches() -> None:
+    result = check_txt(
+        "example.com", "tok", resolvers=[FakeResolver("a", GOOD), FakeResolver("b", GOOD)]
+    )
+    assert result.ok
+    assert not result.mismatch
+    assert not result.errored
+
+
+def test_one_resolver_without_record_is_a_mismatch() -> None:
+    result = check_txt("example.com", "tok", resolvers=[FakeResolver("a", GOOD), FakeResolver("b")])
+    assert not result.ok
+    assert result.mismatch
+
+
+def test_wrong_value_is_a_mismatch() -> None:
+    wrong = {NAME: ["naecheck-verify=other", "v=spf1 -all"]}
+    result = check_txt(
+        "example.com", "tok", resolvers=[FakeResolver("a", wrong), FakeResolver("b", wrong)]
+    )
+    assert not result.ok
+    assert result.mismatch
+
+
+def test_lookup_failure_is_not_a_pass() -> None:
+    result = check_txt(
+        "example.com", "tok", resolvers=[FakeResolver("a", GOOD), FakeResolver("b", fail=True)]
+    )
+    assert not result.ok
+    assert result.errored
+    assert not result.mismatch
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_fewer_than_two_resolvers_is_refused(count: int) -> None:
+    resolvers = [FakeResolver("a", GOOD)][:count]
+    with pytest.raises(ValueError, match="at least 2"):
+        check_txt("example.com", "tok", resolvers=resolvers)
+
+
+def test_default_resolvers_are_two_fixed_doh_endpoints() -> None:
+    endpoints = [
+        resolver.endpoint for resolver in DEFAULT_RESOLVERS if isinstance(resolver, DohResolver)
+    ]
+    assert endpoints == ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"]
+
+
+def _doh(handler: httpx.MockTransport) -> DohResolver:
+    return DohResolver("test", "https://doh.test/dns-query", transport=handler)
+
+
+def _answer(
+    request: httpx.Request, *txt: str, rcode: dns.rcode.Rcode = dns.rcode.NOERROR
+) -> httpx.Response:
+    query = dns.message.from_wire(request.content)
+    response = dns.message.make_response(query)
+    response.set_rcode(rcode)
+    if txt:
+        quoted = [f'"{value}"' for value in txt]
+        response.answer.append(
+            dns.rrset.from_text_list(query.question[0].name, 60, "IN", "TXT", quoted)
+        )
+    return httpx.Response(
+        200, content=response.to_wire(), headers={"content-type": "application/dns-message"}
+    )
+
+
+def test_doh_resolver_reads_txt_records() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return _answer(request, "naecheck-verify=tok", "other")
+
+    values = _doh(httpx.MockTransport(handler)).txt(NAME)
+
+    # DNS does not guarantee record order inside an RRset.
+    assert sorted(values) == ["naecheck-verify=tok", "other"]
+    assert seen[0].method == "POST"
+    assert seen[0].headers["content-type"] == "application/dns-message"
+    assert seen[0].headers["user-agent"].startswith("naecheck/")
+    question = dns.message.from_wire(seen[0].content).question[0]
+    assert question.name.to_text() == NAME + "."
+
+
+def test_doh_resolver_nxdomain_means_no_records() -> None:
+    transport = httpx.MockTransport(lambda request: _answer(request, rcode=dns.rcode.NXDOMAIN))
+    assert _doh(transport).txt(NAME) == []
+
+
+def test_doh_resolver_servfail_is_an_error() -> None:
+    transport = httpx.MockTransport(lambda request: _answer(request, rcode=dns.rcode.SERVFAIL))
+    with pytest.raises(DnsLookupError):
+        _doh(transport).txt(NAME)
+
+
+def test_doh_resolver_http_error_is_an_error() -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(503))
+    with pytest.raises(DnsLookupError):
+        _doh(transport).txt(NAME)
+
+
+def test_doh_resolver_garbage_body_is_an_error() -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=b"not dns"))
+    with pytest.raises(DnsLookupError):
+        _doh(transport).txt(NAME)

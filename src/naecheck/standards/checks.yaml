@@ -1,0 +1,132 @@
+# naecheck v0.1 점검 항목과 기준 매핑.
+#
+# - severity(상/중/하)는 naecheck이 정한 값이다. KISA 가이드의 중요도와는 다를 수 있다.
+# - kisa_web: KISA "주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드"의 웹 항목 코드.
+#   kisa_web_related는 그 항목의 판정 기준은 아니지만 같은 위험을 줄이는 설정이라는 뜻이다.
+# - isms_p: ISMS-P 인증기준 번호(isms_p.yaml 참고). 이 연결은 naecheck의 해석이며
+#   인증 심사 판단을 대신하지 않는다.
+# - remediation: 조치 방법 문구의 키. 문구는 M3에서 채운다.
+#
+# 상태: 초안. KISA 항목 코드는 가이드 원문 PDF와 아직 대조하지 않았다(M3에서 대조).
+version: 0.1-draft
+checks:
+  - id: TLS-01
+    title: HTTPS 강제
+    pass_criteria: HTTP 요청을 HTTPS로 넘긴다.
+    severity: 상
+    kisa_web: [CI-17]
+    isms_p: ["2.7.1"]
+    remediation: https_redirect
+  - id: TLS-02
+    title: 프로토콜 버전
+    pass_criteria: TLS 1.2 이상만 받고 TLS 1.3을 지원한다.
+    severity: 상
+    kisa_web: [CI-17]
+    isms_p: ["2.7.1"]
+    remediation: tls_protocols
+  - id: TLS-03
+    title: 약한 암호 스위트
+    pass_criteria: RC4, 3DES, NULL, EXPORT 스위트를 받지 않는다.
+    severity: 상
+    kisa_web: [CI-17]
+    isms_p: ["2.7.1"]
+    remediation: tls_weak_suites
+  - id: TLS-04
+    title: 전방향 안전성
+    pass_criteria: RSA 키 교환 스위트를 받지 않는다.
+    severity: 중
+    kisa_web: [CI-17]
+    isms_p: ["2.7.1"]
+    remediation: tls_forward_secrecy
+  - id: TLS-05
+    title: 인증서 유효성
+    pass_criteria: 인증서가 만료 전이고 체인과 호스트 이름이 맞다.
+    severity: 상
+    kisa_web: [CI-17]
+    isms_p: ["2.7.2"]
+    remediation: cert_validity
+  - id: TLS-06
+    title: 인증서 키
+    pass_criteria: 인증서 키가 RSA 2048비트 이상이거나 ECDSA P-256 이상이다.
+    severity: 중
+    isms_p: ["2.7.2"]
+    remediation: cert_key
+  - id: TLS-07
+    title: HSTS
+    pass_criteria: Strict-Transport-Security의 max-age가 6개월 이상이다.
+    severity: 중
+    kisa_web_related: [CI-17]
+    isms_p: ["2.10.3"]
+    remediation: hsts
+  - id: HDR-01
+    title: 콘텐츠 보안 정책
+    pass_criteria: Content-Security-Policy가 있고 unsafe-inline에 기대지 않는다.
+    severity: 중
+    kisa_web_related: [CI-06]
+    isms_p: ["2.10.3"]
+    remediation: csp
+  - id: HDR-02
+    title: MIME 스니핑 방지
+    pass_criteria: "X-Content-Type-Options: nosniff가 있다."
+    severity: 하
+    isms_p: ["2.10.3"]
+    remediation: nosniff
+  - id: HDR-03
+    title: 클릭재킹 방지
+    pass_criteria: X-Frame-Options나 CSP frame-ancestors가 있다.
+    severity: 중
+    isms_p: ["2.10.3"]
+    remediation: frame_options
+  - id: HDR-04
+    title: 리퍼러 정책
+    pass_criteria: 다른 사이트로 전체 주소를 보내지 않는 Referrer-Policy를 쓴다.
+    severity: 하
+    kisa_web_related: [CI-05]
+    isms_p: ["2.10.3"]
+    remediation: referrer_policy
+  - id: HDR-05
+    title: 서버 정보 노출
+    pass_criteria: Server, X-Powered-By 헤더에 버전이 없다.
+    severity: 하
+    kisa_web: [CI-05]
+    isms_p: ["2.10.3"]
+    remediation: server_banner
+  - id: HDR-06
+    title: CORS
+    pass_criteria: 자격 증명을 허용하면서 임의 출처를 받지 않는다.
+    severity: 중
+    isms_p: ["2.10.3"]
+    remediation: cors
+  - id: CKY-01
+    title: 쿠키 Secure
+    pass_criteria: 모든 쿠키에 Secure 속성이 있다.
+    severity: 중
+    kisa_web_related: [CI-17]
+    isms_p: ["2.10.3"]
+    remediation: cookie_secure
+  - id: CKY-02
+    title: 쿠키 HttpOnly
+    pass_criteria: 세션 쿠키에 HttpOnly 속성이 있다.
+    severity: 중
+    kisa_web_related: [CI-18]
+    isms_p: ["2.10.3"]
+    remediation: cookie_httponly
+  - id: CKY-03
+    title: 쿠키 SameSite
+    pass_criteria: SameSite가 Lax나 Strict다.
+    severity: 하
+    kisa_web_related: [CI-18]
+    isms_p: ["2.10.3"]
+    remediation: cookie_samesite
+  - id: PQC-01
+    title: 하이브리드 키 교환
+    pass_criteria: TLS 1.3 하이브리드 ML-KEM 키 교환 그룹을 하나 이상 지원한다.
+    severity: 상
+    isms_p: ["2.7.1"]
+    remediation: pqc_hybrid_groups
+  - id: PQC-02
+    title: 하이브리드 우선 선택
+    pass_criteria: 클라이언트가 함께 제안하면 하이브리드 그룹을 고른다.
+    severity: 중
+    isms_p: ["2.7.1"]
+    remediation: pqc_hybrid_preference
