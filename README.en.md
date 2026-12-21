@@ -140,7 +140,7 @@ Each check is linked to web items of KISA's 2026 vulnerability assessment guide 
 
 ## Post-quantum readiness
 
-Hybrid ML-KEM key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) is detected without implementing ML-KEM: naecheck offers one group in `supported_groups` with an empty `key_share`, which RFC 8446 allows, and a TLS 1.3 server that supports the group answers with a HelloRetryRequest naming it. The result does not depend on your local OpenSSL. This is tested against OpenSSL 3.5 servers started in several configurations, where the right answer is known (`tests/unit/test_tls_probes_local.py`).
+Hybrid ML-KEM key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) is detected without implementing ML-KEM: naecheck offers one group in `supported_groups` with an empty `key_share`, which RFC 8446 allows, and a TLS 1.3 server that supports the group answers with a HelloRetryRequest naming it. The result does not depend on your local OpenSSL. This is tested against OpenSSL 3.5 servers started in several configurations, where the right answer is known (`tests/unit/test_tls_probes_local.py`). Five nginx 1.29 servers gave the same answers, and so did an OpenSSL 3.5.5 client ([tests/lab](tests/lab/README.md)).
 
 The score is 0 to 100, with 60 points on key exchange, because "harvest now, decrypt later" attacks target key exchange. Without hybrid key exchange the best possible score is 50, which is grade C.
 
@@ -159,7 +159,7 @@ Grades are A (85 or more), B (70 or more), C (50 or more) and D. When an input c
 
 ## Fixes
 
-For each failed check the report says what to do and gives configuration examples for nginx, Apache and Caddy. `naecheck explain <check ID>` shows the same text. Checks that must be fixed in the application, such as cookie attributes and CORS, have no server example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to a running nginx, Apache and Caddy and scans again to see the checks turn green (done on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange examples need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
+For each failed check the report says what to do and gives configuration examples for nginx, Apache and Caddy. `naecheck explain <check ID>` shows the same text. Checks that must be fixed in the application, such as cookie attributes and CORS, have no server example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to a running nginx, Apache and Caddy and scans again to see the checks turn green (done on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange example was verified on nginx 1.29 with OpenSSL 3.5.5 (`tests/lab/test_lab.py`); the Apache and Caddy ones have not been tried on a running server yet.
 
 ## Use it from Claude
 
@@ -179,8 +179,8 @@ The skill also refuses unverified domains, and tells the agent not to fall back 
 What has not been verified is not described as verified. Still open in v0.1:
 
 - **Few real services scanned.** Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. Behind a firewall or CDN, expect more "could not check" results.
-- **The hybrid key exchange examples** need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
-- **The Docker lab (`tests/lab/test_lab.py`) and a comparison with testssl.sh** have not been run yet.
+- **The hybrid key exchange examples** were verified on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
+- **A comparison with testssl.sh** has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](tests/lab/README.md)).
 - **Only the first page is read.** Cookies set after a login and headers on other paths are not seen.
 - **Behind a CDN**, the CDN's TLS configuration is measured, not the origin's. The report says so when it can tell.
 - **Reports are in Korean only.**

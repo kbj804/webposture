@@ -137,7 +137,7 @@ $ naecheck explain TLS-07
     header Strict-Transport-Security "max-age=31536000"
 ```
 
-쿠키 속성이나 CORS처럼 애플리케이션에서 고쳐야 하는 항목에는 서버 설정 예시가 없어요. 설정 예시는 각 서버의 공식 문서를 따랐어요. `tests/lab/test_examples.py`가 예시를 nginx, Apache, Caddy에 실제로 적용한 뒤 다시 점검해서 양호로 바뀌는지 확인해요(nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 확인했어요). 하이브리드 키 교환 예시는 OpenSSL 3.5 이상이나 Caddy 2.10 이상이 필요해서 아직 실제 서버로는 확인하지 못했어요.
+쿠키 속성이나 CORS처럼 애플리케이션에서 고쳐야 하는 항목에는 서버 설정 예시가 없어요. 설정 예시는 각 서버의 공식 문서를 따랐어요. `tests/lab/test_examples.py`가 예시를 nginx, Apache, Caddy에 실제로 적용한 뒤 다시 점검해서 양호로 바뀌는지 확인해요(nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 확인했어요). 하이브리드 키 교환 예시는 nginx 1.29(OpenSSL 3.5.5)에서 확인했고(`tests/lab/test_lab.py`), Apache와 Caddy 예시는 아직 실제 서버로 확인하지 못했어요.
 
 ## Claude에서 쓰기
 
@@ -196,15 +196,15 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 
 하이브리드 그룹 지원 여부는 직접 만든 TLS ClientHello로 확인해요. `supported_groups`에 그룹 하나만 넣고 `key_share`를 비워서 보내면, 그 그룹을 지원하는 TLS 1.3 서버는 HelloRetryRequest로 그 그룹을 골라요. 양자내성 연산을 구현할 필요가 없고, 내 컴퓨터의 OpenSSL 버전과도 상관없어요. 확인하는 그룹은 `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` 세 개예요.
 
-이 방식은 OpenSSL 3.5 서버를 여러 설정으로 띄워 놓고 결과가 설정과 같은지 테스트로 확인해요(`tests/unit/test_tls_probes_local.py`).
+이 방식은 OpenSSL 3.5 서버를 여러 설정으로 띄워 놓고 결과가 설정과 같은지 테스트로 확인해요(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과가 나왔고, OpenSSL 3.5.5 클라이언트의 결과와도 맞았어요([tests/lab](tests/lab/README.md)).
 
 ## 알려진 한계
 
 확인하지 못한 것은 확인했다고 적지 않아요. v0.1에서 아직 남아 있는 것들이에요.
 
 - **실제 서비스 사례가 적어요.** 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 띄워 놓고 확인했어요. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가"가 더 많이 나올 수 있어요.
-- **하이브리드 키 교환 설정 예시**는 OpenSSL 3.5 이상이나 Caddy 2.10 이상이 필요해서, 실제 서버에 적용해 양호로 바뀌는지는 아직 확인하지 못했어요.
-- **Docker 테스트 서버(`tests/lab/test_lab.py`)와 testssl.sh 비교**는 아직 돌려 보지 못했어요.
+- **하이브리드 키 교환 설정 예시**는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했어요. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요해서 실제 서버로는 아직 확인하지 못했어요.
+- **testssl.sh와의 비교**는 아직 하지 못했어요. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 맞춰 봤어요([tests/lab](tests/lab/README.md)).
 - **첫 페이지만 봐요.** 로그인 뒤에 주는 쿠키나 다른 경로의 헤더는 보지 못해요.
 - **CDN 뒤에 있으면** 원본 서버가 아니라 CDN의 TLS 설정이 측정돼요. 알아볼 수 있으면 리포트에 적어요.
 - **리포트는 한국어만** 나와요.

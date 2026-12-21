@@ -28,3 +28,9 @@ services:
     volumes:
       - ./nginx/legacy.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/certs:ro
+  hybrid-example:
+    <<: *nginx
+    ports: ["127.0.0.1:8445:443"]
+    volumes:
+      - ./nginx/hybrid-example.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/certs:ro

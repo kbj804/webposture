@@ -20,11 +20,15 @@ from naecheck.probes.tls_hello import TlsHelloObservation, TlsHelloProbe
 HYBRID = "X25519MLKEM768"
 
 # service: (port, old versions accepted, RSA key exchange accepted, hybrid, preferred group)
+# Only "modern" sets ssl_ciphers. The others keep nginx's default list, which accepts RSA
+# key exchange on TLS 1.2 (openssl s_client -cipher AES128-GCM-SHA256 agrees).
 EXPECTED = {
     "modern": (8441, False, False, True, HYBRID),
-    "no-hybrid": (8442, False, False, False, None),
-    "hybrid-last": (8443, False, False, True, "x25519"),
+    "no-hybrid": (8442, False, True, False, None),
+    "hybrid-last": (8443, False, True, True, "x25519"),
     "legacy": (8444, True, True, None, None),
+    # The configuration that the PQC-01 fix tells nginx users to apply.
+    "hybrid-example": (8445, False, True, True, HYBRID),
 }
 
 
