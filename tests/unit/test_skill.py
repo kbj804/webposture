@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
+import typer
 import yaml
 from typer.testing import CliRunner
 
@@ -58,10 +60,12 @@ def test_every_command_in_the_skill_exists() -> None:
 
 def test_scan_options_in_the_skill_exist() -> None:
     _, body = _parts()
-    scan_help = runner.invoke(app, ["scan", "--help"], terminal_width=200).output
+    # Read the options from the command itself: help text is styled and wrapped by Rich.
+    group: Any = typer.main.get_command(app)
+    known = {name for parameter in group.commands["scan"].params for name in parameter.opts}
     for option in ("--format", "--fail-under", "-o"):
         assert option in body
-        assert option in scan_help
+        assert option in known
 
 
 @pytest.mark.parametrize("model", [Report, Finding])
