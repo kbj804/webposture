@@ -16,7 +16,7 @@ from naecheck import USER_AGENT
 from naecheck.checks import quote
 from naecheck.models import Finding, Report, Severity, Status
 from naecheck.probes.tls_wire import CLASSIC_GROUPS, HYBRID_GROUPS
-from naecheck.report.remediation import get_remediation
+from naecheck.report.remediation import Example, get_remediation
 from naecheck.scoring.pqc_score import MAX_CERT_LIFETIME_DAYS, WEIGHTS
 
 KST = timezone(timedelta(hours=9), "KST")
@@ -30,7 +30,7 @@ _SEVERITY_ORDER = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
 class Fix:
     finding: Finding
     action: str | None
-    nginx: str | None
+    examples: tuple[Example, ...]
     note: str | None
 
 
@@ -61,9 +61,9 @@ def _legend(codes: list[str], filename: str) -> list[str]:
 def _fix(finding: Finding) -> Fix:
     remediation = get_remediation(finding.remediation)
     if remediation is None:
-        return Fix(finding, None, None, None)
-    nginx = remediation.nginx.rstrip() if remediation.nginx else None
-    return Fix(finding, remediation.action.strip(), nginx, (remediation.note or "").strip() or None)
+        return Fix(finding, None, (), None)
+    note = (remediation.note or "").strip() or None
+    return Fix(finding, remediation.action.strip(), tuple(remediation.examples()), note)
 
 
 def fixes_for(report: Report) -> list[Fix]:

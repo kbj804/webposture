@@ -204,7 +204,7 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "고른 그룹: `X25519MLKEM768`" in text
     assert "- 인증서 서명 알고리즘: `ecdsa-with-SHA256`" in text
     assert "- 인증서 유효기간: 90일" in text
-    assert "### 전환 일정" in text and "| NIST IR 8547 |" in text
+    assert "### 전환 일정" in text and "| NIST IR 8547 최종본 | 2026-10 |" in text
     assert "| PQC-01 | 하이브리드 키 교환 | 양호 | 상 |" in text
     assert (
         "| TLS-05 | 인증서 유효성 | 양호 | 상 | 체인과 호스트 이름이 맞아요. 만료일 2027-03-25"
@@ -217,16 +217,23 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "4. [" not in first_fix
     assert "| HDR-05 | 서버 정보 노출 | 취약 | 하 |" in text
     assert "`server: nginx/1.18.0`" in text
-    assert "| TLS-07 | HSTS | 취약 | 중 |" in text and "CI-17 (관련)" in text
+    assert "| TLS-07 | HSTS | 취약 | 중 |" in text and "SN (관련)" in text
     assert (
         "| 4 | TLS `example.com:443 ClientHello (TLS 1.3)` | `93.184.216.34` "
         "| HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, X25519MLKEM768) |"
     ) in text
     assert "### [TLS-01] HTTPS 강제" in text
     assert "return 301 https://$host$request_uri;" in text
+    # Each fix shows the three servers in the same order, each in its own code block.
+    redirect_fix = text.split("### [TLS-01] HTTPS 강제")[1].split("\n### ")[0]
+    assert redirect_fix.index("```nginx") < redirect_fix.index("```apache")
+    assert redirect_fix.index("```apache") < redirect_fix.index("```caddyfile")
+    assert "Redirect permanent / https://example.com/" in redirect_fix
+    assert text.count("```") % 2 == 0
+    assert "| 확인 |" in text and "| 원문 |" in text and "| 보도 |" in text
     assert f"User-Agent `{USER_AGENT}`" in text
     assert "| 1 | GET `http://example.com/` | `93.184.216.34` | 200 |" in text
-    assert "CI-17 데이터평문전송" in text and "2.10.3 공개서버 보안" in text
+    assert "SN 데이터 평문 전송" in text and "2.10.3 공개서버 보안" in text
     assert "인증 심사를 대신하지 않" in text
     assert "never-shown-anywhere" not in text
     assert "\n\n\n" not in text
@@ -239,7 +246,7 @@ def test_markdown_report_for_a_good_site(store: DomainStore) -> None:
     assert "| 취약 | 0 |" in text
     assert "취약으로 판정한 항목이 없어요." in text
     assert "취약으로 판정한 항목이 없어서 조치할 것이 없어요." in text
-    assert "```nginx" not in text
+    assert "```nginx" not in text and "```apache" not in text
 
 
 def test_markdown_shows_the_verified_domain_for_a_subdomain(store: DomainStore) -> None:
@@ -287,7 +294,7 @@ def test_json_report_round_trips(store: DomainStore) -> None:
     banner = next(item for item in data["findings"] if item["id"] == "HDR-05")
     assert banner["status"] == "취약"
     assert banner["severity"] == "하"
-    assert banner["kisa_web"] == ["CI-05"]
+    assert banner["kisa_web"] == ["IL"]
     assert banner["isms_p"] == ["2.10.3"]
     assert banner["remediation"] == "server_banner"
     assert banner["observed"] == {"server": ["nginx/1.18.0"]}
@@ -446,3 +453,32 @@ def test_explain_shows_the_remediation() -> None:
     assert result.exit_code == 0
     assert "조치 방법:" in result.output
     assert "add_header Strict-Transport-Security" in result.output
+    assert "Apache 예시:" in result.output
+    assert "Header always set Strict-Transport-Security" in result.output
+    assert "Caddy 예시:" in result.output
+    assert "KISA 웹 항목(관련): SN" in result.output
+
+
+def test_explain_for_an_application_fix_has_no_server_example() -> None:
+    result = runner.invoke(app, ["explain", "CKY-01"])
+    assert result.exit_code == 0
+    assert "조치 방법:" in result.output
+    assert "예시:" not in result.output
+
+
+def test_the_skill_s_flow_from_json_to_a_fix(verified_cli: list[httpx.Request]) -> None:
+    """Walk the steps ``skills/naecheck/SKILL.md`` tells an agent to take after verification."""
+    scanned = runner.invoke(app, ["scan", "example.com", "--format", "json", "-o", "-"])
+    assert scanned.exit_code == ExitCode.OK
+    data = json.loads(scanned.stdout)
+    assert data["pqc_score"] is not None and data["pqc_grade"] in {"A", "B", "C", "D"}
+
+    order = {"상": 0, "중": 1, "하": 2}
+    failed = [finding for finding in data["findings"] if finding["status"] == "취약"]
+    failed.sort(key=lambda finding: order[finding["severity"]])
+    assert len(failed) >= 3
+    for finding in failed[:3]:
+        assert finding["summary"]
+        explained = runner.invoke(app, ["explain", finding["id"]])
+        assert explained.exit_code == ExitCode.OK
+        assert "조치 방법:" in explained.output

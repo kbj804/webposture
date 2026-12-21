@@ -188,9 +188,9 @@ def explain(
         _say("  조치 방법 문구는 아직 준비 중이에요.")
         return
     _say(f"  조치 방법: {remediation.action.strip()}")
-    if remediation.nginx:
-        _say("  nginx 예시:")
-        for line in remediation.nginx.rstrip().splitlines():
+    for example in remediation.examples():
+        _say(f"  {example.label} 예시:")
+        for line in example.code.splitlines():
             _say(f"    {line}")
     if remediation.note:
         _say(f"  참고: {remediation.note.strip()}")

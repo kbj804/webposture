@@ -50,7 +50,11 @@ def test_get_check_is_case_insensitive() -> None:
 def test_timeline_has_a_reference_date() -> None:
     timeline = _data("pqc_timeline.yaml")
     assert timeline["as_of"]
-    assert len(timeline["milestones"]) == 3
+    assert len(timeline["milestones"]) == 4
+    for milestone in timeline["milestones"]:
+        # Every line says how it was checked, so a reader knows what to re-check.
+        assert milestone["basis"] in {"원문", "보도"}
+        assert milestone["source"] and milestone["published"] and milestone["summary"]
 
 
 def test_hybrid_group_code_points() -> None:
@@ -70,3 +74,43 @@ def test_every_implemented_check_has_a_remediation_text() -> None:
         assert remediations[key].action.strip()
     # No text may be left without a check that points at it.
     assert set(remediations) <= {spec.remediation for spec in checks.values()}
+
+
+def test_kisa_codes_are_two_letter_codes() -> None:
+    # The guide's web items use two-letter codes (SN, XS, ...), not numbered ones.
+    for code in _data("kisa_web.yaml")["items"]:
+        assert len(code) == 2 and code.isalpha() and code.isupper(), code
+
+
+def test_server_examples_cover_nginx_apache_and_caddy() -> None:
+    for key, remediation in load_remediations().items():
+        servers = [example.server for example in remediation.examples()]
+        # A fix is either a server setting (all three servers) or an application change (none).
+        assert servers in ([], ["nginx", "apache", "caddy"]), key
+        for example in remediation.examples():
+            assert "```" not in example.code, key
+            assert example.code == example.code.rstrip(), key
+
+
+def test_examples_use_each_server_s_own_directives() -> None:
+    remediations = load_remediations()
+    hsts = {example.server: example.code for example in remediations["hsts"].examples()}
+    assert hsts["nginx"].startswith("add_header Strict-Transport-Security")
+    assert hsts["apache"].startswith("Header always set Strict-Transport-Security")
+    assert hsts["caddy"].startswith("header Strict-Transport-Security")
+    groups = {e.server: e.code for e in remediations["pqc_hybrid_groups"].examples()}
+    assert "ssl_ecdh_curve X25519MLKEM768:" in groups["nginx"]
+    assert "SSLOpenSSLConfCmd Groups X25519MLKEM768:" in groups["apache"]
+    assert "curves x25519mlkem768 " in groups["caddy"]
+    # nginx ends directives with a semicolon; Apache and Caddy do not.
+    for remediation in remediations.values():
+        for example in remediation.examples():
+            lines = [
+                line.strip()
+                for line in example.code.splitlines()
+                if line.strip() and not line.strip().startswith("#")
+            ]
+            if example.server == "nginx":
+                assert all(line.endswith((";", "{", "}")) for line in lines), example.code
+            else:
+                assert not any(line.endswith(";") for line in lines), example.code

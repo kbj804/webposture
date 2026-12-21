@@ -40,7 +40,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 | `src/naecheck/report/` | 한국어 리포트 템플릿과 렌더링 |
 | `skills/naecheck/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 도는 단위 테스트 |
-| `tests/lab/` | Docker nginx 테스트 서버 (직접 실행, CI에서는 돌지 않아요) |
+| `tests/lab/` | 실제 nginx, Apache, Caddy로 하는 확인 (직접 실행, CI에서는 돌지 않아요) |
 
 ## HTTP 프로브가 지키는 것
 
@@ -64,6 +64,19 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 - 서버에서 온 글자를 요약 문장에 넣을 때는 `checks.quote()`로 감싸요. 리포트가 Markdown이라서 헤더 값이 표나 링크를 깨뜨리지 못하게 하려는 거예요.
 - 아직 구현하지 않은 항목은 `Report.skipped`에 넣어요. 빠진 항목이 양호로 읽히면 안 돼요.
 - 양자내성 준비도 점수는 입력이 하나라도 알 수 없음이면 내지 않아요(`scan.pqc_inputs`).
+
+## 기준 데이터
+
+`src/naecheck/standards/`의 YAML이 판정 코드 밖에서 바뀌는 것들을 담아요. 기준이 바뀌면 코드가 아니라 이 파일을 고쳐요.
+
+| 파일 | 내용 |
+| --- | --- |
+| `checks.yaml` | 18개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 연결, 조치 방법 키 |
+| `kisa_web.yaml`, `isms_p.yaml` | 리포트에 풀어 적을 항목 이름. 무엇으로 확인했는지 주석에 적어요 |
+| `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
+| `pqc_timeline.yaml` | 전환 일정. 줄마다 원문으로 확인했는지 보도로 확인했는지 적어요 |
+
+서버 설정 예시는 서버 설정으로 풀 수 있는 항목에만 있고, 있으면 세 서버 모두 있어요(`tests/unit/test_standards.py`). 확인하지 못한 것은 확인했다고 적지 않아요. 원문을 직접 보지 못한 값은 주석과 리포트 부록에 그렇게 적어요.
 
 ## 새 프로브를 추가할 때
 

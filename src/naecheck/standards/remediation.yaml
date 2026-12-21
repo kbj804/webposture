@@ -1,12 +1,14 @@
 # 조치 방법 문구. checks.yaml의 remediation 키로 찾는다.
 #
 # - action: 무엇을 해야 하는지 한두 문장.
-# - nginx: 복사해서 쓸 수 있는 nginx 설정 예시. 서버 설정으로 풀 수 없는 항목에는 없다.
+# - nginx, apache, caddy: 복사해서 쓸 수 있는 서버 설정 예시. 서버 설정으로 풀 수 없는 항목에는 없다.
 # - note: 적용하기 전에 알아 둘 점.
 #
-# 상태: 초판. nginx 예시만 있다. Apache와 Caddy 예시는 M3에서 넣는다.
-# nginx 지시어는 nginx 공식 문서의 이름을 따른다.
-version: 0.1-draft
+# 지시어 이름과 문법은 nginx, Apache httpd 2.4, Caddy 2 공식 문서를 따른다.
+# tests/lab/test_examples.py가 모든 예시를 실제 서버의 설정 검사에 넣어 보고, 예시를 적용한 서버를
+# 다시 점검해서 양호로 바뀌는지 확인한다. 하이브리드 그룹 예시(pqc_*)는 OpenSSL 3.5 이상,
+# Caddy 2.10 이상이 있어야 해서, 그보다 낮은 서버에서는 문법까지만 확인된다.
+version: 0.2
 items:
   https_redirect:
     action: 80번 포트로 들어온 요청을 모두 같은 주소의 HTTPS로 넘기세요.
@@ -17,25 +19,53 @@ items:
           server_name example.com;
           return 301 https://$host$request_uri;
       }
-    note: server_name은 내 도메인으로 바꾸세요.
+    apache: |
+      <VirtualHost *:80>
+          ServerName example.com
+          Redirect permanent / https://example.com/
+      </VirtualHost>
+    caddy: |
+      # 사이트 주소를 도메인으로 적으면 Caddy가 HTTP 요청을 HTTPS로 자동으로 넘겨요.
+      # 주소를 http://로 적었거나 auto_https를 껐다면 그 설정을 되돌리세요.
+      example.com {
+          reverse_proxy localhost:8080
+      }
+    note: example.com은 내 도메인으로 바꾸세요.
   tls_protocols:
     action: TLS 1.0과 1.1을 끄고 TLS 1.2와 1.3만 받으세요.
     nginx: |
       ssl_protocols TLSv1.2 TLSv1.3;
+    apache: |
+      SSLProtocol -all +TLSv1.2 +TLSv1.3
+    caddy: |
+      # Caddy의 기본값이 TLS 1.2와 1.3이에요. protocols를 직접 낮춰 적었다면 지우거나 이렇게 고치세요.
+      tls {
+          protocols tls1.2 tls1.3
+      }
     note: >-
-      TLS 1.3은 nginx 1.13 이상과 OpenSSL 1.1.1 이상에서 쓸 수 있어요.
+      TLS 1.3은 OpenSSL 1.1.1 이상으로 빌드한 서버에서 쓸 수 있어요.
       CDN이나 로드밸런서를 쓰면 그쪽 설정에서 최소 TLS 버전을 올리세요.
   tls_weak_suites:
     action: RC4, DES, 3DES, NULL, EXPORT 스위트를 끄고 AEAD 스위트만 남기세요.
     nginx: |
       ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
       ssl_prefer_server_ciphers off;
-    note: ssl_ciphers는 TLS 1.2 이하에만 적용돼요. TLS 1.3 스위트는 모두 안전해서 따로 줄이지 않아도 돼요.
+    apache: |
+      SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305
+      SSLHonorCipherOrder off
+    caddy: |
+      # Caddy는 기본으로 ECDHE AEAD 스위트만 켜요. tls 블록에 ciphers를 직접 적었다면 그 줄을 지우세요.
+    note: 위 목록은 TLS 1.2 이하에만 적용돼요. TLS 1.3 스위트는 모두 안전해서 따로 줄이지 않아도 돼요.
   tls_forward_secrecy:
     action: RSA 키 교환 스위트를 끄고 ECDHE 키 교환 스위트만 남기세요.
     nginx: |
       ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
       ssl_prefer_server_ciphers off;
+    apache: |
+      SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305
+      SSLHonorCipherOrder off
+    caddy: |
+      # Caddy는 RSA 키 교환 스위트를 지원하지 않아요. Caddy 앞에 다른 프록시나 CDN이 있는지 확인하세요.
     note: >-
       RSA 키 교환은 서버 개인키가 나중에 유출되면 예전에 오간 통신까지 풀려요.
       아주 오래된 클라이언트를 지원해야 한다면 접속 기록에서 실제로 쓰이는지 먼저 확인하세요.
@@ -45,6 +75,13 @@ items:
       # 서버 인증서와 중간 인증서를 이어 붙인 파일을 지정해요.
       ssl_certificate     /etc/ssl/example.com/fullchain.pem;
       ssl_certificate_key /etc/ssl/example.com/privkey.pem;
+    apache: |
+      # httpd 2.4.8 이상은 서버 인증서 뒤에 중간 인증서를 이어 붙인 파일을 쓸 수 있어요.
+      SSLCertificateFile    /etc/ssl/example.com/fullchain.pem
+      SSLCertificateKeyFile /etc/ssl/example.com/privkey.pem
+    caddy: |
+      # Caddy는 인증서를 자동으로 발급하고 갱신해요. 직접 받은 인증서를 쓴다면 이렇게 지정해요.
+      tls /etc/ssl/example.com/fullchain.pem /etc/ssl/example.com/privkey.pem
     note: 만료를 막으려면 자동 갱신을 쓰세요. 유효기간이 짧은 인증서를 자동으로 갱신하면 나중에 알고리즘을 바꾸기도 쉬워요.
   cert_key:
     action: 인증서를 RSA 2048비트 이상이나 ECDSA P-256 이상의 키로 다시 발급받으세요.
@@ -53,6 +90,10 @@ items:
     action: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두세요.
     nginx: |
       add_header Strict-Transport-Security "max-age=31536000" always;
+    apache: |
+      Header always set Strict-Transport-Security "max-age=31536000"
+    caddy: |
+      header Strict-Transport-Security "max-age=31536000"
     note: >-
       includeSubDomains는 모든 하위 도메인이 HTTPS로 서비스될 때만 붙이세요.
       한 번 내보내면 브라우저가 max-age 동안 기억하니 짧은 값으로 먼저 시험해 보는 것도 방법이에요.
@@ -65,27 +106,64 @@ items:
       add_header Content-Security-Policy-Report-Only "default-src 'self'" always;
       # 2단계: 정책을 다듬은 뒤 실제로 적용해요.
       # add_header Content-Security-Policy "default-src 'self'" always;
+    apache: |
+      # 1단계: 보고만 하도록 넣고 브라우저 콘솔에서 막히는 것을 확인해요.
+      Header always set Content-Security-Policy-Report-Only "default-src 'self'"
+      # 2단계: 정책을 다듬은 뒤 실제로 적용해요.
+      # Header always set Content-Security-Policy "default-src 'self'"
+    caddy: |
+      # 1단계: 보고만 하도록 넣고 브라우저 콘솔에서 막히는 것을 확인해요.
+      header Content-Security-Policy-Report-Only "default-src 'self'"
+      # 2단계: 정책을 다듬은 뒤 실제로 적용해요.
+      # header Content-Security-Policy "default-src 'self'"
     note: 사이트마다 필요한 출처가 달라요. 위 값은 출발점이고 그대로 적용하면 화면이 깨질 수 있어요.
   nosniff:
     action: 모든 응답에 X-Content-Type-Options 헤더를 nosniff로 넣으세요.
     nginx: |
       add_header X-Content-Type-Options "nosniff" always;
+    apache: |
+      Header always set X-Content-Type-Options "nosniff"
+    caddy: |
+      header X-Content-Type-Options "nosniff"
   frame_options:
     action: 다른 사이트가 이 페이지를 프레임에 넣지 못하게 X-Frame-Options나 CSP frame-ancestors를 넣으세요.
     nginx: |
       add_header X-Frame-Options "SAMEORIGIN" always;
+    apache: |
+      Header always set X-Frame-Options "SAMEORIGIN"
+    caddy: |
+      header X-Frame-Options "SAMEORIGIN"
     note: 다른 사이트에 넣어서 써야 하는 페이지라면 CSP frame-ancestors에 그 사이트만 적으세요.
   referrer_policy:
     action: Referrer-Policy 헤더를 넣어 다른 사이트로 나갈 때 전체 주소가 전달되지 않게 하세요.
     nginx: |
       add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    apache: |
+      Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    caddy: |
+      header Referrer-Policy "strict-origin-when-cross-origin"
   server_banner:
     action: Server, X-Powered-By 같은 응답 헤더에서 제품 버전을 빼세요.
     nginx: |
       server_tokens off;
       # 뒤에 있는 애플리케이션이 붙이는 헤더는 이렇게 지워요.
       proxy_hide_header X-Powered-By;
-    note: X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실해요. 예를 들어 PHP는 expose_php = Off예요.
+    apache: |
+      # ServerTokens는 가상 호스트 안이 아니라 전역 설정에 적어요.
+      ServerTokens Prod
+      ServerSignature Off
+      # 뒤에 있는 애플리케이션이 붙이는 헤더는 이렇게 지워요.
+      Header unset X-Powered-By
+      Header always unset X-Powered-By
+    caddy: |
+      header -Server
+      # 뒤에 있는 애플리케이션이 붙이는 헤더는 이렇게 지워요.
+      reverse_proxy localhost:8080 {
+          header_down -X-Powered-By
+      }
+    note: >-
+      nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠져요.
+      X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실해요. 예를 들어 PHP는 expose_php = Off예요.
   cors:
     action: >-
       Access-Control-Allow-Credentials를 true로 줄 때는 Access-Control-Allow-Origin에
@@ -103,17 +181,32 @@ items:
   pqc_hybrid_groups:
     action: >-
       TLS 1.3 키 교환에 하이브리드 ML-KEM 그룹(X25519MLKEM768)을 켜세요.
-      OpenSSL 3.5 이상이 필요해요.
+      nginx와 Apache는 OpenSSL 3.5 이상, Caddy는 2.10 이상이 필요해요.
     nginx: |
       # OpenSSL 3.5 이상으로 빌드한 nginx는 이 줄이 없어도 하이브리드 그룹을 써요.
       # ssl_ecdh_curve를 직접 적었다면 하이브리드 그룹이 빠지지 않게 맨 앞에 넣으세요.
       ssl_protocols TLSv1.2 TLSv1.3;
       ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+    apache: |
+      SSLProtocol -all +TLSv1.2 +TLSv1.3
+      SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1
+    caddy: |
+      # Caddy 2.10 이상은 X25519MLKEM768을 기본으로 맨 앞에 둬요.
+      # tls 블록에 curves를 직접 적었다면 그 줄을 지우거나 이렇게 맨 앞에 넣으세요.
+      tls {
+          curves x25519mlkem768 x25519 secp256r1
+      }
     note: >-
-      nginx -V 로 nginx가 어떤 OpenSSL로 빌드됐는지 확인하세요. 3.5보다 낮으면 위 설정에서
-      오류가 나요. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보세요.
+      nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하세요. 3.5보다 낮으면
+      위 설정에서 오류가 나요. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보세요.
   pqc_hybrid_preference:
     action: 키 교환 그룹 목록에서 하이브리드 그룹을 기존 그룹보다 앞에 두세요.
     nginx: |
       ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+    apache: |
+      SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1
+    caddy: |
+      tls {
+          curves x25519mlkem768 x25519 secp256r1
+      }
     note: 지금은 하이브리드 그룹을 지원하지만 기존 그룹을 먼저 골라요. 순서만 바꾸면 돼요.

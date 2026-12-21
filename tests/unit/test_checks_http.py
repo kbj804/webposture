@@ -423,7 +423,7 @@ def test_findings_carry_the_mapping_from_checks_yaml() -> None:
     assert [finding.id for finding in findings] == list(HTTP_CHECKS)
     hsts = next(finding for finding in findings if finding.id == "TLS-07")
     assert (hsts.title, hsts.severity.value) == ("HSTS", "중")
-    assert hsts.kisa_web_related == ["CI-17"]
+    assert hsts.kisa_web_related == ["SN"]
     assert hsts.isms_p == ["2.10.3"]
     assert hsts.remediation == "hsts"
 
