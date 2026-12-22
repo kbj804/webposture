@@ -18,7 +18,10 @@ _SESSION_NAME = re.compile(r"sess|sid\b|^sid|auth|token|jwt|login|remember", re.
 # Double-submit CSRF tokens are read by JavaScript on purpose, so HttpOnly does not apply.
 _CSRF_NAME = re.compile(r"csrf|xsrf", re.IGNORECASE)
 
-NO_COOKIES = "첫 페이지가 쿠키를 주지 않아요. 로그인 뒤에 주는 쿠키는 이 점검으로 볼 수 없어요."
+NO_COOKIES = (
+    "첫 페이지가 쿠키를 설정하지 않습니다. "
+    "로그인 이후에 설정되는 쿠키는 이 점검으로 확인할 수 없습니다."
+)
 
 
 @dataclass(frozen=True)
@@ -101,11 +104,11 @@ def check_secure(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"Secure 속성이 없는 쿠키가 있어요: {_names(bad)}.",
+            f"Secure 속성이 없는 쿠키가 있습니다: {_names(bad)}.",
             _seen(cookies),
         )
     return make_finding(
-        check_id, Status.PASS, f"쿠키 {len(cookies)}개 모두 Secure 속성이 있어요.", _seen(cookies)
+        check_id, Status.PASS, f"쿠키 {len(cookies)}개 모두 Secure 속성이 있습니다.", _seen(cookies)
     )
 
 
@@ -122,7 +125,7 @@ def check_http_only(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.NOT_APPLICABLE,
-            f"이름으로 볼 때 세션 쿠키로 보이는 쿠키가 없어요. 받은 쿠키: {_names(cookies)}.",
+            f"이름으로 볼 때 세션 쿠키로 보이는 쿠키가 없습니다. 받은 쿠키: {_names(cookies)}.",
             _seen(cookies),
         )
     bad = [cookie for cookie in sessions if not cookie.http_only]
@@ -130,13 +133,13 @@ def check_http_only(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"세션 쿠키로 보이는 쿠키에 HttpOnly 속성이 없어요: {_names(bad)}.",
+            f"세션 쿠키로 보이는 쿠키에 HttpOnly 속성이 없습니다: {_names(bad)}.",
             _seen(cookies),
         )
     return make_finding(
         check_id,
         Status.PASS,
-        f"세션 쿠키로 보이는 쿠키({_names(sessions)})에 HttpOnly 속성이 있어요.",
+        f"세션 쿠키로 보이는 쿠키({_names(sessions)})에 HttpOnly 속성이 있습니다.",
         _seen(cookies),
     )
 
@@ -155,12 +158,12 @@ def check_same_site(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"SameSite가 Lax나 Strict가 아닌 쿠키가 있어요: {details}.",
+            f"SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: {details}.",
             _seen(cookies),
         )
     return make_finding(
         check_id,
         Status.PASS,
-        f"쿠키 {len(cookies)}개 모두 SameSite가 Lax나 Strict예요.",
+        f"쿠키 {len(cookies)}개 모두 SameSite가 Lax나 Strict입니다.",
         _seen(cookies),
     )

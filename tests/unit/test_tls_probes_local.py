@@ -251,7 +251,7 @@ def test_closed_port(store: DomainStore) -> None:
         return socket.create_connection(("127.0.0.1", port), timeout=timeout)
 
     observed = hello(store, connect)
-    assert observed.error == "연결을 거부했어요"
+    assert observed.error == "연결을 거부했습니다"
     assert observed.versions == {} and observed.requests == []
 
 
@@ -368,7 +368,7 @@ def test_expired_certificate(store: DomainStore, serve, authority: Authority, ce
     observed = cert(store, server, authority)
     assert observed.verified is False
     assert observed.verify_code == 10
-    assert observed.verify_reason == "인증서가 만료됐어요"
+    assert observed.verify_reason == "인증서가 만료되었습니다"
     # The refused certificate is still read, so the report can describe it.
     assert observed.key_type == "ECDSA" and observed.not_after is not None
     assert len(observed.requests) == 2
@@ -414,7 +414,7 @@ def test_certificate_probe_when_the_port_is_closed(
     )
     observed = CertObservation.from_observation(run_probe(probe, verified_target(store)))
     assert observed.verified is None and observed.address is None
-    assert observed.error == "연결을 거부했어요"
+    assert observed.error == "연결을 거부했습니다"
 
 
 def test_reading_context_verifies_nothing() -> None:

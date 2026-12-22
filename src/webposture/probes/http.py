@@ -154,19 +154,19 @@ def describe_error(exc: BaseException) -> tuple[str, bool]:
     """Turn a transport error into a short Korean reason. Second value: was it refused?"""
     chain = list(_causes(exc))
     if any(isinstance(item, ConnectionRefusedError) for item in chain):
-        return "연결을 거부했어요", True
+        return "연결을 거부했습니다", True
     for item in chain:
         if isinstance(item, ssl.SSLCertVerificationError):
-            return f"인증서를 검증하지 못했어요 ({item.verify_message})", False
+            return f"인증서를 검증하지 못했습니다 ({item.verify_message})", False
     if isinstance(exc, httpx.ConnectTimeout):
-        return "연결 시간이 초과됐어요", False
+        return "연결 시간이 초과되었습니다", False
     if isinstance(exc, httpx.TimeoutException):
-        return "응답 시간이 초과됐어요", False
+        return "응답 시간이 초과되었습니다", False
     if any(isinstance(item, ssl.SSLError) for item in chain):
-        return "TLS 연결에 실패했어요", False
+        return "TLS 연결에 실패했습니다", False
     if isinstance(exc, httpx.ConnectError):
-        return "연결하지 못했어요", False
-    return f"요청에 실패했어요 ({type(exc).__name__})", False
+        return "연결하지 못했습니다", False
+    return f"요청에 실패했습니다 ({type(exc).__name__})", False
 
 
 def _display_url(scheme: str, host: str, raw_path: str) -> str:
@@ -277,7 +277,7 @@ class _Session:
             return exchange, response
 
         if failure is None:  # VerifiedTarget always carries an address, so this is a bug guard
-            raise _RequestFailedError("접속할 주소가 없어요")
+            raise _RequestFailedError("접속할 주소가 없습니다")
         failure.refused = refused == len(addresses)
         raise failure
 
@@ -364,7 +364,7 @@ class HttpProbe:
 
     def _cors(self, session: _Session, observed: HttpObservation) -> None:
         if observed.page is None:
-            observed.cors_error = "HTTPS로 접속하지 못해 확인하지 않았어요"
+            observed.cors_error = "HTTPS로 접속하지 못해 확인하지 않았습니다"
             return
         try:
             observed.cors, _ = session.get(

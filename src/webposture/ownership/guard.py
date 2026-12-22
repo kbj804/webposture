@@ -66,7 +66,7 @@ def system_lookup(host: str) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise VerificationUnavailableError(f"{host} 주소를 찾지 못했어요: {exc}") from exc
+        raise VerificationUnavailableError(f"{host} 주소를 찾지 못했습니다: {exc}") from exc
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
@@ -116,26 +116,26 @@ def require_verified(
 
     record = store.get(target.domain)
     if record is None or not record.verified:
-        raise NotVerifiedError(target.domain, "소유 인증을 하지 않은 도메인이에요.")
+        raise NotVerifiedError(target.domain, "소유 인증을 하지 않은 도메인입니다.")
 
     check = check_txt(target.domain, record.token, resolvers=resolvers)
     if check.mismatch:
         raise NotVerifiedError(
-            target.domain, f"TXT 레코드({check.record})가 더 이상 확인되지 않아요."
+            target.domain, f"TXT 레코드({check.record})가 더 이상 확인되지 않습니다."
         )
     if not check.ok:
         raise VerificationUnavailableError(
-            f"{target.domain}의 TXT 레코드를 지금 확인할 수 없어요. 잠시 뒤에 다시 시도하세요."
+            f"{target.domain}의 TXT 레코드를 지금 확인할 수 없습니다. 잠시 뒤에 다시 시도하십시오."
         )
 
     addresses = tuple(lookup(target.host))
     if not addresses:
-        raise VerificationUnavailableError(f"{target.host} 주소를 찾지 못했어요.")
+        raise VerificationUnavailableError(f"{target.host} 주소를 찾지 못했습니다.")
     for address in addresses:
         if not is_public_address(address):
             raise TargetAddressError(
-                f"{target.host}이(가) 공개 주소가 아닌 {address}을(를) 가리켜요. "
-                "사설, 루프백, 링크 로컬 주소는 점검하지 않아요."
+                f"{target.host}이(가) 공개 주소가 아닌 {address}을(를) 가리킵니다. "
+                "사설, 루프백, 링크 로컬 주소는 점검하지 않습니다."
             )
 
     return VerifiedTarget(

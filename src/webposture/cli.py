@@ -47,7 +47,7 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-verify_app = typer.Typer(help="도메인 소유를 DNS TXT 레코드로 인증해요.", no_args_is_help=True)
+verify_app = typer.Typer(help="도메인 소유를 DNS TXT 레코드로 인증합니다.", no_args_is_help=True)
 app.add_typer(verify_app, name="verify")
 
 out = Console(highlight=False)
@@ -86,44 +86,44 @@ def main(
     version: Annotated[
         bool,
         typer.Option(
-            "--version", callback=_version, is_eager=True, help="버전을 보여 주고 끝내요."
+            "--version", callback=_version, is_eager=True, help="버전을 출력하고 종료합니다."
         ),
     ] = False,
 ) -> None:
-    """webposture는 내 도메인만 점검해요. 인증하지 않은 도메인은 점검을 거부해요."""
+    """소유를 인증한 도메인만 점검합니다. 인증하지 않은 도메인은 점검을 거부합니다."""
 
 
 @verify_app.command("start")
 def verify_start(
     domain: Annotated[str, typer.Argument(help="인증할 도메인. 예: example.com")],
 ) -> None:
-    """토큰을 만들고 DNS에 넣을 TXT 레코드를 알려 줘요."""
+    """토큰을 만들고 DNS에 추가할 TXT 레코드를 출력합니다."""
     target = _target(domain)
     record = DomainStore().start(target.domain, datetime.now(UTC))
 
     if target.host != target.domain:
-        _say(f"인증 단위는 등록 도메인인 {target.domain}이에요. 하위 도메인도 함께 인증돼요.")
-    _say(f"{target.domain} 소유 인증을 시작해요.")
+        _say(f"인증 단위는 등록 도메인인 {target.domain}입니다. 하위 도메인도 함께 인증됩니다.")
+    _say(f"{target.domain} 소유 인증을 시작합니다.")
     _say()
-    _say("DNS 관리 화면에서 아래 TXT 레코드를 추가하세요.")
+    _say("DNS 관리 화면에서 아래 TXT 레코드를 추가하십시오.")
     _say(f"  이름: {record_name(target.domain)}")
     _say(f"  값:   {record_value(record.token)}")
     _say()
-    _say(f"추가한 뒤 `webposture verify check {target.domain}`을 실행하세요.")
+    _say(f"추가한 뒤 `webposture verify check {target.domain}`을 실행하십시오.")
 
 
 @verify_app.command("check")
 def verify_check(
     domain: Annotated[str, typer.Argument(help="인증할 도메인. 예: example.com")],
 ) -> None:
-    """공개 DNS 두 곳에서 TXT 레코드를 확인하고 인증을 기록해요."""
+    """공개 DNS 두 곳에서 TXT 레코드를 확인하고 인증을 기록합니다."""
     target = _target(domain)
     store = DomainStore()
     record = store.get(target.domain)
     if record is None:
         raise _fail(
-            f"{target.domain}은 아직 인증을 시작하지 않았어요. "
-            f"먼저 `webposture verify start {target.domain}`을 실행하세요.",
+            f"{target.domain}은 아직 인증을 시작하지 않았습니다. "
+            f"먼저 `webposture verify start {target.domain}`을 실행하십시오.",
             ExitCode.NOT_VERIFIED,
         )
 
@@ -137,23 +137,23 @@ def verify_check(
 
     if result.ok:
         store.mark_verified(target.domain, datetime.now(UTC))
-        _say(f"{target.domain} 소유 인증을 마쳤어요.")
+        _say(f"{target.domain} 소유 인증을 마쳤습니다.")
         return
     if result.mismatch:
         raise _fail(
-            f"{result.record} TXT 레코드가 아직 확인되지 않아요. "
-            "DNS 변경이 퍼지는 데 몇 분 걸릴 수 있어요.",
+            f"{result.record} TXT 레코드가 아직 확인되지 않습니다. "
+            "DNS 변경이 반영되는 데 몇 분 걸릴 수 있습니다.",
             ExitCode.NOT_VERIFIED,
         )
-    raise _fail("DNS를 조회하지 못했어요. 잠시 뒤에 다시 시도하세요.", ExitCode.SCAN_FAILED)
+    raise _fail("DNS를 조회하지 못했습니다. 잠시 뒤에 다시 시도하십시오.", ExitCode.SCAN_FAILED)
 
 
 @app.command()
 def domains() -> None:
-    """인증을 시작했거나 마친 도메인 목록을 보여 줘요."""
+    """인증을 시작했거나 마친 도메인 목록을 출력합니다."""
     records = DomainStore().all()
     if not records:
-        _say("아직 도메인이 없어요. `webposture verify start <도메인>`으로 시작하세요.")
+        _say("등록된 도메인이 없습니다. `webposture verify start <도메인>`으로 시작하십시오.")
         return
     table = Table("도메인", "상태", "인증 시각")
     for record in records:
@@ -170,11 +170,13 @@ def domains() -> None:
 def explain(
     check_id: Annotated[str, typer.Argument(help="점검 항목 ID. 예: PQC-01")],
 ) -> None:
-    """점검 항목의 기준과 연결된 KISA·ISMS-P 항목을 보여 줘요."""
+    """점검 항목의 기준과 연결된 KISA·ISMS-P 항목을 출력합니다."""
     spec = get_check(check_id)
     if spec is None:
         known = ", ".join(load_checks())
-        raise _fail(f"{check_id}라는 항목은 없어요. 있는 항목: {known}", ExitCode.NOT_VERIFIED)
+        raise _fail(
+            f"{check_id} 항목은 없습니다. 사용할 수 있는 항목: {known}", ExitCode.NOT_VERIFIED
+        )
     _say(f"[{spec.id}] {spec.title}")
     _say(f"  양호 기준: {spec.pass_criteria}")
     _say(f"  중요도: {spec.severity.value}")
@@ -186,7 +188,7 @@ def explain(
         _say(f"  ISMS-P: {', '.join(spec.isms_p)}")
     remediation = get_remediation(spec.remediation)
     if remediation is None:
-        _say("  조치 방법 문구는 아직 준비 중이에요.")
+        _say("  조치 방법은 아직 작성되지 않았습니다.")
         return
     _say(f"  조치 방법: {remediation.action.strip()}")
     for example in remediation.examples():
@@ -207,7 +209,7 @@ def _default_output(report_format: ReportFormat) -> Path:
 def _summary_line(report: Report) -> str:
     counts = summary_counts(report)
     return (
-        f"{report.host} 점검을 마쳤어요. "
+        f"{report.host} 점검을 마쳤습니다. "
         f"취약 {counts['fail']}개{fail_breakdown(report)}, 양호 {counts['pass']}개, "
         f"점검 불가 {counts['unknown']}개, 해당 없음 {counts['not_applicable']}개. "
         f"양자내성 준비도: {pqc_line(report)}."
@@ -224,14 +226,14 @@ def _apply_threshold(report: Report, fail_under: Grade | None) -> None:
     if report.pqc_grade is None:
         # A threshold that cannot be judged must not pass silently.
         raise _fail(
-            "양자내성 준비도 점수를 계산하지 못해서 --fail-under 기준을 판단할 수 없어요.",
+            "양자내성 준비도 점수를 계산하지 못해 --fail-under 기준을 판단할 수 없습니다.",
             ExitCode.SCAN_FAILED,
         )
     grade = Grade(report.pqc_grade)
     if _GRADE_ORDER.index(grade) < _GRADE_ORDER.index(fail_under):
         raise _fail(
             f"양자내성 준비도가 {grade.value} 등급({report.pqc_score}점)이라 "
-            f"기준인 {fail_under.value} 등급에 못 미쳐요.",
+            f"기준인 {fail_under.value} 등급에 미치지 못합니다.",
             ExitCode.BELOW_THRESHOLD,
         )
 
@@ -247,32 +249,35 @@ def scan(
         typer.Option(
             "--output",
             "-o",
-            help="리포트를 쓸 파일. 기본값은 report.md(또는 report.json). '-'면 화면에 출력해요.",
+            help=(
+                "리포트를 쓸 파일. 기본값은 report.md(또는 report.json). "
+                "'-'를 주면 표준 출력으로 내보냅니다."
+            ),
         ),
     ] = None,
     fail_under: Annotated[
         Grade | None,
         typer.Option(
             "--fail-under",
-            help="양자내성 준비도가 이 등급보다 낮으면 종료 코드 1로 끝내요. CI용.",
+            help="양자내성 준비도가 이 등급보다 낮으면 종료 코드 1로 종료합니다. CI용.",
             case_sensitive=False,
         ),
     ] = None,
 ) -> None:
-    """소유를 인증한 도메인을 점검하고 리포트를 만들어요."""
+    """소유를 인증한 도메인을 점검하고 리포트를 만듭니다."""
     try:
         target = require_verified(host, store=DomainStore())
     except InvalidDomainError as exc:
         raise _fail(str(exc), ExitCode.NOT_VERIFIED) from exc
     except NotVerifiedError as exc:
         raise _fail(
-            f"점검하지 않았어요. {exc.reason}\n"
-            f"`webposture verify start {exc.domain}`으로 소유 인증부터 하세요. "
-            "인증을 건너뛰는 방법은 없어요.",
+            f"점검하지 않았습니다. {exc.reason}\n"
+            f"`webposture verify start {exc.domain}`으로 소유 인증을 먼저 진행하십시오. "
+            "인증을 건너뛰는 방법은 없습니다.",
             ExitCode.NOT_VERIFIED,
         ) from exc
     except TargetAddressError as exc:
-        raise _fail(f"점검하지 않았어요. {exc}", ExitCode.NOT_VERIFIED) from exc
+        raise _fail(f"점검하지 않았습니다. {exc}", ExitCode.NOT_VERIFIED) from exc
     except VerificationUnavailableError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
 
@@ -285,7 +290,7 @@ def scan(
             addresses=list(target.addresses),
         )
     except audit.AuditLogError as exc:
-        raise _fail(f"점검하지 않았어요. {exc}", ExitCode.SCAN_FAILED) from exc
+        raise _fail(f"점검하지 않았습니다. {exc}", ExitCode.SCAN_FAILED) from exc
     try:
         report = run_scan(target)
     except ScanFailedError as exc:
@@ -296,7 +301,7 @@ def scan(
         )
     except audit.AuditLogError as exc:
         # The scan already ran and its start is on record, so the report is still given.
-        err.print(f"점검은 마쳤지만 끝난 기록을 남기지 못했어요. {exc}", markup=False)
+        err.print(f"점검은 마쳤지만 종료 기록을 남기지 못했습니다. {exc}", markup=False)
 
     text = render_json(report) if report_format is ReportFormat.JSON else render_markdown(report)
     if output == STDOUT:
@@ -310,7 +315,7 @@ def scan(
     try:
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise _fail(f"리포트를 {path}에 쓰지 못했어요: {exc}", ExitCode.SCAN_FAILED) from exc
+        raise _fail(f"리포트를 {path}에 쓰지 못했습니다: {exc}", ExitCode.SCAN_FAILED) from exc
     _say(_summary_line(report))
     _say(f"리포트: {path}")
     _apply_threshold(report, fail_under)
@@ -329,8 +334,8 @@ def run() -> None:
         sys.exit(ExitCode.SCAN_FAILED)
     except Exception as exc:
         err.print(
-            f"예상하지 못한 오류로 멈췄어요: {type(exc).__name__}: {exc}\n"
-            "점검 결과는 없어요. 같은 오류가 반복되면 저장소 이슈로 알려 주세요.",
+            f"예상하지 못한 오류로 중단했습니다: {type(exc).__name__}: {exc}\n"
+            "점검 결과는 없습니다. 같은 오류가 반복되면 저장소 이슈로 알려 주십시오.",
             markup=False,
             soft_wrap=True,
         )

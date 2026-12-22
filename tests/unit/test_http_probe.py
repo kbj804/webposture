@@ -197,8 +197,8 @@ def test_a_timeout_is_not_reported_as_refused(store: DomainStore) -> None:
 
     observed, recorder = run(store, handler)
     assert observed.plain is None and observed.plain_refused is False
-    assert observed.plain_error == "연결 시간이 초과됐어요"
-    assert observed.secure == [] and observed.secure_error == "연결 시간이 초과됐어요"
+    assert observed.plain_error == "연결 시간이 초과되었습니다"
+    assert observed.secure == [] and observed.secure_error == "연결 시간이 초과되었습니다"
     assert observed.cors is None and observed.cors_error
     # No CORS request is sent when HTTPS never answered.
     assert len(recorder.requests) == 2

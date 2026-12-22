@@ -9,7 +9,7 @@ from webposture.probes.tls_cert import CertObservation
 from webposture.probes.tls_hello import TlsHelloObservation
 from webposture.probes.tls_wire import CLASSIC_GROUPS, HYBRID_GROUPS
 
-NO_ANSWER = "서버가 이 점검 방식(키 공유 없는 ClientHello)에 답하지 않아 확인하지 못했어요."
+NO_ANSWER = "서버가 이 점검 방식(키 공유 없는 ClientHello)에 답하지 않아 확인하지 못했습니다."
 
 
 def _classic_supported(hello: TlsHelloObservation) -> str:
@@ -49,20 +49,20 @@ def check_hybrid_support(
     supported = hybrid_supported(hello, cert)
     if supported:
         names = ", ".join(name for name, ok in hello.hybrid_groups.items() if ok)
-        return make_finding(check_id, Status.PASS, f"하이브리드 그룹을 지원해요: {names}.", seen)
+        return make_finding(check_id, Status.PASS, f"하이브리드 그룹을 지원합니다: {names}.", seen)
     if supported is None:
         return make_finding(check_id, Status.UNKNOWN, NO_ANSWER, seen)
     if supports_tls13(hello, cert) is False:
         return make_finding(
             check_id,
             Status.FAIL,
-            "TLS 1.3을 지원하지 않아서 하이브리드 키 교환을 쓸 수 없어요.",
+            "TLS 1.3을 지원하지 않아서 하이브리드 키 교환을 쓸 수 없습니다.",
             seen,
         )
     return make_finding(
         check_id,
         Status.FAIL,
-        "하이브리드 그룹을 하나도 지원하지 않아요. "
+        "하이브리드 그룹을 하나도 지원하지 않습니다. "
         f"지원하는 기존 그룹: {_classic_supported(hello)}.",
         seen,
     )
@@ -83,25 +83,25 @@ def check_hybrid_preference(
         return make_finding(
             check_id,
             Status.NOT_APPLICABLE,
-            "하이브리드 그룹을 지원하지 않아서 우선순위를 볼 것이 없어요. "
-            "PQC-01을 먼저 조치하세요.",
+            "하이브리드 그룹을 지원하지 않아서 우선순위를 확인할 대상이 없습니다. "
+            "PQC-01을 먼저 조치하십시오.",
         )
     seen = {"offered": hello.preference_offered, "selected": hello.preferred_group}
     if hello.preferred_group is None:
         return make_finding(
             check_id,
             Status.UNKNOWN,
-            "하이브리드와 기존 그룹을 함께 제안했을 때 서버가 답하지 않아 확인하지 못했어요.",
+            "하이브리드와 기존 그룹을 함께 제안했을 때 서버가 답하지 않아 확인하지 못했습니다.",
             seen,
         )
     picked = quote(hello.preferred_group)
     if hello.preferred_group in HYBRID_GROUPS:
         return make_finding(
-            check_id, Status.PASS, f"함께 제안하면 하이브리드 그룹 {picked}을 골라요.", seen
+            check_id, Status.PASS, f"함께 제안하면 하이브리드 그룹 {picked}을 선택합니다.", seen
         )
     return make_finding(
         check_id,
         Status.FAIL,
-        f"하이브리드 그룹을 지원하지만 함께 제안하면 기존 그룹 {picked}을 골라요.",
+        f"하이브리드 그룹을 지원하지만 함께 제안하면 기존 그룹 {picked}을 선택합니다.",
         seen,
     )

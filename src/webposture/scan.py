@@ -129,24 +129,24 @@ def notes_for(
     notes: list[str] = []
     if http.external_redirect:
         notes.append(
-            f"첫 응답이 다른 호스트({quote(http.external_redirect)})로 넘어가요. "
-            "webposture는 인증한 호스트 밖으로 따라가지 않아요. 그 호스트의 결과가 필요하면 "
-            "그 호스트 이름으로 따로 점검하세요."
+            f"첫 응답이 다른 호스트({quote(http.external_redirect)})로 넘어갑니다. "
+            "webposture는 인증한 호스트 밖으로 따라가지 않습니다. 그 호스트의 결과가 필요하면 "
+            "그 호스트 이름으로 따로 점검하십시오."
         )
     if http.cdn:
         notes.append(
-            f"응답이 {http.cdn}를 거쳐서 와요(CDN 경유). 헤더와 TLS 설정 일부는 원본 서버가 "
-            "아니라 CDN 설정에서 정해졌을 수 있어요."
+            f"응답이 {http.cdn}를 거쳐 전달됩니다(CDN 경유). 헤더와 TLS 설정 일부는 원본 서버가 "
+            "아니라 CDN 설정에서 정해졌을 수 있습니다."
         )
     if hello.control_failed:
         notes.append(
-            "점검 도중 서버가 TLS 요청에 답하지 않기 시작했어요. 접속 제한에 걸렸을 수 있어요. "
-            "연결이 끊겨서 얻은 판정은 믿을 수 없어 점검 불가로 돌렸어요."
+            "점검 도중 서버가 TLS 요청에 답하지 않기 시작했습니다. 접속 제한에 걸렸을 수 있습니다. "
+            "연결이 끊겨서 얻은 판정은 신뢰할 수 없어 점검 불가로 처리했습니다."
         )
     if readiness is None:
         notes.append(
-            "TLS 항목 일부를 확인하지 못해서 양자내성 준비도 점수를 계산하지 않았어요. "
-            "추측으로 채운 점수는 내지 않아요."
+            "TLS 항목 일부를 확인하지 못해서 양자내성 준비도 점수를 계산하지 않았습니다. "
+            "추측으로 채운 점수는 내지 않습니다."
         )
     return notes
 
@@ -179,9 +179,9 @@ def run_scan(
             f"TLS: {hello.error}",
         ]
         raise ScanFailedError(
-            f"{target.host}에 접속하지 못했어요. {', '.join(reasons)}. "
-            "webposture는 프록시를 거치지 않고 서버에 직접 접속해요. "
-            "직접 나가는 연결이 막힌 네트워크에서는 점검할 수 없어요."
+            f"{target.host}에 접속하지 못했습니다. {', '.join(reasons)}. "
+            "webposture는 프록시를 거치지 않고 서버에 직접 접속합니다. "
+            "직접 나가는 연결이 막힌 네트워크에서는 점검할 수 없습니다."
         )
 
     by_id = {finding.id: finding for finding in evaluate_http(http)}

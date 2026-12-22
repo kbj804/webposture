@@ -33,4 +33,4 @@ def record(event: str, when: datetime, **fields: Any) -> None:
         with os.fdopen(fd, "a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError as exc:
-        raise AuditLogError(f"점검 기록({path})을 쓸 수 없어요: {exc}") from exc
+        raise AuditLogError(f"점검 기록({path})을 쓸 수 없습니다: {exc}") from exc

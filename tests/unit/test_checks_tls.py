@@ -24,7 +24,7 @@ NO_HYBRID = {
     "SecP384r1MLKEM1024": False,
 }
 UNREACHABLE: dict[str, Any] = {
-    "error": "연결을 거부했어요",
+    "error": "연결을 거부했습니다",
     "versions": {},
     "weak_suites": None,
     "rsa_key_exchange": None,
@@ -111,14 +111,14 @@ def test_valid_certificate_shows_expiry_in_kst() -> None:
 
 
 def test_refused_certificate() -> None:
-    cert = good_cert(verified=False, verify_code=10, verify_reason="인증서가 만료됐어요")
+    cert = good_cert(verified=False, verify_code=10, verify_reason="인증서가 만료되었습니다")
     finding = tls.check_certificate(cert, NOW)
-    assert finding.status is FAIL and "인증서가 만료됐어요" in finding.summary
+    assert finding.status is FAIL and "인증서가 만료되었습니다" in finding.summary
 
 
 def test_certificate_unknown_when_no_handshake_completed() -> None:
     cert = good_cert(
-        verified=None, key_type=None, error="TLS 연결을 맺지 못해 인증서를 읽지 못했어요"
+        verified=None, key_type=None, error="TLS 연결을 맺지 못해 인증서를 읽지 못했습니다"
     )
     assert tls.check_certificate(cert, NOW).status is UNKNOWN
     assert tls.check_certificate_key(cert).status is UNKNOWN
@@ -213,7 +213,7 @@ def test_preference_unknown_when_the_combined_hello_was_not_answered() -> None:
 
 def test_everything_is_unknown_when_port_443_is_unreachable() -> None:
     hello = good_hello(**UNREACHABLE)
-    cert = good_cert(verified=None, key_type=None, error="연결을 거부했어요", address=None)
+    cert = good_cert(verified=None, key_type=None, error="연결을 거부했습니다", address=None)
     findings = evaluate_tls(hello, cert, NOW)
     assert [finding.id for finding in findings] == [
         "TLS-02",
@@ -225,7 +225,7 @@ def test_everything_is_unknown_when_port_443_is_unreachable() -> None:
         "PQC-02",
     ]
     assert {finding.status for finding in findings} == {UNKNOWN}
-    assert "연결을 거부했어요" in findings[0].summary
+    assert "연결을 거부했습니다" in findings[0].summary
 
 
 # --- readiness score --------------------------------------------------------------------

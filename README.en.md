@@ -5,11 +5,13 @@
 [![Python](https://img.shields.io/pypi/pyversions/webposture?label=Python)](https://pypi.org/project/webposture/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**Check only what is yours.** An open source Python tool that checks web security and post-quantum (PQC) readiness, only for domains whose ownership you have verified, and writes a Korean report mapped to KISA and ISMS-P criteria.
+webposture is an open source Python tool that checks web security settings and post-quantum (PQC) readiness, only for domains whose ownership you have verified. It writes a Korean report mapped to KISA and ISMS-P criteria.
 
 [한국어](README.md)
 
-> In a December 2026 survey, Censys found that 20.1% of internet-facing TLS services support post-quantum key exchange. In South Korea, the second-largest country by TLS services, it was 2.3%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture tells you which side your own server is on.
+## Background
+
+In a December 2026 survey, Censys found that 20.1% of internet-facing TLS services support post-quantum key exchange. In South Korea, the second-largest country by TLS services, it was 2.3%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture was written to check where a given service stands.
 
 ## Quick start
 
@@ -21,24 +23,24 @@ uvx webposture verify check example.com   # checks the record and records the ve
 uvx webposture scan example.com           # scans and writes report.md
 ```
 
-The report lists each verdict with the value it rests on, the KISA and ISMS-P items, the three things to fix first, and configuration examples for nginx, Apache and Caddy. See the [sample report](docs/sample-report.md), which is made from a test fixture. Reports and command output are in Korean.
+The report lists each verdict with the value it rests on, the KISA and ISMS-P items, the three items to fix first, and configuration examples for nginx, Apache and Caddy. See the [sample report](docs/sample-report.md), which is made from a test fixture. Reports and command output are in Korean.
 
-> **v0.1 is the first public release.** Verdicts were checked against test servers, but few real services have been scanned so far. If a result looks wrong, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified yet is listed under [Known limitations](#known-limitations).
+v0.1 is the first public release. Verdicts were checked against test servers, but few real services have been scanned so far. If a result looks wrong, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified yet is listed under [Known limitations](#known-limitations).
 
 ## What it does
 
-1. **Verify ownership:** proves the domain is yours with a DNS TXT record. Unverified domains are refused.
-2. **Check:** TLS configuration, security headers, cookies and post-quantum readiness, using only TLS handshakes and read-only GET requests.
-3. **Report:** a Korean report that links each result to KISA check items and ISMS-P criteria, with configuration examples for nginx, Apache and Caddy.
+1. Verify ownership: proves the domain is yours with a DNS TXT record. Unverified domains are refused.
+2. Check: TLS configuration, security headers, cookies and post-quantum readiness, using only TLS handshakes and read-only GET requests.
+3. Report: a Korean report that links each result to KISA check items and ISMS-P criteria, with configuration examples for nginx, Apache and Caddy.
 
 ## Principles
 
-What webposture refuses to do is what makes it trustworthy.
+webposture does not do the following.
 
-- **No scanning of unverified domains.** There is no flag to skip verification.
-- **No offensive testing.** No SQL injection or XSS payloads, no login attempts, no path brute forcing, no port scans.
-- **No leaderboards of other people's sites.**
-- **Not a substitute for a certification audit.** Reports are self-assessment material.
+- No scanning of unverified domains. There is no flag to skip verification.
+- No offensive testing. No SQL injection or XSS payloads, no login attempts, no path brute forcing, no port scans.
+- No leaderboards of other people's sites.
+- Not a substitute for a certification audit. Reports are self-assessment material.
 
 ## Install
 
@@ -81,7 +83,7 @@ webposture explain TLS-07              # explain a check and how to fix it
 4. About fifteen TLS ClientHellos, each shaped to ask one question (a protocol version, weak suites, RSA key exchange, one key exchange group). It reads the server's first answer and hangs up.
 5. One ordinary TLS handshake to check the certificate and its key.
 
-What it keeps to:
+During a scan:
 
 - It connects only to the IP addresses that were checked during verification, and never follows a redirect to another host.
 - It connects directly, without a proxy, so that it sees the server and not a proxy's view of it.
@@ -106,7 +108,7 @@ See [docs/sample-report.md](docs/sample-report.md) for a report made from a test
 3. `webposture verify check example.com` asks two public resolvers (Cloudflare and Google) over DNS over HTTPS. Both must return the expected value.
 4. `webposture scan` re-checks the record every time it starts. Remove the record and scanning stops.
 
-Good to know:
+Notes:
 
 - Verification is per registrable domain (`example.com`, `example.co.kr`). Subdomains of a verified domain need no separate verification.
 - The token is stored only on your machine (`~/.webposture/domains.json`). DNS carries only its SHA-256, so reading the public TXT record does not reveal the token. Nothing is sent to a webposture server; there is none.
@@ -174,15 +176,15 @@ The skill also refuses unverified domains, and tells the agent not to fall back 
 
 ## Known limitations
 
-What has not been verified is not described as verified. Still open in v0.1:
+Not verified or not supported as of v0.1:
 
-- **Few real services scanned.** Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. One real domain, behind a CDN, has been run from ownership verification through to the report. Behind a firewall or CDN, expect more "could not check" results.
-- **The hybrid key exchange examples** were verified on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
-- **A comparison with testssl.sh** has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](tests/lab/README.md)).
-- **Only the first page is read.** Cookies set after a login and headers on other paths are not seen.
-- **Behind a CDN**, the CDN's TLS configuration is measured, not the origin's. The report says so when it can tell.
-- **Reports are in Korean only.**
-- **The official ISMS-P notice** has not been compared directly; numbers and titles come from KISA's handbook.
+- Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. One real domain, behind a CDN, has been run from ownership verification through to the report. Behind a firewall or CDN, expect more "could not check" results.
+- The hybrid key exchange examples were verified on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
+- A comparison with testssl.sh has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](tests/lab/README.md)).
+- Only the first page is read. Cookies set after a login and headers on other paths are not seen.
+- Behind a CDN, the CDN's TLS configuration is measured, not the origin's. The report says so when it can tell.
+- Reports are in Korean only.
+- The official ISMS-P notice has not been compared directly; numbers and titles come from KISA's handbook.
 
 ## Roadmap
 

@@ -1,5 +1,5 @@
 name: 조치 방법·설정 예시 제안 (Fix example)
-description: 조치 방법 문구를 고치거나 서버 설정 예시를 더할 때
+description: 조치 방법 문구를 수정하거나 서버 설정 예시를 추가하는 경우
 labels: ["remediation"]
 body:
   - type: input
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: 제안하는 문구나 설정 예시
-      description: 어떤 서버의 어떤 버전에서 확인했는지, 근거가 되는 공식 문서가 있으면 함께 적어 주세요.
+      label: 제안하는 문구 또는 설정 예시
+      description: 확인한 서버의 종류와 버전을 적고, 근거가 되는 공식 문서가 있으면 함께 적어 주십시오.
     validations:
       required: true

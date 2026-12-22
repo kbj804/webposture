@@ -80,22 +80,22 @@ def check_csp(observed: HttpObservation) -> Finding:
             return _missing(
                 check_id,
                 page,
-                "Content-Security-Policy-Report-Only만 있어요. 보고만 하고 막지는 않아요.",
+                "Content-Security-Policy-Report-Only만 있습니다. 보고만 하고 막지는 않습니다.",
                 seen,
             )
-        return _missing(check_id, page, "Content-Security-Policy 헤더가 없어요.", seen)
+        return _missing(check_id, page, "Content-Security-Policy 헤더가 없습니다.", seen)
 
     weaknesses = [script_weakness(policy) for policy in policies]
     seen["script_weakness"] = weaknesses
     # Every policy is enforced together, so one policy that blocks inline script is enough.
     if None in weaknesses:
         return make_finding(
-            check_id, Status.PASS, "정책이 있고 인라인 스크립트를 허용하지 않아요.", seen
+            check_id, Status.PASS, "정책이 있고 인라인 스크립트를 허용하지 않습니다.", seen
         )
     if "unsafe-inline" in weaknesses:
-        message = "정책은 있지만 스크립트에 'unsafe-inline'을 허용해요."
+        message = "정책은 있지만 스크립트에 'unsafe-inline'을 허용합니다."
     else:
-        message = "정책에 script-src나 default-src가 없어서 인라인 스크립트를 막지 못해요."
+        message = "정책에 script-src나 default-src가 없어서 인라인 스크립트를 막지 못합니다."
     return make_finding(check_id, Status.FAIL, message, seen)
 
 
@@ -111,15 +111,15 @@ def check_nosniff(observed: HttpObservation) -> Finding:
     value = page.first("x-content-type-options")
     seen = {"header": value}
     if value is None:
-        return _missing(check_id, page, "X-Content-Type-Options 헤더가 없어요.", seen)
+        return _missing(check_id, page, "X-Content-Type-Options 헤더가 없습니다.", seen)
     if value.strip().lower() == "nosniff":
         return make_finding(
-            check_id, Status.PASS, "X-Content-Type-Options: nosniff가 있어요.", seen
+            check_id, Status.PASS, "X-Content-Type-Options: nosniff가 있습니다.", seen
         )
     return make_finding(
         check_id,
         Status.FAIL,
-        f"X-Content-Type-Options 값이 {quote(value)}예요. nosniff여야 해요.",
+        f"X-Content-Type-Options 값이 {quote(value)}입니다. nosniff여야 합니다.",
         seen,
     )
 
@@ -149,19 +149,19 @@ def check_frame_options(observed: HttpObservation) -> Finding:
     # Several values, or values joined by a comma, are invalid and browsers ignore them.
     xfo = xfo_values[0].strip().upper() if len(xfo_values) == 1 else None
     if xfo in {"DENY", "SAMEORIGIN"}:
-        return make_finding(check_id, Status.PASS, f"X-Frame-Options: {xfo}가 있어요.", seen)
+        return make_finding(check_id, Status.PASS, f"X-Frame-Options: {xfo}가 있습니다.", seen)
 
     tight = [sources for sources in ancestors if not _BROAD_ANCESTORS & set(sources)]
     if tight:
         shown = quote("frame-ancestors " + " ".join(tight[0]))
-        return make_finding(check_id, Status.PASS, f"CSP에 {shown}가 있어요.", seen)
+        return make_finding(check_id, Status.PASS, f"CSP에 {shown}가 있습니다.", seen)
 
     if ancestors:
         shown = quote("frame-ancestors " + " ".join(ancestors[0]))
         return make_finding(
             check_id,
             Status.FAIL,
-            f"CSP {shown}가 아무 사이트나 이 페이지를 프레임에 넣게 허용해요.",
+            f"CSP {shown}가 아무 사이트나 이 페이지를 프레임에 넣게 허용합니다.",
             seen,
         )
     if xfo_values:
@@ -169,10 +169,10 @@ def check_frame_options(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"X-Frame-Options 값 {shown}은 브라우저가 무시해요. DENY나 SAMEORIGIN이어야 해요.",
+            f"X-Frame-Options 값 {shown}은 브라우저가 무시합니다. DENY나 SAMEORIGIN이어야 합니다.",
             seen,
         )
-    return _missing(check_id, page, "X-Frame-Options도 CSP frame-ancestors도 없어요.", seen)
+    return _missing(check_id, page, "X-Frame-Options도 CSP frame-ancestors도 없습니다.", seen)
 
 
 # --- HDR-04 Referrer-Policy ----------------------------------------------------------
@@ -212,24 +212,24 @@ def check_referrer_policy(observed: HttpObservation) -> Finding:
         return _missing(
             check_id,
             page,
-            "Referrer-Policy 헤더가 없어서 브라우저 기본값에 맡겨져 있어요.",
+            "Referrer-Policy 헤더가 없어서 브라우저 기본값에 맡겨져 있습니다.",
             seen,
         )
     if effective is None:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"Referrer-Policy 값 {quote(', '.join(values))}에 브라우저가 아는 정책이 없어요.",
+            f"Referrer-Policy 값 {quote(', '.join(values))}에 브라우저가 아는 정책이 없습니다.",
             seen,
         )
     if effective in _LEAKY_REFERRER:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"Referrer-Policy가 {effective}라서 다른 사이트로 전체 주소를 보내요.",
+            f"Referrer-Policy가 {effective}라서 다른 사이트로 전체 주소를 보냅니다.",
             seen,
         )
-    return make_finding(check_id, Status.PASS, f"Referrer-Policy가 {effective}예요.", seen)
+    return make_finding(check_id, Status.PASS, f"Referrer-Policy가 {effective}입니다.", seen)
 
 
 # --- HDR-05 server banner ------------------------------------------------------------
@@ -259,11 +259,11 @@ def check_server_banner(observed: HttpObservation) -> Finding:
 
     if leaks:
         shown = ", ".join(quote(leak) for leak in leaks)
-        return make_finding(check_id, Status.FAIL, f"응답 헤더에 버전이 보여요: {shown}.", seen)
+        return make_finding(check_id, Status.FAIL, f"응답 헤더에 버전이 노출됩니다: {shown}.", seen)
     if seen:
         shown = ", ".join(quote(f"{name}: {values[0]}") for name, values in seen.items())
-        return make_finding(check_id, Status.PASS, f"헤더는 있지만 버전은 없어요: {shown}.", seen)
-    return make_finding(check_id, Status.PASS, "Server, X-Powered-By 헤더가 없어요.", seen)
+        return make_finding(check_id, Status.PASS, f"헤더는 있지만 버전은 없습니다: {shown}.", seen)
+    return make_finding(check_id, Status.PASS, "Server, X-Powered-By 헤더가 없습니다.", seen)
 
 
 # --- HDR-06 CORS ---------------------------------------------------------------------
@@ -275,7 +275,7 @@ def check_cors(observed: HttpObservation) -> Finding:
     if answer is None:
         reason = observed.cors_error or no_https_summary(observed)
         return make_finding(
-            check_id, Status.UNKNOWN, f"CORS 응답을 확인하지 못했어요. 이유: {reason}."
+            check_id, Status.UNKNOWN, f"CORS 응답을 확인하지 못했습니다. 이유: {reason}."
         )
 
     allow_origin = answer.first("access-control-allow-origin")
@@ -290,7 +290,7 @@ def check_cors(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.PASS,
-            "다른 출처의 요청에 Access-Control-Allow-Origin을 주지 않아요.",
+            "다른 출처의 요청에 Access-Control-Allow-Origin을 반환하지 않습니다.",
             seen,
         )
 
@@ -302,13 +302,15 @@ def check_cors(observed: HttpObservation) -> Finding:
             how = "요청에 넣은 임의의 출처를 그대로 허용하면서"
         else:
             how = f"출처 {quote(origin)}을 허용하면서"
-        note = " 브라우저는 * 조합을 막지만 설정 의도를 확인하세요." if origin == "*" else ""
-        return make_finding(check_id, Status.FAIL, f"{how} 자격 증명(쿠키)도 허용해요.{note}", seen)
+        note = " 브라우저는 * 조합을 막지만 설정 의도를 확인하십시오." if origin == "*" else ""
+        return make_finding(
+            check_id, Status.FAIL, f"{how} 자격 증명(쿠키)도 허용합니다.{note}", seen
+        )
     if anyone:
         return make_finding(
             check_id,
             Status.PASS,
-            "임의의 출처를 허용하지만 자격 증명(쿠키)은 허용하지 않아요.",
+            "임의의 출처를 허용하지만 자격 증명(쿠키)은 허용하지 않습니다.",
             seen,
         )
-    return make_finding(check_id, Status.PASS, f"정해진 출처 {quote(origin)}만 허용해요.", seen)
+    return make_finding(check_id, Status.PASS, f"정해진 출처 {quote(origin)}만 허용합니다.", seen)

@@ -170,7 +170,7 @@ def test_certificate_for_another_name_is_rejected(store: DomainStore) -> None:
         servers.close()
     assert observed.secure == []
     assert observed.secure_error is not None
-    assert "인증서를 검증하지 못했어요" in observed.secure_error
+    assert "인증서를 검증하지 못했습니다" in observed.secure_error
     # The plain HTTP answer is still there, so the scan can report what it saw.
     assert observed.plain is not None
 

@@ -85,7 +85,7 @@ def probe_set(
 
 
 NO_TLS = good_hello(
-    error="연결 시간이 초과됐어요",
+    error="연결 시간이 초과되었습니다",
     versions={},
     weak_suites=None,
     rsa_key_exchange=None,
@@ -93,7 +93,7 @@ NO_TLS = good_hello(
     preferred_group=None,
     requests=[],
 )
-NO_CERT = good_cert(address=None, verified=None, key_type=None, error="연결 시간이 초과됐어요")
+NO_CERT = good_cert(address=None, verified=None, key_type=None, error="연결 시간이 초과되었습니다")
 NO_HYBRID = good_hello(
     groups={
         "x25519": True,
@@ -155,11 +155,11 @@ def test_scan_reports_tls_alone_when_http_does_not_answer(store: DomainStore) ->
 def test_no_score_and_a_note_when_tls_is_unknown(store: DomainStore) -> None:
     report = scan(store, weak_site, hello=NO_TLS, cert=NO_CERT)
     assert report.pqc_score is None and report.pqc_grade is None
-    assert any("점수를 계산하지 않았어요" in note for note in report.notes)
+    assert any("점수를 계산하지 않았습니다" in note for note in report.notes)
     text = render_markdown(report)
-    assert "- 양자내성 준비도: 계산하지 못했어요" in text
-    assert "점수를 계산하지 못했어요." in text
-    assert "지원하는 하이브리드 그룹: 확인하지 못했어요" in text
+    assert "- 양자내성 준비도: 계산하지 못했습니다" in text
+    assert "점수를 계산하지 않았습니다." in text
+    assert "지원하는 하이브리드 그룹: 확인하지 못했습니다" in text
 
 
 def test_scan_notes_a_failed_control(store: DomainStore) -> None:
@@ -194,8 +194,8 @@ def test_report_says_where_to_fix_tls_when_a_cdn_is_in_front(store: DomainStore)
         return response
 
     text = render_markdown(scan(store, behind_cdn))
-    assert "응답이 CDN(Cloudflare)을 거쳐서 와요." in text
-    assert "CDN의 설정 화면에서 고치세요" in text
+    assert "응답이 CDN(Cloudflare)을 거쳐 전달됩니다." in text
+    assert "CDN 설정에서 조치해야 합니다" in text
     # Without a CDN the paragraph is not there.
     assert "CDN의 설정 화면" not in render_markdown(scan(store, weak_site))
 
@@ -211,24 +211,24 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
     assert "| 취약 | 9 (상 1, 중 5, 하 3) |" in text
     assert "| 양호 | 9 |" in text
-    assert "아직 점검하지 않음" not in text
+    assert "미점검" not in text
     assert "- 양자내성 준비도: 100점 (A 등급)" in text
-    assert "**100점, A 등급**이에요." in text
+    assert "**100점, A 등급**입니다." in text
     assert "| 하이브리드 키 교환 지원 (PQC-01) | 40 | 40 |" in text
     assert "| 합계 | 100 | 100 |" in text
     assert "- 지원하는 하이브리드 그룹: X25519MLKEM768" in text
     assert "- 지원하는 기존 그룹: x25519, secp256r1" in text
-    assert "고른 그룹: `X25519MLKEM768`" in text
+    assert "서버가 선택한 그룹: `X25519MLKEM768`" in text
     assert "- 인증서 서명 알고리즘: `ecdsa-with-SHA256`" in text
     assert "- 인증서 유효기간: 90일" in text
     assert "### 전환 일정" in text and "| NIST IR 8547 최종본 | 2026-10 |" in text
     assert "| PQC-01 | 하이브리드 키 교환 | 양호 | 상 |" in text
     assert (
-        "| TLS-05 | 인증서 유효성 | 양호 | 상 | 체인과 호스트 이름이 맞아요. 만료일 2027-03-25"
+        "| TLS-05 | 인증서 유효성 | 양호 | 상 | 체인과 호스트 이름이 맞습니다. 만료일 2027-03-25"
         in text
     )
     # The most severe failure leads the list of things to fix.
-    first_fix = text.split("### 먼저 고칠 것")[1].split("## 항목별 결과")[0]
+    first_fix = text.split("### 우선 조치 항목")[1].split("## 항목별 결과")[0]
     assert first_fix.strip().startswith("1. [TLS-01] HTTPS 강제 (중요도 상)")
     assert first_fix.count("\n1. ") + first_fix.count("\n2. ") + first_fix.count("\n3. ") == 3
     assert "4. [" not in first_fix
@@ -251,7 +251,7 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert f"User-Agent `{USER_AGENT}`" in text
     assert "| 1 | GET `http://example.com/` | `93.184.216.34` | 200 |" in text
     assert "SN 데이터 평문 전송" in text and "2.10.3 공개서버 보안" in text
-    assert "인증 심사를 대신하지 않" in text
+    assert "인증 심사를 대체하지 않" in text
     assert "never-shown-anywhere" not in text
     assert "\n\n\n" not in text
 
@@ -261,8 +261,8 @@ def test_markdown_report_for_a_good_site(store: DomainStore) -> None:
     assert {finding.status for finding in report.findings} == {Status.PASS}
     text = render_markdown(report)
     assert "| 취약 | 0 |" in text
-    assert "취약으로 판정한 항목이 없어요." in text
-    assert "취약으로 판정한 항목이 없어서 조치할 것이 없어요." in text
+    assert "취약으로 판정한 항목이 없습니다." in text
+    assert "취약으로 판정한 항목이 없어 조치할 항목이 없습니다." in text
     assert "```nginx" not in text and "```apache" not in text
 
 
@@ -345,7 +345,7 @@ def verified_cli(
 def test_cli_scan_writes_report_md(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양호 9개" in result.output
+    assert "example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), 양호 9개" in result.output
     assert "양자내성 준비도: 100점 (A 등급)." in result.output
     assert "리포트: report.md" in result.output
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
@@ -388,7 +388,7 @@ def test_cli_scan_does_not_run_when_the_audit_log_cannot_be_written(
     audit_path().mkdir(parents=True)  # a directory where the log file should be
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.SCAN_FAILED
-    assert "점검하지 않았어요" in result.output
+    assert "점검하지 않았습니다" in result.output
     assert verified_cli == []
 
 
@@ -432,7 +432,7 @@ def test_cli_fail_under_cannot_pass_without_a_score(
 ) -> None:
     result = run_cli_with(monkeypatch, tmp_path, NO_TLS, NO_CERT, "--fail-under", "D")
     assert result.exit_code == ExitCode.SCAN_FAILED
-    assert "판단할 수 없어요" in result.output
+    assert "판단할 수 없습니다" in result.output
     # Without the option the same scan is an ordinary, finished scan.
     assert run_cli_with(monkeypatch, tmp_path, NO_TLS, NO_CERT).exit_code == ExitCode.OK
 
@@ -449,7 +449,7 @@ def test_cli_scan_reports_an_unreachable_host(
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.SCAN_FAILED
-    assert "접속하지 못했어요" in result.output
+    assert "접속하지 못했습니다" in result.output
     assert not (tmp_path / "report.md").exists()
 
 

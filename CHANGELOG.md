@@ -1,39 +1,44 @@
-# 바뀐 내용
+# 변경 내역
 
-이 프로젝트의 눈에 띄는 변경을 적어요. 버전은 [유의적 버전](https://semver.org/lang/ko/)을 따르고, 1.0 전에는 마이너 버전에서 CLI 옵션과 JSON 형식이 바뀔 수 있어요.
+이 프로젝트의 주요 변경 사항을 기록합니다. 버전은 [유의적 버전](https://semver.org/lang/ko/)을 따르며, 1.0 이전에는 마이너 버전에서 CLI 옵션과 JSON 형식이 바뀔 수 있습니다.
 
 ## [0.1.1] - 2026-12-22
 
-문서만 고친 버전이에요. 점검 동작은 0.1.0과 같아요.
+문서와 출력 문구를 정비한 버전입니다. 점검 항목과 판정 기준은 0.1.0과 같습니다.
 
-### 고친 것
+### 변경
 
-- PyPI 페이지에서 README 안의 문서 링크(리포트 예시, 라이선스, 기여 안내 등)가 열리지 않던 문제를 고쳤어요. README의 링크를 저장소의 전체 주소로 바꿨어요.
+- 리포트, 명령 출력, 오류 메시지, 문서의 문체를 합니다체로 통일했습니다. 리포트의 일부 제목이 바뀌었습니다("먼저 고칠 것"은 "우선 조치 항목"으로, "보낸 요청"은 "전송한 요청"으로 변경).
+- JSON 출력의 구조는 그대로이며, `summary`처럼 문장으로 된 값의 문구만 바뀌었습니다.
+
+### 수정
+
+- PyPI 페이지에서 README 안의 문서 링크(리포트 예시, 라이선스, 기여 안내 등)가 열리지 않던 문제를 수정했습니다. README의 링크를 저장소의 전체 주소로 변경했습니다.
 
 ### English summary
 
-Documentation-only release. Links inside the README now use full repository URLs, so they open from the PyPI project page. No change to the checks.
+Wording and documentation release. Report text, command output, error messages and documents now use formal Korean endings, and two report headings were renamed. The JSON structure is unchanged; only sentence values such as `summary` read differently. Links inside the README now use full repository URLs, so they open from the PyPI project page. Checks and verdict criteria are the same as in 0.1.0.
 
 ## [0.1.0] - 2026-12-22
 
-첫 공개 버전이에요. 소유를 인증한 도메인만 점검하고, 결과를 KISA·ISMS-P 항목에 이은 한국어 리포트로 만들어요.
+첫 공개 버전입니다. 소유를 인증한 도메인만 점검하고, 결과를 KISA·ISMS-P 항목에 대응시킨 한국어 리포트로 출력합니다.
 
-### 들어 있는 것
+### 포함 기능
 
-- **소유 인증.** DNS TXT 레코드(`_webposture.<도메인>`)로 도메인이 내 것인지 확인해요. 공개 DNS 두 곳(Cloudflare, Google)이 모두 값을 확인해야 통과하고, 점검할 때마다 다시 확인해요. 인증하지 않은 도메인은 종료 코드 2로 거부하고, 건너뛰는 옵션은 없어요.
-- **점검 18개.** TLS 7개(HTTPS 강제, 프로토콜 버전, 약한 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS), 보안 헤더 6개, 쿠키 3개, 양자내성 2개. TLS 핸드셰이크와 첫 페이지에 대한 읽기 전용 요청만 써요. 점검 한 번에 연결은 25번 안팎이에요.
-- **양자내성 준비도 점수.** 하이브리드 ML-KEM 키 교환 그룹(X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024) 지원과 우선 선택을 직접 만든 TLS ClientHello로 확인하고, 0~100점과 A~D 등급으로 보여 줘요. 확인하지 못한 항목이 있으면 점수를 내지 않아요.
-- **한국어 리포트.** 항목별 판정과 근거, KISA 2026 상세가이드의 웹 항목 코드, ISMS-P 인증기준 번호, 먼저 고칠 것, nginx·Apache·Caddy 설정 예시, 보낸 요청 목록이 들어가요. Markdown과 JSON으로 나와요.
-- **CI에서 쓰기.** `--fail-under B`처럼 등급 기준을 주면 못 미칠 때 종료 코드 1로 끝나요.
-- **Claude 스킬.** `skills/webposture`를 넣어 두면 Claude Code에서 "내 사이트 점검해줘"로 인증 확인부터 결과 설명까지 이어져요.
-- **안전장치.** 인증 때 확인한 공개 IP로만 접속하고, 다른 호스트로 가는 리다이렉트는 따라가지 않아요. 요청은 점검 한 번에 100회, 초당 5회로 제한하고, 점검 기록을 `~/.webposture/audit.log`에 남겨요. 쿠키 값과 응답 본문은 저장하지 않아요.
+- 소유 인증: DNS TXT 레코드(`_webposture.<도메인>`)로 도메인 소유를 확인합니다. 공개 DNS 두 곳(Cloudflare, Google)에서 모두 값이 확인되어야 통과하며, 점검할 때마다 다시 확인합니다. 인증하지 않은 도메인은 종료 코드 2로 거부하고, 인증을 건너뛰는 옵션은 없습니다.
+- 점검 18개: TLS 7개(HTTPS 강제, 프로토콜 버전, 약한 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS), 보안 헤더 6개, 쿠키 3개, 양자내성 2개입니다. TLS 핸드셰이크와 첫 페이지에 대한 읽기 전용 요청만 사용합니다. 점검 1회당 연결은 25회 안팎입니다.
+- 양자내성 준비도 점수: 하이브리드 ML-KEM 키 교환 그룹(X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024)의 지원 여부와 우선 선택 여부를 직접 구성한 TLS ClientHello로 확인하고, 0~100점과 A~D 등급으로 표시합니다. 확인하지 못한 항목이 있으면 점수를 산정하지 않습니다.
+- 한국어 리포트: 항목별 판정과 근거, KISA 2026 상세가이드의 웹 항목 코드, ISMS-P 인증기준 번호, 우선 조치 항목, nginx·Apache·Caddy 설정 예시, 전송한 요청 목록을 포함합니다. Markdown과 JSON 형식을 지원합니다.
+- CI 연동: `--fail-under B`처럼 등급 기준을 지정하면 기준에 미달할 때 종료 코드 1로 종료합니다.
+- Claude 스킬: `skills/webposture`를 설치하면 Claude Code에서 "내 사이트 점검해줘"와 같은 요청으로 인증 확인부터 결과 설명까지 수행합니다.
+- 안전장치: 인증 시 확인한 공개 IP로만 접속하고, 다른 호스트로 향하는 리다이렉트는 따라가지 않습니다. 요청은 점검 1회당 100회, 초당 5회로 제한하며, 점검 기록을 `~/.webposture/audit.log`에 남깁니다. 쿠키 값과 응답 본문은 저장하지 않습니다.
 
 ### 알려진 한계
 
-- 실제 서비스를 점검한 사례가 아직 적어요. 실제 도메인은 CDN 뒤에 있는 한 곳에서만 돌려 봤어요. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy 테스트 서버로 확인했고, TLS 프로브는 OpenSSL 3.5.5 클라이언트의 결과와 맞춰 봤어요.
-- 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했어요. Apache와 Caddy 예시는 실제 서버로 확인하지 못했어요.
-- testssl.sh와의 비교는 아직 하지 못했어요.
-- 리포트는 한국어만 나와요.
+- 실제 서비스를 점검한 사례가 적습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서만 점검했습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy 테스트 서버로 확인했고, TLS 프로브는 OpenSSL 3.5.5 클라이언트의 결과와 대조했습니다.
+- 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 실제 서버에서 확인하지 못했습니다.
+- testssl.sh와의 비교는 수행하지 못했습니다.
+- 리포트는 한국어로만 제공합니다.
 
 ### English summary
 

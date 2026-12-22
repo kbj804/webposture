@@ -190,10 +190,10 @@ class _Run:
 
 def describe_os_error(exc: OSError | None) -> str:
     if isinstance(exc, ConnectionRefusedError):
-        return "연결을 거부했어요"
+        return "연결을 거부했습니다"
     if isinstance(exc, TimeoutError):
-        return "연결 시간이 초과됐어요"
-    return "연결하지 못했어요"
+        return "연결 시간이 초과되었습니다"
+    return "연결하지 못했습니다"
 
 
 def _verdict(answer: Answer, accepted: bool) -> bool | None:

@@ -37,27 +37,27 @@ def parse_target(raw: str) -> Target:
     host = (urlsplit(text).hostname or "") if "://" in text else text
     host = host.rstrip(".").lower()
     if not host:
-        raise InvalidDomainError("도메인이 비어 있어요.")
+        raise InvalidDomainError("도메인이 비어 있습니다.")
 
     try:
         ipaddress.ip_address(host.strip("[]"))
     except ValueError:
         pass
     else:
-        raise InvalidDomainError("IP 주소는 점검할 수 없어요. 도메인 이름을 넣어 주세요.")
+        raise InvalidDomainError("IP 주소는 점검할 수 없습니다. 도메인 이름을 넣어 주십시오.")
 
     try:
         host = host.encode("idna").decode("ascii")
     except UnicodeError as exc:
-        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없어요: {raw!r}") from exc
+        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없습니다: {raw!r}") from exc
 
     if len(host) > 253 or not _HOSTNAME.match(host):
-        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없어요: {raw!r}")
+        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없습니다: {raw!r}")
 
     parts = _extract(host)
     if not parts.suffix or not parts.domain:
         raise InvalidDomainError(
-            f"{host}은(는) 등록할 수 있는 도메인이 아니에요. "
-            "co.kr 같은 공개 접미사 자체는 인증할 수 없어요."
+            f"{host}은(는) 등록할 수 있는 도메인이 아닙니다. "
+            "co.kr 같은 공개 접미사 자체는 인증할 수 없습니다."
         )
     return Target(host=host, domain=f"{parts.domain}.{parts.suffix}")

@@ -32,7 +32,7 @@ class RequestBudget:
         """Account for one connection. Waits if the previous one was too recent."""
         if self.used >= self.max_requests:
             raise RequestBudgetExceededError(
-                f"점검 한 번에 보낼 수 있는 연결 {self.max_requests}회를 다 썼어요."
+                f"점검 한 번에 보낼 수 있는 연결 {self.max_requests}회를 다 썼습니다."
             )
         if self._last is not None:
             wait = self.min_interval - (self.clock() - self._last)

@@ -94,7 +94,7 @@ def fail_breakdown(report: Report) -> str:
 
 def pqc_line(report: Report) -> str:
     if report.pqc_score is None:
-        return "계산하지 못했어요"
+        return "계산하지 못했습니다"
     return f"{report.pqc_score}점 ({report.pqc_grade} 등급)"
 
 
@@ -121,7 +121,7 @@ def group_lines(report: Report) -> dict[str, str]:
     def names(source: dict[str, int]) -> str:
         known = {name: report.tls_groups.get(name) for name in source}
         if not report.tls_groups or all(value is None for value in known.values()):
-            return "확인하지 못했어요"
+            return "확인하지 못했습니다"
         supported = [name for name, value in known.items() if value]
         return ", ".join(supported) if supported else "없음"
 

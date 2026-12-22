@@ -1,12 +1,12 @@
 name: 버그 (Bug)
-description: 오류가 나거나 설명과 다르게 동작할 때
+description: 오류가 발생하거나 문서와 다르게 동작하는 경우
 labels: ["bug"]
 body:
   - type: textarea
     id: what
     attributes:
-      label: 무슨 일이 있었나요
-      description: 실행한 명령과 화면에 나온 내용을 붙여 주세요. 토큰이나 쿠키 값은 지워 주세요.
+      label: 발생한 문제
+      description: 실행한 명령과 출력 내용을 붙여 주십시오. 토큰이나 쿠키 값은 삭제해 주십시오.
     validations:
       required: true
   - type: textarea
@@ -17,6 +17,6 @@ body:
     id: version
     attributes:
       label: webposture 버전, 파이썬 버전, 운영체제
-      placeholder: "예: webposture 0.1.0, Python 3.12, macOS 15"
+      placeholder: "예: webposture 0.1.1, Python 3.12, macOS 15"
     validations:
       required: true

@@ -22,8 +22,8 @@ from webposture.scan import ProbeSet, run_scan
 SAMPLE_PATH = Path(__file__).resolve().parents[2] / "docs" / "sample-report.md"
 
 NOTICE = (
-    "> 테스트용 가짜 응답으로 만든 예시예요. 실제 사이트를 점검한 결과가 아니에요. "
-    "`tests/unit/sample.py`가 만들어요.\n\n"
+    "> 테스트용 모의 응답으로 생성한 예시입니다. 실제 사이트의 점검 결과가 아닙니다. "
+    "`tests/unit/sample.py`로 생성합니다.\n\n"
 )
 
 

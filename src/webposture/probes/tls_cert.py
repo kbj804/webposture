@@ -35,16 +35,16 @@ MAX_ADDRESSES = 3
 
 # OpenSSL verification error codes (X509_V_ERR_*) with a Korean explanation.
 VERIFY_REASONS: dict[int, str] = {
-    9: "인증서의 유효기간이 아직 시작되지 않았어요",
-    10: "인증서가 만료됐어요",
-    18: "자체 서명 인증서예요",
-    19: "인증서 체인에 신뢰할 수 없는 자체 서명 인증서가 있어요",
-    20: "발급자 인증서를 찾을 수 없어요(신뢰할 수 없는 발급자이거나 중간 인증서 누락)",
-    21: "체인을 검증할 수 없어요(중간 인증서 누락)",
-    62: "인증서가 이 호스트 이름용이 아니에요",
-    66: "인증서 키가 너무 약해요",
-    67: "CA 인증서 키가 너무 약해요",
-    68: "인증서 서명 알고리즘이 너무 약해요",
+    9: "인증서의 유효기간이 아직 시작되지 않았습니다",
+    10: "인증서가 만료되었습니다",
+    18: "자체 서명 인증서입니다",
+    19: "인증서 체인에 신뢰할 수 없는 자체 서명 인증서가 있습니다",
+    20: "발급자 인증서를 찾을 수 없습니다(신뢰할 수 없는 발급자이거나 중간 인증서 누락)",
+    21: "체인을 검증할 수 없습니다(중간 인증서 누락)",
+    62: "인증서가 이 호스트 이름용이 아닙니다",
+    66: "인증서 키가 너무 약합니다",
+    67: "CA 인증서 키가 너무 약합니다",
+    68: "인증서 서명 알고리즘이 너무 약합니다",
 }
 
 
@@ -184,13 +184,13 @@ class TlsCertProbe:
             der = self._reading_handshake(target, observed)
         if der is None:
             if observed.verified is None and observed.error is None:
-                observed.error = "TLS 연결을 맺지 못해 인증서를 읽지 못했어요"
+                observed.error = "TLS 연결을 맺지 못해 인증서를 읽지 못했습니다"
             return
         try:
             describe_certificate(der, observed)
         except Exception:
             # Whatever a server sends as a certificate must not crash the scan.
-            observed.error = "서버가 준 인증서를 해석하지 못했어요"
+            observed.error = "서버가 준 인증서를 해석하지 못했습니다"
 
     def _open(self, target: VerifiedTarget, observed: CertObservation) -> socket.socket | None:
         last: OSError | None = None

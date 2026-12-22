@@ -45,13 +45,13 @@ def test_https_redirect(status: int, location: str | None, expected: Status) -> 
 
 def test_https_redirect_when_port_80_is_closed_or_unreachable() -> None:
     closed = HttpObservation(
-        host="example.com", plain_error="연결을 거부했어요", plain_refused=True
+        host="example.com", plain_error="연결을 거부했습니다", plain_refused=True
     )
     assert tls.check_https_redirect(closed).status is PASS
-    timeout = HttpObservation(host="example.com", plain_error="연결 시간이 초과됐어요")
+    timeout = HttpObservation(host="example.com", plain_error="연결 시간이 초과되었습니다")
     finding = tls.check_https_redirect(timeout)
     assert finding.status is UNKNOWN
-    assert "연결 시간이 초과됐어요" in finding.summary
+    assert "연결 시간이 초과되었습니다" in finding.summary
 
 
 # --- TLS-07 ---------------------------------------------------------------------------
@@ -308,7 +308,7 @@ def test_cors(headers_: Headers, expected: Status) -> None:
 
 
 def test_cors_unknown_when_the_request_failed() -> None:
-    finding = headers.check_cors(page(cors_error="응답 시간이 초과됐어요"))
+    finding = headers.check_cors(page(cors_error="응답 시간이 초과되었습니다"))
     assert finding.status is UNKNOWN
 
 
@@ -407,8 +407,8 @@ def test_everything_is_unknown_when_https_did_not_answer() -> None:
     observed = HttpObservation(
         host="example.com",
         plain=exchange(200, url="http://example.com/"),
-        secure_error="인증서를 검증하지 못했어요 (certificate has expired)",
-        cors_error="HTTPS로 접속하지 못해 확인하지 않았어요",
+        secure_error="인증서를 검증하지 못했습니다 (certificate has expired)",
+        cors_error="HTTPS로 접속하지 못해 확인하지 않았습니다",
     )
     findings = {finding.id: finding for finding in evaluate_http(observed)}
     assert findings["TLS-01"].status is FAIL

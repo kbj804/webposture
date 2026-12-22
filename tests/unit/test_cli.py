@@ -66,7 +66,7 @@ def test_scan_has_no_way_to_skip_verification() -> None:
 
 
 def test_domains_lists_state(home: Path) -> None:
-    assert "아직 도메인이 없어요" in runner.invoke(app, ["domains"]).output
+    assert "등록된 도메인이 없습니다" in runner.invoke(app, ["domains"]).output
     store = DomainStore()
     store.start("pending.example", NOW)
     store.start("done.example", NOW)
