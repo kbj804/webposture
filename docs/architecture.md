@@ -28,17 +28,17 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 
 | 경로 | 역할 |
 | --- | --- |
-| `src/naecheck/cli.py` | Typer 명령 |
-| `src/naecheck/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
-| `src/naecheck/audit.py` | 점검 기록 (`~/.naecheck/audit.log`) |
-| `src/naecheck/models.py` | Target, Observation, Finding, Report |
-| `src/naecheck/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
-| `src/naecheck/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
-| `src/naecheck/checks/` | 항목별 판정 |
-| `src/naecheck/scoring/` | 양자내성 준비도 점수 |
-| `src/naecheck/standards/` | 점검 항목과 기준 매핑 데이터 |
-| `src/naecheck/report/` | 한국어 리포트 템플릿과 렌더링 |
-| `skills/naecheck/` | Claude 스킬 |
+| `src/webposture/cli.py` | Typer 명령 |
+| `src/webposture/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
+| `src/webposture/audit.py` | 점검 기록 (`~/.webposture/audit.log`) |
+| `src/webposture/models.py` | Target, Observation, Finding, Report |
+| `src/webposture/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
+| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
+| `src/webposture/checks/` | 항목별 판정 |
+| `src/webposture/scoring/` | 양자내성 준비도 점수 |
+| `src/webposture/standards/` | 점검 항목과 기준 매핑 데이터 |
+| `src/webposture/report/` | 한국어 리포트 템플릿과 렌더링 |
+| `skills/webposture/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 도는 단위 테스트 |
 | `tests/lab/` | 실제 nginx, Apache, Caddy로 하는 확인 (직접 실행, CI에서는 돌지 않아요) |
 
@@ -67,7 +67,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 
 ## 기준 데이터
 
-`src/naecheck/standards/`의 YAML이 판정 코드 밖에서 바뀌는 것들을 담아요. 기준이 바뀌면 코드가 아니라 이 파일을 고쳐요.
+`src/webposture/standards/`의 YAML이 판정 코드 밖에서 바뀌는 것들을 담아요. 기준이 바뀌면 코드가 아니라 이 파일을 고쳐요.
 
 | 파일 | 내용 |
 | --- | --- |
@@ -82,5 +82,5 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 
 1. `probes/`에 클래스를 만들고 `run(self, target: VerifiedTarget) -> Observation`을 구현해요.
 2. 호스트 이름을 다시 조회하지 말고 `target.addresses`로 연결해요. 인증할 때 확인한 주소예요.
-3. 읽기 전용 요청만 보내요. 요청에는 `naecheck.USER_AGENT`를 넣어요.
+3. 읽기 전용 요청만 보내요. 요청에는 `webposture.USER_AGENT`를 넣어요.
 4. `tests/unit/test_probes_gate.py`가 통과하는지 확인해요.

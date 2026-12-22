@@ -9,15 +9,15 @@ from typing import Any
 
 import pytest
 
-from naecheck.models import Observation, RequestRecord
-from naecheck.ownership.dns_verify import DnsLookupError
-from naecheck.ownership.domain import parse_target
-from naecheck.ownership.guard import VerifiedTarget, require_verified
-from naecheck.ownership.store import HOME_ENV, DomainStore
-from naecheck.ownership.token import record_value
-from naecheck.probes.http import HttpExchange, HttpObservation
-from naecheck.probes.tls_cert import CertObservation
-from naecheck.probes.tls_hello import TlsHelloObservation
+from webposture.models import Observation, RequestRecord
+from webposture.ownership.dns_verify import DnsLookupError
+from webposture.ownership.domain import parse_target
+from webposture.ownership.guard import VerifiedTarget, require_verified
+from webposture.ownership.store import HOME_ENV, DomainStore
+from webposture.ownership.token import record_value
+from webposture.probes.http import HttpExchange, HttpObservation
+from webposture.probes.tls_cert import CertObservation
+from webposture.probes.tls_hello import TlsHelloObservation
 
 NOW = datetime(2027, 1, 4, 1, 30, tzinfo=UTC)
 
@@ -76,7 +76,7 @@ def verified_target(
     domain = parse_target(host).domain
     record = store.start(domain, NOW)
     store.mark_verified(domain, NOW)
-    records = {f"_naecheck.{domain}": [record_value(record.token)]}
+    records = {f"_webposture.{domain}": [record_value(record.token)]}
     return require_verified(
         host,
         store=store,

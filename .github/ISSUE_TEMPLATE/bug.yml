@@ -16,7 +16,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: naecheck 버전, 파이썬 버전, 운영체제
-      placeholder: "예: naecheck 0.1.0, Python 3.12, macOS 15"
+      label: webposture 버전, 파이썬 버전, 운영체제
+      placeholder: "예: webposture 0.1.0, Python 3.12, macOS 15"
     validations:
       required: true

@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from conftest import NOW, good_cert, good_hello
 
-from naecheck.checks import pqc, tls
-from naecheck.models import Status
-from naecheck.scan import evaluate_tls, pqc_inputs
-from naecheck.scoring.pqc_score import Grade, score
+from webposture.checks import pqc, tls
+from webposture.models import Status
+from webposture.scan import evaluate_tls, pqc_inputs
+from webposture.scoring.pqc_score import Grade, score
 
 PASS, FAIL, NA, UNKNOWN = Status.PASS, Status.FAIL, Status.NOT_APPLICABLE, Status.UNKNOWN
 
@@ -301,7 +301,7 @@ def test_certificate_with_a_key_type_the_library_cannot_load(
     from cryptography import x509
     from cryptography.exceptions import UnsupportedAlgorithm
 
-    from naecheck.probes import tls_cert
+    from webposture.probes import tls_cert
 
     pem = trustme.CA().issue_cert("example.com").cert_chain_pems[0].bytes()
     real = x509.load_pem_x509_certificate(pem)

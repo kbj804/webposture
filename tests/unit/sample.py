@@ -1,7 +1,7 @@
 """Builds ``docs/sample-report.md`` from a fixed, in-memory response.
 
 The sample is what a reader sees first, so a test keeps it in step with the code.
-Refresh it with ``NAECHECK_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py``.
+Refresh it with ``WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py``.
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from pathlib import Path
 import httpx
 from conftest import PUBLIC_ADDRESS, StaticProbe, good_cert, good_hello, verified_target
 
-from naecheck.models import RequestRecord
-from naecheck.ownership.store import DomainStore
-from naecheck.probes.http import HttpProbe
-from naecheck.probes.limits import RequestBudget
-from naecheck.report.render import render_markdown
-from naecheck.scan import ProbeSet, run_scan
+from webposture.models import RequestRecord
+from webposture.ownership.store import DomainStore
+from webposture.probes.http import HttpProbe
+from webposture.probes.limits import RequestBudget
+from webposture.report.render import render_markdown
+from webposture.scan import ProbeSet, run_scan
 
 SAMPLE_PATH = Path(__file__).resolve().parents[2] / "docs" / "sample-report.md"
 

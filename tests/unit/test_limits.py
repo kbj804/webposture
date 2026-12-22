@@ -1,6 +1,6 @@
 import pytest
 
-from naecheck.probes.limits import (
+from webposture.probes.limits import (
     MAX_REQUESTS_PER_SCAN,
     MAX_REQUESTS_PER_SECOND,
     RequestBudget,

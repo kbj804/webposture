@@ -12,22 +12,22 @@ import pytest
 from conftest import NOW, StaticProbe, good_cert, good_hello, verified_target
 from typer.testing import CliRunner
 
-import naecheck.cli
-import naecheck.scan
-from naecheck import USER_AGENT, __version__
-from naecheck.audit import audit_path
-from naecheck.checks import load_checks
-from naecheck.cli import app
-from naecheck.exit_codes import ExitCode
-from naecheck.models import SCHEMA_VERSION, Report, Status
-from naecheck.ownership.guard import VerifiedTarget
-from naecheck.ownership.store import DomainStore
-from naecheck.probes.http import HttpProbe
-from naecheck.probes.limits import RequestBudget
-from naecheck.probes.tls_cert import CertObservation
-from naecheck.probes.tls_hello import TlsHelloObservation
-from naecheck.report.render import cell, kst, render_json, render_markdown
-from naecheck.scan import ProbeSet, ScanFailedError, run_scan
+import webposture.cli
+import webposture.scan
+from webposture import USER_AGENT, __version__
+from webposture.audit import audit_path
+from webposture.checks import load_checks
+from webposture.cli import app
+from webposture.exit_codes import ExitCode
+from webposture.models import SCHEMA_VERSION, Report, Status
+from webposture.ownership.guard import VerifiedTarget
+from webposture.ownership.store import DomainStore
+from webposture.probes.http import HttpProbe
+from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_cert import CertObservation
+from webposture.probes.tls_hello import TlsHelloObservation
+from webposture.report.render import cell, kst, render_json, render_markdown
+from webposture.scan import ProbeSet, ScanFailedError, run_scan
 
 runner = CliRunner()
 
@@ -309,7 +309,7 @@ def test_json_report_round_trips(store: DomainStore) -> None:
 def verified_cli(
     store: DomainStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> list[httpx.Request]:
-    """Make ``naecheck scan example.com`` run against ``weak_site`` with in-memory DNS."""
+    """Make ``webposture scan example.com`` run against ``weak_site`` with in-memory DNS."""
     sent: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -319,8 +319,8 @@ def verified_cli(
     def fake_require_verified(host: str, *, store: DomainStore) -> VerifiedTarget:
         return verified_target(store, host)
 
-    monkeypatch.setattr(naecheck.cli, "require_verified", fake_require_verified)
-    monkeypatch.setattr(naecheck.scan, "default_probes", lambda: probe_set(handler))
+    monkeypatch.setattr(webposture.cli, "require_verified", fake_require_verified)
+    monkeypatch.setattr(webposture.scan, "default_probes", lambda: probe_set(handler))
     monkeypatch.chdir(tmp_path)
     return sent
 
@@ -383,9 +383,11 @@ def run_cli_with(
     *args: str,
 ) -> Any:
     monkeypatch.setattr(
-        naecheck.cli, "require_verified", lambda host, *, store: verified_target(store, host)
+        webposture.cli, "require_verified", lambda host, *, store: verified_target(store, host)
     )
-    monkeypatch.setattr(naecheck.scan, "default_probes", lambda: probe_set(good_site, hello, cert))
+    monkeypatch.setattr(
+        webposture.scan, "default_probes", lambda: probe_set(good_site, hello, cert)
+    )
     monkeypatch.chdir(tmp_path)
     return runner.invoke(app, ["scan", "example.com", *args])
 
@@ -422,10 +424,10 @@ def test_cli_scan_reports_an_unreachable_host(
     store: DomainStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(
-        naecheck.cli, "require_verified", lambda host, *, store: verified_target(store, host)
+        webposture.cli, "require_verified", lambda host, *, store: verified_target(store, host)
     )
     monkeypatch.setattr(
-        naecheck.scan, "default_probes", lambda: probe_set(unreachable, NO_TLS, NO_CERT)
+        webposture.scan, "default_probes", lambda: probe_set(unreachable, NO_TLS, NO_CERT)
     )
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["scan", "example.com"])
@@ -440,7 +442,7 @@ def test_cli_scan_of_an_unverified_domain_sends_nothing(
     def explode() -> ProbeSet:
         raise AssertionError("an unverified domain must never reach a probe")
 
-    monkeypatch.setattr(naecheck.scan, "default_probes", explode)
+    monkeypatch.setattr(webposture.scan, "default_probes", explode)
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.NOT_VERIFIED
@@ -467,7 +469,7 @@ def test_explain_for_an_application_fix_has_no_server_example() -> None:
 
 
 def test_the_skill_s_flow_from_json_to_a_fix(verified_cli: list[httpx.Request]) -> None:
-    """Walk the steps ``skills/naecheck/SKILL.md`` tells an agent to take after verification."""
+    """Walk the steps ``skills/webposture/SKILL.md`` tells an agent to take after verification."""
     scanned = runner.invoke(app, ["scan", "example.com", "--format", "json", "-o", "-"])
     assert scanned.exit_code == ExitCode.OK
     data = json.loads(scanned.stdout)
@@ -485,9 +487,9 @@ def test_the_skill_s_flow_from_json_to_a_fix(verified_cli: list[httpx.Request]) 
 
 
 def test_json_report_escapes_characters_a_terminal_would_act_on() -> None:
-    from naecheck.checks import MAX_OBSERVED, make_finding
-    from naecheck.models import Status
-    from naecheck.report.render import _escape_unprintable
+    from webposture.checks import MAX_OBSERVED, make_finding
+    from webposture.models import Status
+    from webposture.report.render import _escape_unprintable
 
     raw = "nginx\x9b2J\x7f\u202e" + "A" * 9000
     finding = make_finding("HDR-05", Status.FAIL, "요약", {"server": raw, "list": [raw]})

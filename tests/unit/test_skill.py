@@ -11,11 +11,11 @@ import typer
 import yaml
 from typer.testing import CliRunner
 
-from naecheck.cli import app
-from naecheck.exit_codes import ExitCode
-from naecheck.models import Finding, Report, Severity, Status
+from webposture.cli import app
+from webposture.exit_codes import ExitCode
+from webposture.models import Finding, Report, Severity, Status
 
-SKILL = Path(__file__).parents[2] / "skills" / "naecheck" / "SKILL.md"
+SKILL = Path(__file__).parents[2] / "skills" / "webposture" / "SKILL.md"
 runner = CliRunner()
 
 
@@ -28,7 +28,7 @@ def _parts() -> tuple[dict[str, str], str]:
 
 def test_frontmatter_follows_the_skill_format() -> None:
     front, body = _parts()
-    assert front["name"] == SKILL.parent.name == "naecheck"
+    assert front["name"] == SKILL.parent.name == "webposture"
     assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", front["name"])
     assert 0 < len(front["description"]) <= 1024
     assert front["license"] == "Apache-2.0"
@@ -39,7 +39,7 @@ def test_frontmatter_follows_the_skill_format() -> None:
 
 def _commands(body: str) -> set[tuple[str, ...]]:
     found = set()
-    for words in re.findall(r"`naecheck ([^`]+)`", body):
+    for words in re.findall(r"`webposture ([^`]+)`", body):
         parts = words.split()
         if parts[0].startswith("-"):
             continue

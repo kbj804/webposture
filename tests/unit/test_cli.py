@@ -4,11 +4,11 @@ import pytest
 from conftest import NOW
 from typer.testing import CliRunner
 
-from naecheck import __version__
-from naecheck.cli import app, run
-from naecheck.exit_codes import ExitCode
-from naecheck.ownership.store import DomainStore
-from naecheck.ownership.token import record_value
+from webposture import __version__
+from webposture.cli import app, run
+from webposture.exit_codes import ExitCode
+from webposture.ownership.store import DomainStore
+from webposture.ownership.token import record_value
 
 runner = CliRunner()
 
@@ -31,7 +31,7 @@ def test_verify_start_prints_the_txt_record(home: Path) -> None:
     assert result.exit_code == 0
     record = DomainStore().get("example.co.kr")
     assert record is not None
-    assert "_naecheck.example.co.kr" in result.output
+    assert "_webposture.example.co.kr" in result.output
     assert record_value(record.token) in result.output
 
 
@@ -99,7 +99,7 @@ def test_bare_groups_show_help(argv: list[str]) -> None:
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, *args: str) -> int:
-    monkeypatch.setattr("sys.argv", ["naecheck", *args])
+    monkeypatch.setattr("sys.argv", ["webposture", *args])
     with pytest.raises(SystemExit) as stopped:
         run()
     return int(stopped.value.code or 0)
@@ -132,7 +132,7 @@ def test_unexpected_error_exits_with_scan_failed(
     def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("naecheck.cli.require_verified", boom)
+    monkeypatch.setattr("webposture.cli.require_verified", boom)
     assert _run(monkeypatch, "scan", "example.com") == ExitCode.SCAN_FAILED
     assert "예상하지 못한 오류" in capsys.readouterr().err
 

@@ -9,6 +9,6 @@ build/
 .ruff_cache/
 .coverage
 htmlcov/
-# naecheck output
+# webposture output
 report.md
 report.json

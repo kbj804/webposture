@@ -2,14 +2,14 @@ from importlib import resources
 
 import yaml
 
-from naecheck.checks import get_check, load_checks
-from naecheck.probes.tls_hello import HYBRID_GROUPS
-from naecheck.report.remediation import load_remediations
-from naecheck.scan import HTTP_CHECKS
+from webposture.checks import get_check, load_checks
+from webposture.probes.tls_hello import HYBRID_GROUPS
+from webposture.report.remediation import load_remediations
+from webposture.scan import HTTP_CHECKS
 
 
 def _data(name: str) -> dict:  # type: ignore[type-arg]
-    return yaml.safe_load(resources.files("naecheck.standards").joinpath(name).read_text("utf-8"))
+    return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
 def test_v01_has_18_checks_in_four_families() -> None:

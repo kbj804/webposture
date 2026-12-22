@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "naecheck"
+name = "webposture"
 dynamic = ["version"]
 description = "소유를 인증한 도메인만 점검하는 웹 보안·양자내성 준비도 점검 도구 (KISA·ISMS-P 기준 한국어 리포트)"
 readme = "README.md"
@@ -39,13 +39,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kbj804/naecheck"
-Repository = "https://github.com/kbj804/naecheck"
-Issues = "https://github.com/kbj804/naecheck/issues"
-Changelog = "https://github.com/kbj804/naecheck/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/kbj804/webposture"
+Repository = "https://github.com/kbj804/webposture"
+Issues = "https://github.com/kbj804/webposture/issues"
+Changelog = "https://github.com/kbj804/webposture/blob/main/CHANGELOG.md"
 
 [project.scripts]
-naecheck = "naecheck.cli:run"
+webposture = "webposture.cli:run"
 
 [dependency-groups]
 dev = [
@@ -57,10 +57,10 @@ dev = [
 ]
 
 [tool.hatch.version]
-path = "src/naecheck/__init__.py"
+path = "src/webposture/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/naecheck"]
+packages = ["src/webposture"]
 
 [tool.hatch.build.targets.sdist]
 include = [

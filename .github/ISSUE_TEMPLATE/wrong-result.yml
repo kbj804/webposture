@@ -31,7 +31,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: naecheck 버전
-      description: "`naecheck --version`"
+      label: webposture 버전
+      description: "`webposture --version`"
     validations:
       required: true

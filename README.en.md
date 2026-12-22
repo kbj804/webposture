@@ -1,31 +1,29 @@
-# naecheck
+# webposture
 
-[![CI](https://github.com/kbj804/naecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/naecheck/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/naecheck)](https://pypi.org/project/naecheck/)
-[![Python](https://img.shields.io/pypi/pyversions/naecheck)](https://pypi.org/project/naecheck/)
+[![CI](https://github.com/kbj804/webposture/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/webposture/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/webposture)](https://pypi.org/project/webposture/)
+[![Python](https://img.shields.io/pypi/pyversions/webposture)](https://pypi.org/project/webposture/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 **Check only what is yours.** An open source Python tool that checks web security and post-quantum (PQC) readiness, only for domains whose ownership you have verified, and writes a Korean report mapped to KISA and ISMS-P criteria.
 
 [한국어](README.md)
 
-The name is short for "내 것만 체크" (*nae geot-man check*), Korean for "check only mine".
-
-> In a December 2026 survey, Censys found that 20.1% of internet-facing TLS services support post-quantum key exchange. In South Korea, the second-largest country by TLS services, it was 2.3%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) naecheck tells you which side your own server is on.
+> In a December 2026 survey, Censys found that 20.1% of internet-facing TLS services support post-quantum key exchange. In South Korea, the second-largest country by TLS services, it was 2.3%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture tells you which side your own server is on.
 
 ## Quick start
 
 With [uv](https://docs.astral.sh/uv/) there is nothing to install. Put your own domain in place of `example.com`.
 
 ```bash
-uvx naecheck verify start example.com   # shows the TXT record to add to DNS
-uvx naecheck verify check example.com   # checks the record and records the verification
-uvx naecheck scan example.com           # scans and writes report.md
+uvx webposture verify start example.com   # shows the TXT record to add to DNS
+uvx webposture verify check example.com   # checks the record and records the verification
+uvx webposture scan example.com           # scans and writes report.md
 ```
 
 The report lists each verdict with the value it rests on, the KISA and ISMS-P items, the three things to fix first, and configuration examples for nginx, Apache and Caddy. See the [sample report](docs/sample-report.md), which is made from a test fixture. Reports and command output are in Korean.
 
-> **v0.1 is the first public release.** Verdicts were checked against test servers, but few real services have been scanned so far. If a result looks wrong, please open an [issue](https://github.com/kbj804/naecheck/issues). What has not been verified yet is listed under [Known limitations](#known-limitations).
+> **v0.1 is the first public release.** Verdicts were checked against test servers, but few real services have been scanned so far. If a result looks wrong, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified yet is listed under [Known limitations](#known-limitations).
 
 ## What it does
 
@@ -35,7 +33,7 @@ The report lists each verdict with the value it rests on, the KISA and ISMS-P it
 
 ## Principles
 
-What naecheck refuses to do is what makes it trustworthy.
+What webposture refuses to do is what makes it trustworthy.
 
 - **No scanning of unverified domains.** There is no flag to skip verification.
 - **No offensive testing.** No SQL injection or XSS payloads, no login attempts, no path brute forcing, no port scans.
@@ -47,35 +45,35 @@ What naecheck refuses to do is what makes it trustworthy.
 Python 3.11 or later.
 
 ```bash
-uvx naecheck --help            # run without installing
-uv tool install naecheck       # or install the command
-pipx install naecheck          # if you use pipx
+uvx webposture --help            # run without installing
+uv tool install webposture       # or install the command
+pipx install webposture          # if you use pipx
 ```
 
 From a checkout:
 
 ```bash
-git clone https://github.com/kbj804/naecheck.git
-cd naecheck
+git clone https://github.com/kbj804/webposture.git
+cd webposture
 uv sync
-uv run naecheck --help
+uv run webposture --help
 ```
 
 ## Usage
 
 ```bash
-naecheck verify start example.com    # create a token and show the TXT record to add
-naecheck verify check example.com    # check DNS and record the verification
-naecheck scan example.com            # scan and write report.md
-naecheck scan example.com --format json -o -   # print JSON to stdout
-naecheck scan example.com --fail-under B       # exit 1 below grade B (for CI)
-naecheck domains                     # list verified domains
-naecheck explain TLS-07              # explain a check and how to fix it
+webposture verify start example.com    # create a token and show the TXT record to add
+webposture verify check example.com    # check DNS and record the verification
+webposture scan example.com            # scan and write report.md
+webposture scan example.com --format json -o -   # print JSON to stdout
+webposture scan example.com --fail-under B       # exit 1 below grade B (for CI)
+webposture domains                     # list verified domains
+webposture explain TLS-07              # explain a check and how to fix it
 ```
 
 ### How a scan works
 
-`naecheck scan example.com` re-checks ownership, makes about 25 connections and writes `report.md`.
+`webposture scan example.com` re-checks ownership, makes about 25 connections and writes `report.md`.
 
 1. One request to `http://example.com/` to see whether it redirects to HTTPS.
 2. One request to `https://example.com/` to read the response headers and cookie attributes of the first page. It follows up to three redirects on the same host.
@@ -89,32 +87,32 @@ What it keeps to:
 - It connects directly, without a proxy, so that it sees the server and not a proxy's view of it.
 - It does not read response bodies. For cookies it keeps names and attributes, never values.
 - A scan is limited to 100 connections and 5 per second.
-- HTTP requests carry a `naecheck/<version>` User-Agent, and every request and TLS connection is listed in the report.
-- Each scan is logged to `~/.naecheck/audit.log` on your machine.
+- HTTP requests carry a `webposture/<version>` User-Agent, and every request and TLS connection is listed in the report.
+- Each scan is logged to `~/.webposture/audit.log` on your machine.
 - When it is not sure, the verdict is "could not check", not "vulnerable". For example, if the first page answers 403, missing headers are not reported as failures.
 
 See [docs/sample-report.md](docs/sample-report.md) for a report made from a test fixture.
 
 ### How ownership verification works
 
-1. `naecheck verify start example.com` prints a TXT record:
+1. `webposture verify start example.com` prints a TXT record:
 
    ```text
-   Name:  _naecheck.example.com
-   Value: naecheck-verify=<SHA-256 of the token>
+   Name:  _webposture.example.com
+   Value: webposture-verify=<SHA-256 of the token>
    ```
 
 2. Add that record at your DNS provider.
-3. `naecheck verify check example.com` asks two public resolvers (Cloudflare and Google) over DNS over HTTPS. Both must return the expected value.
-4. `naecheck scan` re-checks the record every time it starts. Remove the record and scanning stops.
+3. `webposture verify check example.com` asks two public resolvers (Cloudflare and Google) over DNS over HTTPS. Both must return the expected value.
+4. `webposture scan` re-checks the record every time it starts. Remove the record and scanning stops.
 
 Good to know:
 
 - Verification is per registrable domain (`example.com`, `example.co.kr`). Subdomains of a verified domain need no separate verification.
-- The token is stored only on your machine (`~/.naecheck/domains.json`). DNS carries only its SHA-256, so reading the public TXT record does not reveal the token. Nothing is sent to a naecheck server; there is none.
+- The token is stored only on your machine (`~/.webposture/domains.json`). DNS carries only its SHA-256, so reading the public TXT record does not reveal the token. Nothing is sent to a webposture server; there is none.
 - The resolvers cannot be changed with an option, and the lookup ignores proxy and certificate settings from the environment, so a fake resolver cannot pass verification. On a network that blocks DNS over HTTPS, verification and scanning do not work.
 - Only hosts with public IP addresses are scanned. Private, loopback and link-local addresses are refused.
-- naecheck connects to whatever server the verified domain's DNS points at. Whether that server is yours is the responsibility of whoever manages the DNS. For a subdomain that points at someone else's servers (hosted services, CDNs), check that their terms allow testing first.
+- webposture connects to whatever server the verified domain's DNS points at. Whether that server is yours is the responsibility of whoever manages the DNS. For a subdomain that points at someone else's servers (hosted services, CDNs), check that their terms allow testing first.
 
 ### Exit codes
 
@@ -127,7 +125,7 @@ Good to know:
 
 ## Checks
 
-Eighteen checks, all decided from TLS handshakes and requests for the first page. The full list and the mapping to standards are in [`checks.yaml`](src/naecheck/standards/checks.yaml).
+Eighteen checks, all decided from TLS handshakes and requests for the first page. The full list and the mapping to standards are in [`checks.yaml`](src/webposture/standards/checks.yaml).
 
 | Family | Checks |
 | --- | --- |
@@ -136,11 +134,11 @@ Eighteen checks, all decided from TLS handshakes and requests for the first page
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 
-Each check is linked to web items of KISA's 2026 vulnerability assessment guide for critical information infrastructure (SN plaintext transmission, XS cross-site scripting, IL information leakage, CC cookie tampering) and to ISMS-P certification criteria. The KISA codes were checked against the guide itself and the ISMS-P numbers against KISA's certification criteria handbook (November 2023). Which check maps to which item is naecheck's reading: a check that tests an item's own criterion carries the code, and a setting that only reduces the same risk is marked as related. None of this replaces an auditor's judgment.
+Each check is linked to web items of KISA's 2026 vulnerability assessment guide for critical information infrastructure (SN plaintext transmission, XS cross-site scripting, IL information leakage, CC cookie tampering) and to ISMS-P certification criteria. The KISA codes were checked against the guide itself and the ISMS-P numbers against KISA's certification criteria handbook (November 2023). Which check maps to which item is webposture's reading: a check that tests an item's own criterion carries the code, and a setting that only reduces the same risk is marked as related. None of this replaces an auditor's judgment.
 
 ## Post-quantum readiness
 
-Hybrid ML-KEM key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) is detected without implementing ML-KEM: naecheck offers one group in `supported_groups` with an empty `key_share`, which RFC 8446 allows, and a TLS 1.3 server that supports the group answers with a HelloRetryRequest naming it. The result does not depend on your local OpenSSL. This is tested against OpenSSL 3.5 servers started in several configurations, where the right answer is known (`tests/unit/test_tls_probes_local.py`). Five nginx 1.29 servers gave the same answers, and so did an OpenSSL 3.5.5 client ([tests/lab](tests/lab/README.md)).
+Hybrid ML-KEM key exchange (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) is detected without implementing ML-KEM: webposture offers one group in `supported_groups` with an empty `key_share`, which RFC 8446 allows, and a TLS 1.3 server that supports the group answers with a HelloRetryRequest naming it. The result does not depend on your local OpenSSL. This is tested against OpenSSL 3.5 servers started in several configurations, where the right answer is known (`tests/unit/test_tls_probes_local.py`). Five nginx 1.29 servers gave the same answers, and so did an OpenSSL 3.5.5 client ([tests/lab](tests/lab/README.md)).
 
 The score is 0 to 100, with 60 points on key exchange, because "harvest now, decrypt later" attacks target key exchange. Without hybrid key exchange the best possible score is 50, which is grade C.
 
@@ -159,17 +157,17 @@ Grades are A (85 or more), B (70 or more), C (50 or more) and D. When an input c
 
 ## Fixes
 
-For each failed check the report says what to do and gives configuration examples for nginx, Apache and Caddy. `naecheck explain <check ID>` shows the same text. Checks that must be fixed in the application, such as cookie attributes and CORS, have no server example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to a running nginx, Apache and Caddy and scans again to see the checks turn green (done on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange example was verified on nginx 1.29 with OpenSSL 3.5.5 (`tests/lab/test_lab.py`); the Apache and Caddy ones have not been tried on a running server yet.
+For each failed check the report says what to do and gives configuration examples for nginx, Apache and Caddy. `webposture explain <check ID>` shows the same text. Checks that must be fixed in the application, such as cookie attributes and CORS, have no server example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to a running nginx, Apache and Caddy and scans again to see the checks turn green (done on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange example was verified on nginx 1.29 with OpenSSL 3.5.5 (`tests/lab/test_lab.py`); the Apache and Caddy ones have not been tried on a running server yet.
 
 ## Use it from Claude
 
-[`skills/naecheck`](skills/naecheck/SKILL.md) is an agent skill (written in Korean) that tells Claude Code and similar agents how to use naecheck: confirm ownership, scan, summarize the result, and suggest the fix for your web server.
+[`skills/webposture`](skills/webposture/SKILL.md) is an agent skill (written in Korean) that tells Claude Code and similar agents how to use webposture: confirm ownership, scan, summarize the result, and suggest the fix for your web server.
 
 ```bash
-uv tool install naecheck
-git clone https://github.com/kbj804/naecheck.git
+uv tool install webposture
+git clone https://github.com/kbj804/webposture.git
 mkdir -p ~/.claude/skills
-cp -r naecheck/skills/naecheck ~/.claude/skills/
+cp -r webposture/skills/webposture ~/.claude/skills/
 ```
 
 The skill also refuses unverified domains, and tells the agent not to fall back to other tools to scan them.
@@ -212,7 +210,7 @@ The structure and design rules are in [docs/architecture.md](docs/architecture.m
 
 ## Caveats
 
-- Use naecheck only on domains you own or are authorized to test.
+- Use webposture only on domains you own or are authorized to test.
 - Being able to edit DNS is not the same as being authorized to test. A company domain may need separate approval from your security team.
 - The report is an automated result, and automated checks miss things.
 - This is not legal advice. Testing systems without authorization can be a crime, in Korea under the Network Act among others.

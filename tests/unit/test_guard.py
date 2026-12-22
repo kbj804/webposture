@@ -1,8 +1,8 @@
 import pytest
 from conftest import NOW, FakeResolver
 
-from naecheck.ownership.domain import InvalidDomainError
-from naecheck.ownership.guard import (
+from webposture.ownership.domain import InvalidDomainError
+from webposture.ownership.guard import (
     NotVerifiedError,
     TargetAddressError,
     VerificationUnavailableError,
@@ -10,8 +10,8 @@ from naecheck.ownership.guard import (
     is_public_address,
     require_verified,
 )
-from naecheck.ownership.store import DomainStore
-from naecheck.ownership.token import record_value
+from webposture.ownership.store import DomainStore
+from webposture.ownership.token import record_value
 
 PUBLIC = ["93.184.216.34"]
 
@@ -19,7 +19,7 @@ PUBLIC = ["93.184.216.34"]
 def _verified(store: DomainStore, domain: str = "example.com") -> list[FakeResolver]:
     record = store.start(domain, NOW)
     store.mark_verified(domain, NOW)
-    records = {f"_naecheck.{domain}": [record_value(record.token)]}
+    records = {f"_webposture.{domain}": [record_value(record.token)]}
     return [FakeResolver("a", records), FakeResolver("b", records)]
 
 
@@ -46,7 +46,7 @@ def test_subdomain_of_verified_domain_passes(store: DomainStore) -> None:
     assert target.host == "api.example.com"
     assert target.domain == "example.com"
     # The record that is re-checked belongs to the registrable domain.
-    assert resolvers[0].queries == ["_naecheck.example.com"]
+    assert resolvers[0].queries == ["_webposture.example.com"]
 
 
 def test_unknown_domain_is_refused_without_any_lookup(store: DomainStore) -> None:
@@ -58,7 +58,7 @@ def test_unknown_domain_is_refused_without_any_lookup(store: DomainStore) -> Non
 
 def test_started_but_unverified_domain_is_refused(store: DomainStore) -> None:
     record = store.start("example.com", NOW)
-    records = {"_naecheck.example.com": [record_value(record.token)]}
+    records = {"_webposture.example.com": [record_value(record.token)]}
     resolvers = [FakeResolver("a", records), FakeResolver("b", records)]
     with pytest.raises(NotVerifiedError):
         require_verified("example.com", store=store, resolvers=resolvers, lookup=_never)

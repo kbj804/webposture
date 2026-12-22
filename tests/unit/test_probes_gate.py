@@ -7,12 +7,12 @@ import pkgutil
 import pytest
 from conftest import NOW, FakeResolver
 
-import naecheck.probes
-from naecheck.models import Observation
-from naecheck.ownership.guard import VerifiedTarget, require_verified
-from naecheck.ownership.store import DomainStore
-from naecheck.ownership.token import record_value
-from naecheck.probes import run_probe
+import webposture.probes
+from webposture.models import Observation
+from webposture.ownership.guard import VerifiedTarget, require_verified
+from webposture.ownership.store import DomainStore
+from webposture.ownership.token import record_value
+from webposture.probes import run_probe
 
 
 class RecordingProbe:
@@ -37,7 +37,7 @@ def test_run_probe_rejects_anything_but_a_verified_target(not_a_target: object) 
 def test_run_probe_accepts_a_verified_target(store: DomainStore) -> None:
     record = store.start("example.com", NOW)
     store.mark_verified("example.com", NOW)
-    records = {"_naecheck.example.com": [record_value(record.token)]}
+    records = {"_webposture.example.com": [record_value(record.token)]}
     target = require_verified(
         "example.com",
         store=store,
@@ -52,8 +52,8 @@ def test_run_probe_accepts_a_verified_target(store: DomainStore) -> None:
 def test_every_probe_takes_a_verified_target() -> None:
     """A probe whose ``run`` accepts a bare host name would be a way around the gate."""
     probe_classes = []
-    for module_info in pkgutil.iter_modules(naecheck.probes.__path__):
-        module = importlib.import_module(f"naecheck.probes.{module_info.name}")
+    for module_info in pkgutil.iter_modules(webposture.probes.__path__):
+        module = importlib.import_module(f"webposture.probes.{module_info.name}")
         for _, cls in inspect.getmembers(module, inspect.isclass):
             if cls.__module__ == module.__name__ and hasattr(cls, "run"):
                 probe_classes.append(cls)

@@ -8,15 +8,15 @@ import httpx
 import pytest
 from conftest import FakeResolver
 
-from naecheck.ownership.dns_verify import (
+from webposture.ownership.dns_verify import (
     DEFAULT_RESOLVERS,
     DnsLookupError,
     DohResolver,
     check_txt,
 )
-from naecheck.ownership.token import record_value
+from webposture.ownership.token import record_value
 
-NAME = "_naecheck.example.com"
+NAME = "_webposture.example.com"
 GOOD = {NAME: [record_value("tok")]}
 
 
@@ -37,7 +37,7 @@ def test_one_resolver_without_record_is_a_mismatch() -> None:
 
 def test_wrong_value_is_a_mismatch() -> None:
     # The raw token in DNS is not accepted either: only its digest is.
-    wrong = {NAME: ["naecheck-verify=other", "naecheck-verify=tok", "v=spf1 -all"]}
+    wrong = {NAME: ["webposture-verify=other", "webposture-verify=tok", "v=spf1 -all"]}
     result = check_txt(
         "example.com", "tok", resolvers=[FakeResolver("a", wrong), FakeResolver("b", wrong)]
     )
@@ -93,15 +93,15 @@ def test_doh_resolver_reads_txt_records() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return _answer(request, "naecheck-verify=tok", "other")
+        return _answer(request, "webposture-verify=tok", "other")
 
     values = _doh(httpx.MockTransport(handler)).txt(NAME)
 
     # DNS does not guarantee record order inside an RRset.
-    assert sorted(values) == ["naecheck-verify=tok", "other"]
+    assert sorted(values) == ["other", "webposture-verify=tok"]
     assert seen[0].method == "POST"
     assert seen[0].headers["content-type"] == "application/dns-message"
-    assert seen[0].headers["user-agent"].startswith("naecheck/")
+    assert seen[0].headers["user-agent"].startswith("webposture/")
     question = dns.message.from_wire(seen[0].content).question[0]
     assert question.name.to_text() == NAME + "."
 

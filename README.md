@@ -1,11 +1,11 @@
-# naecheck
+# webposture
 
-[![CI](https://github.com/kbj804/naecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/naecheck/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/naecheck)](https://pypi.org/project/naecheck/)
-[![Python](https://img.shields.io/pypi/pyversions/naecheck)](https://pypi.org/project/naecheck/)
+[![CI](https://github.com/kbj804/webposture/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/webposture/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/webposture)](https://pypi.org/project/webposture/)
+[![Python](https://img.shields.io/pypi/pyversions/webposture)](https://pypi.org/project/webposture/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**내 것만 체크.** 소유를 인증한 도메인만 점검해서, 웹 보안 상태와 양자내성(PQC) 준비도를 KISA·ISMS-P 기준의 한국어 리포트로 만들어 주는 오픈소스 파이썬 도구예요.
+소유를 인증한 도메인만 점검해서, 웹 보안 상태와 양자내성(PQC) 준비도를 KISA·ISMS-P 기준의 한국어 리포트로 만들어 주는 오픈소스 파이썬 도구예요.
 
 [English](README.en.md)
 
@@ -16,20 +16,20 @@
 [uv](https://docs.astral.sh/uv/)가 있으면 설치 없이 실행할 수 있어요. `example.com` 자리에 내 도메인을 넣으세요.
 
 ```bash
-uvx naecheck verify start example.com   # DNS에 넣을 TXT 레코드를 알려 줘요
-uvx naecheck verify check example.com   # 레코드를 확인하고 소유 인증을 기록해요
-uvx naecheck scan example.com           # 점검하고 report.md를 만들어요
+uvx webposture verify start example.com   # DNS에 넣을 TXT 레코드를 알려 줘요
+uvx webposture verify check example.com   # 레코드를 확인하고 소유 인증을 기록해요
+uvx webposture scan example.com           # 점검하고 report.md를 만들어요
 ```
 
 ```text
-$ naecheck scan www.example.com
+$ webposture scan www.example.com
 www.example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
 리포트: report.md
 ```
 
 리포트에는 항목별 판정과 근거로 본 값, KISA·ISMS-P 항목, 먼저 고칠 것 세 가지, nginx·Apache·Caddy 설정 예시가 들어가요. 어떻게 생겼는지는 [리포트 예시](docs/sample-report.md)에서 볼 수 있어요. 테스트용 가짜 응답으로 만든 예시예요.
 
-> **v0.1은 첫 공개 버전이에요.** 테스트 서버로는 판정을 확인했지만, 실제 서비스를 점검한 사례는 아직 적어요. 결과가 이상하면 [이슈](https://github.com/kbj804/naecheck/issues)로 알려 주세요. 아직 확인하지 못한 것은 [알려진 한계](#알려진-한계)에 적어 뒀어요.
+> **v0.1은 첫 공개 버전이에요.** 테스트 서버로는 판정을 확인했지만, 실제 서비스를 점검한 사례는 아직 적어요. 결과가 이상하면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주세요. 아직 확인하지 못한 것은 [알려진 한계](#알려진-한계)에 적어 뒀어요.
 
 ## 무엇을 하나요
 
@@ -39,7 +39,7 @@ www.example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양�
 
 ## 원칙
 
-naecheck이 하지 않는 일이에요. 이 도구의 신뢰는 여기서 나와요.
+webposture가 하지 않는 일이에요. 이 도구의 신뢰는 여기서 나와요.
 
 - **인증하지 않은 도메인은 점검하지 않아요.** 건너뛰는 옵션도 없어요.
 - **공격성 점검은 하지 않아요.** SQL 인젝션이나 XSS 페이로드 전송, 로그인 시도, 경로 무작위 대입, 포트 스캔은 넣지 않아요.
@@ -51,35 +51,35 @@ naecheck이 하지 않는 일이에요. 이 도구의 신뢰는 여기서 나와
 파이썬 3.11 이상이 필요해요.
 
 ```bash
-uvx naecheck --help            # 설치 없이 실행
-uv tool install naecheck       # 또는 명령으로 설치
-pipx install naecheck          # pipx를 쓴다면
+uvx webposture --help            # 설치 없이 실행
+uv tool install webposture       # 또는 명령으로 설치
+pipx install webposture          # pipx를 쓴다면
 ```
 
 저장소에서 바로 실행하려면 이렇게 해요.
 
 ```bash
-git clone https://github.com/kbj804/naecheck.git
-cd naecheck
+git clone https://github.com/kbj804/webposture.git
+cd webposture
 uv sync
-uv run naecheck --help
+uv run webposture --help
 ```
 
 ## 사용법
 
 ```bash
-naecheck verify start example.com    # 토큰을 만들고 넣을 TXT 레코드를 알려 줘요
-naecheck verify check example.com    # DNS를 확인하고 인증을 기록해요
-naecheck scan example.com            # 점검하고 report.md를 만들어요
-naecheck scan example.com --format json -o -   # JSON을 화면에 출력해요
-naecheck scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
-naecheck domains                     # 인증한 도메인 목록
-naecheck explain TLS-07              # 점검 항목 설명과 조치 방법
+webposture verify start example.com    # 토큰을 만들고 넣을 TXT 레코드를 알려 줘요
+webposture verify check example.com    # DNS를 확인하고 인증을 기록해요
+webposture scan example.com            # 점검하고 report.md를 만들어요
+webposture scan example.com --format json -o -   # JSON을 화면에 출력해요
+webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
+webposture domains                     # 인증한 도메인 목록
+webposture explain TLS-07              # 점검 항목 설명과 조치 방법
 ```
 
 ### 점검은 이렇게 해요
 
-`naecheck scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 보내고 `report.md`를 만들어요. 연결은 모두 합쳐 25번 안팎이에요.
+`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 보내고 `report.md`를 만들어요. 연결은 모두 합쳐 25번 안팎이에요.
 
 1. `http://example.com/`에 한 번 요청해서 HTTPS로 넘기는지 봐요.
 2. `https://example.com/`에 요청해서 첫 페이지의 응답 헤더와 쿠키 속성을 봐요. 같은 호스트 안의 리다이렉트만 3번까지 따라가요.
@@ -93,39 +93,39 @@ naecheck explain TLS-07              # 점검 항목 설명과 조치 방법
 - 프록시를 거치지 않고 서버에 직접 접속해요. 프록시가 본 모습이 아니라 서버 자체를 보기 위해서예요. 직접 나가는 연결이 막힌 네트워크에서는 점검할 수 없어요.
 - 응답 본문은 읽지 않아요. 쿠키는 이름과 속성만 보고 값은 저장하지 않아요.
 - 점검 한 번에 연결은 100회 이하, 초당 5회 이하예요.
-- HTTP 요청의 User-Agent는 `naecheck/<버전> (+저장소 주소)`예요. 보낸 요청과 TLS 연결은 리포트 부록에 그대로 적혀요.
-- 언제 어떤 도메인을 점검했는지 내 컴퓨터의 `~/.naecheck/audit.log`에 남겨요.
+- HTTP 요청의 User-Agent는 `webposture/<버전> (+저장소 주소)`예요. 보낸 요청과 TLS 연결은 리포트 부록에 그대로 적혀요.
+- 언제 어떤 도메인을 점검했는지 내 컴퓨터의 `~/.webposture/audit.log`에 남겨요.
 - 확실하지 않으면 취약이 아니라 점검 불가로 판정해요. 예를 들어 첫 페이지가 403이면 헤더가 없어도 취약으로 적지 않아요.
 
 리포트 예시는 [docs/sample-report.md](docs/sample-report.md)에 있어요. 테스트용 가짜 응답으로 만든 예시예요.
 
 ### 소유 인증은 이렇게 해요
 
-1. `naecheck verify start example.com`을 실행하면 TXT 레코드를 알려 줘요.
+1. `webposture verify start example.com`을 실행하면 TXT 레코드를 알려 줘요.
 
    ```text
-   이름: _naecheck.example.com
-   값:   naecheck-verify=<토큰의 SHA-256 값>
+   이름: _webposture.example.com
+   값:   webposture-verify=<토큰의 SHA-256 값>
    ```
 
 2. DNS 관리 화면에서 그 레코드를 추가해요.
-3. `naecheck verify check example.com`을 실행해요. 공개 DNS 두 곳(Cloudflare, Google)에 DNS over HTTPS로 묻고, 두 곳 모두 값이 맞아야 통과해요.
-4. `naecheck scan`은 시작할 때마다 TXT 레코드를 다시 확인해요. 레코드를 지우면 점검도 멈춰요.
+3. `webposture verify check example.com`을 실행해요. 공개 DNS 두 곳(Cloudflare, Google)에 DNS over HTTPS로 묻고, 두 곳 모두 값이 맞아야 통과해요.
+4. `webposture scan`은 시작할 때마다 TXT 레코드를 다시 확인해요. 레코드를 지우면 점검도 멈춰요.
 
 알아 둘 점이에요.
 
 - 인증 단위는 `example.com`, `example.co.kr` 같은 등록 도메인이에요. 인증한 도메인의 하위 도메인(`www`, `api`)은 따로 인증하지 않아도 돼요.
-- 토큰은 내 컴퓨터(`~/.naecheck/domains.json`)에만 저장하고, DNS에는 토큰의 SHA-256 값만 올려요. 공개된 TXT 레코드를 읽어도 토큰은 알 수 없어요. naecheck 서버는 없고, 어디로도 정보를 보내지 않아요.
+- 토큰은 내 컴퓨터(`~/.webposture/domains.json`)에만 저장하고, DNS에는 토큰의 SHA-256 값만 올려요. 공개된 TXT 레코드를 읽어도 토큰은 알 수 없어요. webposture 서버는 없고, 어디로도 정보를 보내지 않아요.
 - DNS 리졸버는 옵션으로 바꿀 수 없고, 조회할 때 환경 변수의 프록시와 인증서 설정도 쓰지 않아요. 가짜 DNS로 인증을 통과하는 길을 막기 위해서예요. 그래서 DNS over HTTPS가 막힌 네트워크에서는 인증과 점검을 할 수 없어요.
 - 공개 IP를 가리키는 호스트만 점검해요. 사설, 루프백, 링크 로컬 주소는 거부해요.
 - 인증한 도메인의 DNS가 가리키는 서버로 접속해요. 그 서버가 내 것인지는 DNS를 관리하는 사람이 책임져요. 남의 서버를 가리키는 하위 도메인(외부 호스팅, CDN 등)은 그 서비스의 약관이 점검을 허용하는지 먼저 확인하세요.
 
 ### 조치 방법은 이렇게 나와요
 
-취약으로 판정한 항목마다 무엇을 해야 하는지와 nginx, Apache, Caddy 설정 예시를 리포트에 적어요. `naecheck explain <항목 ID>`로도 볼 수 있어요.
+취약으로 판정한 항목마다 무엇을 해야 하는지와 nginx, Apache, Caddy 설정 예시를 리포트에 적어요. `webposture explain <항목 ID>`로도 볼 수 있어요.
 
 ```text
-$ naecheck explain TLS-07
+$ webposture explain TLS-07
 [TLS-07] HSTS
   ...
   조치 방법: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두세요.
@@ -141,16 +141,16 @@ $ naecheck explain TLS-07
 
 ## Claude에서 쓰기
 
-[`skills/naecheck`](skills/naecheck/SKILL.md)는 Claude Code 같은 에이전트가 naecheck을 쓰는 방법을 적은 스킬이에요. 스킬을 넣어 두면 "내 사이트 점검해줘"라고 말했을 때 소유 인증 확인, 점검, 결과 요약, 서버에 맞는 조치 방법 안내까지 이어서 해요.
+[`skills/webposture`](skills/webposture/SKILL.md)는 Claude Code 같은 에이전트가 webposture를 쓰는 방법을 적은 스킬이에요. 스킬을 넣어 두면 "내 사이트 점검해줘"라고 말했을 때 소유 인증 확인, 점검, 결과 요약, 서버에 맞는 조치 방법 안내까지 이어서 해요.
 
 ```bash
-# naecheck 명령을 먼저 설치해요
-uv tool install naecheck
+# webposture 명령을 먼저 설치해요
+uv tool install webposture
 
 # 스킬을 Claude Code의 스킬 폴더에 복사해요
-git clone https://github.com/kbj804/naecheck.git
+git clone https://github.com/kbj804/webposture.git
 mkdir -p ~/.claude/skills
-cp -r naecheck/skills/naecheck ~/.claude/skills/
+cp -r webposture/skills/webposture ~/.claude/skills/
 ```
 
 스킬도 인증하지 않은 도메인은 점검하지 않아요. 다른 도구로 돌려서 점검하지 말라는 규칙이 스킬에 들어 있어요.
@@ -166,7 +166,7 @@ cp -r naecheck/skills/naecheck ~/.claude/skills/
 
 ## 점검 항목
 
-18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 전체 목록과 기준 매핑은 [`checks.yaml`](src/naecheck/standards/checks.yaml)에 있어요.
+18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 전체 목록과 기준 매핑은 [`checks.yaml`](src/webposture/standards/checks.yaml)에 있어요.
 
 | 분류 | 항목 |
 | --- | --- |
@@ -175,7 +175,7 @@ cp -r naecheck/skills/naecheck ~/.claude/skills/
 | 쿠키 (3) | Secure, HttpOnly, SameSite |
 | 양자내성 (2) | 하이브리드 ML-KEM 키 교환 지원, 하이브리드 우선 선택 |
 
-KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립트, IL 정보 누출, CC 쿠키 변조)는 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법 상세가이드」 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했어요. 어느 점검을 어느 항목에 잇느냐는 naecheck의 해석이에요. 항목의 판단 기준을 직접 보는 점검은 코드만 적고, 같은 위험을 줄이는 설정은 "관련"이라고 따로 표시해요. 심사 판단을 대신하지 않아요.
+KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립트, IL 정보 누출, CC 쿠키 변조)는 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법 상세가이드」 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했어요. 어느 점검을 어느 항목에 잇느냐는 webposture의 해석이에요. 항목의 판단 기준을 직접 보는 점검은 코드만 적고, 같은 위험을 줄이는 설정은 "관련"이라고 따로 표시해요. 심사 판단을 대신하지 않아요.
 
 ## 양자내성 준비도 점수
 
@@ -236,7 +236,7 @@ uv run mypy
 
 ## 주의
 
-- naecheck은 본인이 소유하거나 점검 권한이 있는 도메인에만 쓰세요.
+- webposture는 본인이 소유하거나 점검 권한이 있는 도메인에만 쓰세요.
 - DNS를 고칠 권한과 점검 권한은 달라요. 회사 도메인은 DNS를 고칠 수 있어도 사내 보안 승인이 따로 필요할 수 있어요.
 - 리포트는 자동 점검 결과이고, 자동 점검이 못 보는 문제가 있을 수 있어요.
 - 이 문서는 법률 자문이 아니에요. 허락받지 않은 시스템을 점검하면 정보통신망법 등에 따라 책임을 질 수 있어요.

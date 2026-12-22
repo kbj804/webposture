@@ -21,15 +21,15 @@ import pytest
 from conftest import PUBLIC_ADDRESS, verified_target
 from tls_servers import Authority, server_context
 
-import naecheck.probes.http
-from naecheck.models import Status
-from naecheck.ownership.store import DomainStore
-from naecheck.probes.http import HttpProbe
-from naecheck.probes.limits import RequestBudget
-from naecheck.probes.tls_cert import TlsCertProbe
-from naecheck.probes.tls_hello import TlsHelloProbe
-from naecheck.report.render import render_json, render_markdown
-from naecheck.scan import ProbeSet, run_scan
+import webposture.probes.http
+from webposture.models import Status
+from webposture.ownership.store import DomainStore
+from webposture.probes.http import HttpProbe
+from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_cert import TlsCertProbe
+from webposture.probes.tls_hello import TlsHelloProbe
+from webposture.report.render import render_json, render_markdown
+from webposture.scan import ProbeSet, run_scan
 
 
 class Site(BaseHTTPRequestHandler):
@@ -80,7 +80,7 @@ def local_site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Auth
         return real_create_connection(("127.0.0.1", routes[port]), *args, **kwargs)
 
     monkeypatch.setattr(socket, "create_connection", routed)
-    monkeypatch.setattr(naecheck.probes.http, "trusted_context", authority.client_context)
+    monkeypatch.setattr(webposture.probes.http, "trusted_context", authority.client_context)
     yield authority
     for server in (plain, secure):
         server.shutdown()

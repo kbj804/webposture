@@ -11,11 +11,11 @@ import pytest
 import unit_helpers
 from tls_servers import local_connect
 
-from naecheck.ownership.guard import VerifiedTarget
-from naecheck.ownership.store import DomainStore
-from naecheck.probes import run_probe
-from naecheck.probes.limits import RequestBudget
-from naecheck.probes.tls_hello import TlsHelloObservation, TlsHelloProbe
+from webposture.ownership.guard import VerifiedTarget
+from webposture.ownership.store import DomainStore
+from webposture.probes import run_probe
+from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_hello import TlsHelloObservation, TlsHelloProbe
 
 HYBRID = "X25519MLKEM768"
 

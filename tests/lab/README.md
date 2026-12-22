@@ -37,7 +37,7 @@ uv run pytest tests/lab/test_examples.py -s
 | `no-hybrid` | 8442 | `ssl_ecdh_curve X25519:prime256v1` | 하이브리드 없음 |
 | `hybrid-last` | 8443 | `ssl_ecdh_curve X25519:prime256v1:X25519MLKEM768`, `ssl_prefer_server_ciphers on` | 하이브리드 지원, 기존 그룹을 먼저 고름 |
 | `legacy` | 8444 | TLS 1.0부터, `ssl_ciphers ALL:@SECLEVEL=0` | TLS 1.0, 1.1 받음, RSA 키 교환 받음 |
-| `hybrid-example` | 8445 | naecheck이 PQC-01 조치 방법으로 알려 주는 nginx 예시 그대로 | 하이브리드 지원, 우선 선택 |
+| `hybrid-example` | 8445 | webposture가 PQC-01 조치 방법으로 알려 주는 nginx 예시 그대로 | 하이브리드 지원, 우선 선택 |
 
 모두 `127.0.0.1`에만 열려요.
 

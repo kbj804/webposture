@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from naecheck.scoring.pqc_score import WEIGHTS, Grade, PqcInputs, grade_for, score
+from webposture.scoring.pqc_score import WEIGHTS, Grade, PqcInputs, grade_for, score
 
 PERFECT = PqcInputs(
     tls13=True,

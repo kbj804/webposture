@@ -18,11 +18,11 @@ import pytest
 import trustme
 from conftest import PUBLIC_ADDRESS, verified_target
 
-from naecheck.ownership.store import DomainStore
-from naecheck.probes import run_probe
-from naecheck.probes.http import CORS_TEST_ORIGIN, HttpObservation, HttpProbe
-from naecheck.probes.limits import RequestBudget
-from naecheck.scan import evaluate_http
+from webposture.ownership.store import DomainStore
+from webposture.probes import run_probe
+from webposture.probes.http import CORS_TEST_ORIGIN, HttpObservation, HttpProbe
+from webposture.probes.limits import RequestBudget
+from webposture.scan import evaluate_http
 
 
 class Site(BaseHTTPRequestHandler):

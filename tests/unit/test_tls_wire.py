@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-from naecheck.probes.tls_wire import (
+from webposture.probes.tls_wire import (
     ANY_LEGACY_SUITE,
     HELLO_RETRY_RANDOM,
     HYBRID_GROUPS,

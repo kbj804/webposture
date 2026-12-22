@@ -8,10 +8,10 @@ import httpx
 import pytest
 from conftest import PUBLIC_ADDRESS, verified_target
 
-from naecheck import USER_AGENT
-from naecheck.ownership.store import DomainStore
-from naecheck.probes import run_probe
-from naecheck.probes.http import (
+from webposture import USER_AGENT
+from webposture.ownership.store import DomainStore
+from webposture.probes import run_probe
+from webposture.probes.http import (
     CORS_TEST_ORIGIN,
     MAX_REDIRECTS,
     NAMELESS_COOKIE,
@@ -21,7 +21,7 @@ from naecheck.probes.http import (
     redact_cookie,
     same_host_path,
 )
-from naecheck.probes.limits import RequestBudget
+from webposture.probes.limits import RequestBudget
 
 Handler = Callable[[httpx.Request], httpx.Response]
 

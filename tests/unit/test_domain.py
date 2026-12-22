@@ -1,6 +1,6 @@
 import pytest
 
-from naecheck.ownership.domain import InvalidDomainError, parse_target
+from webposture.ownership.domain import InvalidDomainError, parse_target
 
 
 @pytest.mark.parametrize(

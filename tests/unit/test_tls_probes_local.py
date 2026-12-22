@@ -16,11 +16,11 @@ import pytest
 from conftest import verified_target
 from tls_servers import HOST, Authority, GroupServer, ThreadServer, server_context
 
-from naecheck.ownership.store import DomainStore
-from naecheck.probes import run_probe
-from naecheck.probes.limits import RequestBudget
-from naecheck.probes.tls_cert import CertObservation, TlsCertProbe, reading_context
-from naecheck.probes.tls_hello import Connect, TlsHelloObservation, TlsHelloProbe
+from webposture.ownership.store import DomainStore
+from webposture.probes import run_probe
+from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_cert import CertObservation, TlsCertProbe, reading_context
+from webposture.probes.tls_hello import Connect, TlsHelloObservation, TlsHelloProbe
 
 OPENSSL_HAS_ML_KEM = ssl.OPENSSL_VERSION_INFO >= (3, 5)
 TLS1 = ssl.TLSVersion.TLSv1
@@ -351,7 +351,7 @@ def test_valid_certificate(store: DomainStore, serve, authority: Authority, cert
     assert (observed.key_type, observed.key_bits, observed.curve) == ("ECDSA", 256, "secp256r1")
     assert observed.signature_algorithm == "ecdsa-with-SHA256"
     assert observed.subject == HOST and observed.names == [HOST]
-    assert observed.issuer == "naecheck test CA"
+    assert observed.issuer == "webposture test CA"
     assert observed.lifetime_days == 91
     assert len(observed.requests) == 1  # no second handshake when the first one verified
 

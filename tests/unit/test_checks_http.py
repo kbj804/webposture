@@ -7,13 +7,13 @@ from collections.abc import Sequence
 import pytest
 from conftest import exchange, page
 
-from naecheck.checks import cookies, headers, quote, tls
-from naecheck.checks.cookies import parse_set_cookie
-from naecheck.checks.headers import effective_referrer_policy, parse_csp, script_weakness
-from naecheck.checks.tls import parse_hsts
-from naecheck.models import Status
-from naecheck.probes.http import CORS_TEST_ORIGIN, HttpObservation
-from naecheck.scan import HTTP_CHECKS, evaluate_http
+from webposture.checks import cookies, headers, quote, tls
+from webposture.checks.cookies import parse_set_cookie
+from webposture.checks.headers import effective_referrer_policy, parse_csp, script_weakness
+from webposture.checks.tls import parse_hsts
+from webposture.models import Status
+from webposture.probes.http import CORS_TEST_ORIGIN, HttpObservation
+from webposture.scan import HTTP_CHECKS, evaluate_http
 
 PASS, FAIL, NA, UNKNOWN = Status.PASS, Status.FAIL, Status.NOT_APPLICABLE, Status.UNKNOWN
 

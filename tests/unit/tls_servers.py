@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 
-from naecheck.probes.tls_hello import Connect
+from webposture.probes.tls_hello import Connect
 
 HOST = "example.com"
 _MAIN = Path(__file__).with_name("tls_server_main.py")
@@ -52,7 +52,7 @@ class Authority:
     certificate: x509.Certificate
 
     @classmethod
-    def create(cls, common_name: str = "naecheck test CA") -> Authority:
+    def create(cls, common_name: str = "webposture test CA") -> Authority:
         key = ec.generate_private_key(ec.SECP256R1())
         now = datetime.now(UTC)
         certificate = (

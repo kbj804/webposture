@@ -4,7 +4,7 @@ Two kinds of test, both skipped when the server is not installed:
 
 * every example is put into a minimal configuration and given to the server's own
   configuration check (``nginx -t``, ``apache2 -t``, ``caddy adapt``);
-* the examples are applied together to a server on loopback, and a whole naecheck scan
+* the examples are applied together to a server on loopback, and a whole webposture scan
   must then judge the checks they are meant to fix as passing.
 
 Run by hand: see README.md. Nothing here leaves the machine.
@@ -24,15 +24,15 @@ import pytest
 import unit_helpers
 from tls_servers import Authority
 
-import naecheck.probes.http
-from naecheck.models import Status
-from naecheck.ownership.store import DomainStore
-from naecheck.probes.http import HttpProbe
-from naecheck.probes.limits import RequestBudget
-from naecheck.probes.tls_cert import TlsCertProbe
-from naecheck.probes.tls_hello import TlsHelloProbe
-from naecheck.report.remediation import load_remediations
-from naecheck.scan import ProbeSet, run_scan
+import webposture.probes.http
+from webposture.models import Status
+from webposture.ownership.store import DomainStore
+from webposture.probes.http import HttpProbe
+from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_cert import TlsCertProbe
+from webposture.probes.tls_hello import TlsHelloProbe
+from webposture.report.remediation import load_remediations
+from webposture.scan import ProbeSet, run_scan
 
 APACHE = shutil.which("apache2") or shutil.which("httpd")
 APACHE_MODULES = next(
@@ -139,7 +139,7 @@ def scan_local(
         return real_create_connection(("127.0.0.1", routes[port]), *args, **kwargs)
 
     monkeypatch.setattr(socket, "create_connection", routed)
-    monkeypatch.setattr(naecheck.probes.http, "trusted_context", authority.client_context)
+    monkeypatch.setattr(webposture.probes.http, "trusted_context", authority.client_context)
     budget = RequestBudget(min_interval=0)
     probes = ProbeSet(
         http=HttpProbe(budget=budget),

@@ -4,8 +4,8 @@ from pathlib import Path
 
 from conftest import NOW
 
-from naecheck.ownership.store import DomainStore
-from naecheck.ownership.token import new_token, record_name, record_value
+from webposture.ownership.store import DomainStore
+from webposture.ownership.token import new_token, record_name, record_value
 
 
 def test_token_is_random_and_long_enough() -> None:
@@ -15,11 +15,11 @@ def test_token_is_random_and_long_enough() -> None:
 
 
 def test_record_name_and_value() -> None:
-    assert record_name("example.com") == "_naecheck.example.com"
+    assert record_name("example.com") == "_webposture.example.com"
     # DNS carries the SHA-256 of the token, never the token itself.
     assert (
         record_value("abc")
-        == "naecheck-verify=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        == "webposture-verify=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
 
 

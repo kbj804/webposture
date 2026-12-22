@@ -30,14 +30,14 @@ jobs:
         run: |
           version="${TAG#v}"
           ls dist/
-          test -f "dist/naecheck-${version}-py3-none-any.whl"
-          test -f "dist/naecheck-${version}.tar.gz"
+          test -f "dist/webposture-${version}-py3-none-any.whl"
+          test -f "dist/webposture-${version}.tar.gz"
           grep -q "^## \[${version}\]" CHANGELOG.md
       - name: Run the built wheel
         run: |
           wheel="$(ls dist/*.whl)"
-          uvx --from "$wheel" naecheck --version
-          uvx --from "$wheel" naecheck explain TLS-07
+          uvx --from "$wheel" webposture --version
+          uvx --from "$wheel" webposture explain TLS-07
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/naecheck/
+      url: https://pypi.org/project/webposture/
     permissions:
       id-token: write # Trusted Publishing
     steps:
@@ -84,4 +84,4 @@ jobs:
             found { print }
           ' CHANGELOG.md > notes.md
           test -s notes.md
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "naecheck ${version}" --notes-file notes.md
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "webposture ${version}" --notes-file notes.md

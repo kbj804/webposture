@@ -44,5 +44,5 @@ jobs:
         # explain reads the bundled YAML files, so a wheel without its data fails here.
         run: |
           wheel="$(ls dist/*.whl)"
-          uvx --from "$wheel" naecheck --version
-          uvx --from "$wheel" naecheck explain TLS-07
+          uvx --from "$wheel" webposture --version
+          uvx --from "$wheel" webposture explain TLS-07

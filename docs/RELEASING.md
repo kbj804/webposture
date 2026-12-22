@@ -8,9 +8,9 @@
 
    | 항목 | 값 |
    | --- | --- |
-   | PyPI Project Name | `naecheck` |
+   | PyPI Project Name | `webposture` |
    | Owner | `kbj804` |
-   | Repository name | `naecheck` |
+   | Repository name | `webposture` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
 
@@ -19,12 +19,12 @@
 
 ## 릴리스할 때마다
 
-1. `src/naecheck/__init__.py`의 `__version__`을 올려요.
+1. `src/webposture/__init__.py`의 `__version__`을 올려요.
 2. `CHANGELOG.md`에 `## [버전]` 섹션을 써요. 이 섹션이 GitHub 릴리스 노트가 돼요.
 3. 예시 리포트를 다시 만들고 전체 검사를 돌려요.
 
    ```bash
-   NAECHECK_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py
+   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py
    uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
    ```
 
@@ -39,7 +39,7 @@
 6. Actions의 Release 실행이 끝나면 새 환경에서 확인해요.
 
    ```bash
-   uvx naecheck@latest --version
+   uvx webposture@latest --version
    ```
 
 PyPI에 올라간 버전은 지우고 같은 번호로 다시 올릴 수 없어요. 문제가 있으면 버전을 올려서 다시 릴리스해요.
