@@ -2,6 +2,18 @@
 
 이 프로젝트의 눈에 띄는 변경을 적어요. 버전은 [유의적 버전](https://semver.org/lang/ko/)을 따르고, 1.0 전에는 마이너 버전에서 CLI 옵션과 JSON 형식이 바뀔 수 있어요.
 
+## [0.1.1] - 2026-12-22
+
+문서만 고친 버전이에요. 점검 동작은 0.1.0과 같아요.
+
+### 고친 것
+
+- PyPI 페이지에서 README 안의 문서 링크(리포트 예시, 라이선스, 기여 안내 등)가 열리지 않던 문제를 고쳤어요. README의 링크를 저장소의 전체 주소로 바꿨어요.
+
+### English summary
+
+Documentation-only release. Links inside the README now use full repository URLs, so they open from the PyPI project page. No change to the checks.
+
 ## [0.1.0] - 2026-12-22
 
 첫 공개 버전이에요. 소유를 인증한 도메인만 점검하고, 결과를 KISA·ISMS-P 항목에 이은 한국어 리포트로 만들어요.
@@ -27,4 +39,5 @@
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.1.1]: https://github.com/kbj804/webposture/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kbj804/webposture/releases/tag/v0.1.0

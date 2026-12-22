@@ -1,13 +1,13 @@
 # webposture
 
 [![CI](https://github.com/kbj804/webposture/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/webposture/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/webposture)](https://pypi.org/project/webposture/)
-[![Python](https://img.shields.io/pypi/pyversions/webposture)](https://pypi.org/project/webposture/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/webposture?label=PyPI)](https://pypi.org/project/webposture/)
+[![Python](https://img.shields.io/pypi/pyversions/webposture?label=Python)](https://pypi.org/project/webposture/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/kbj804/webposture/blob/main/LICENSE)
 
 소유를 인증한 도메인만 점검해서, 웹 보안 상태와 양자내성(PQC) 준비도를 KISA·ISMS-P 기준의 한국어 리포트로 만들어 주는 오픈소스 파이썬 도구예요.
 
-[English](README.en.md)
+[English](https://github.com/kbj804/webposture/blob/main/README.en.md)
 
 > Censys가 2026년 12월에 낸 조사에서, 한국에 있는 TLS 서비스 약 1,519만 개 가운데 양자내성 키 교환을 지원하는 곳은 2.3%였어요. 전 세계로는 20.1%예요. ([Censys 블로그](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) 내 서비스는 어느 쪽인지 확인해 보세요.
 
@@ -27,7 +27,7 @@ www.example.com 점검을 마쳤어요. 취약 9개 (상 1, 중 5, 하 3), 양�
 리포트: report.md
 ```
 
-리포트에는 항목별 판정과 근거로 본 값, KISA·ISMS-P 항목, 먼저 고칠 것 세 가지, nginx·Apache·Caddy 설정 예시가 들어가요. 어떻게 생겼는지는 [리포트 예시](docs/sample-report.md)에서 볼 수 있어요. 테스트용 가짜 응답으로 만든 예시예요.
+리포트에는 항목별 판정과 근거로 본 값, KISA·ISMS-P 항목, 먼저 고칠 것 세 가지, nginx·Apache·Caddy 설정 예시가 들어가요. 어떻게 생겼는지는 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)에서 볼 수 있어요. 테스트용 가짜 응답으로 만든 예시예요.
 
 > **v0.1은 첫 공개 버전이에요.** 테스트 서버로는 판정을 확인했지만, 실제 서비스를 점검한 사례는 아직 적어요. 결과가 이상하면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주세요. 아직 확인하지 못한 것은 [알려진 한계](#알려진-한계)에 적어 뒀어요.
 
@@ -97,7 +97,7 @@ webposture explain TLS-07              # 점검 항목 설명과 조치 방법
 - 언제 어떤 도메인을 점검했는지 내 컴퓨터의 `~/.webposture/audit.log`에 남겨요.
 - 확실하지 않으면 취약이 아니라 점검 불가로 판정해요. 예를 들어 첫 페이지가 403이면 헤더가 없어도 취약으로 적지 않아요.
 
-리포트 예시는 [docs/sample-report.md](docs/sample-report.md)에 있어요. 테스트용 가짜 응답으로 만든 예시예요.
+리포트 예시는 [docs/sample-report.md](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)에 있어요. 테스트용 가짜 응답으로 만든 예시예요.
 
 ### 소유 인증은 이렇게 해요
 
@@ -141,7 +141,7 @@ $ webposture explain TLS-07
 
 ## Claude에서 쓰기
 
-[`skills/webposture`](skills/webposture/SKILL.md)는 Claude Code 같은 에이전트가 webposture를 쓰는 방법을 적은 스킬이에요. 스킬을 넣어 두면 "내 사이트 점검해줘"라고 말했을 때 소유 인증 확인, 점검, 결과 요약, 서버에 맞는 조치 방법 안내까지 이어서 해요.
+[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md)는 Claude Code 같은 에이전트가 webposture를 쓰는 방법을 적은 스킬이에요. 스킬을 넣어 두면 "내 사이트 점검해줘"라고 말했을 때 소유 인증 확인, 점검, 결과 요약, 서버에 맞는 조치 방법 안내까지 이어서 해요.
 
 ```bash
 # webposture 명령을 먼저 설치해요
@@ -166,7 +166,7 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 
 ## 점검 항목
 
-18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 전체 목록과 기준 매핑은 [`checks.yaml`](src/webposture/standards/checks.yaml)에 있어요.
+18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정해요. 전체 목록과 기준 매핑은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있어요.
 
 | 분류 | 항목 |
 | --- | --- |
@@ -196,7 +196,7 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 
 하이브리드 그룹 지원 여부는 직접 만든 TLS ClientHello로 확인해요. `supported_groups`에 그룹 하나만 넣고 `key_share`를 비워서 보내면, 그 그룹을 지원하는 TLS 1.3 서버는 HelloRetryRequest로 그 그룹을 골라요. 양자내성 연산을 구현할 필요가 없고, 내 컴퓨터의 OpenSSL 버전과도 상관없어요. 확인하는 그룹은 `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` 세 개예요.
 
-이 방식은 OpenSSL 3.5 서버를 여러 설정으로 띄워 놓고 결과가 설정과 같은지 테스트로 확인해요(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과가 나왔고, OpenSSL 3.5.5 클라이언트의 결과와도 맞았어요([tests/lab](tests/lab/README.md)).
+이 방식은 OpenSSL 3.5 서버를 여러 설정으로 띄워 놓고 결과가 설정과 같은지 테스트로 확인해요(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과가 나왔고, OpenSSL 3.5.5 클라이언트의 결과와도 맞았어요([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 
 ## 알려진 한계
 
@@ -204,7 +204,7 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 
 - **실제 서비스 사례가 적어요.** 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 띄워 놓고 확인했어요. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트까지 돌려 봤어요. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가"가 더 많이 나올 수 있어요.
 - **하이브리드 키 교환 설정 예시**는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했어요. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요해서 실제 서버로는 아직 확인하지 못했어요.
-- **testssl.sh와의 비교**는 아직 하지 못했어요. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 맞춰 봤어요([tests/lab](tests/lab/README.md)).
+- **testssl.sh와의 비교**는 아직 하지 못했어요. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 맞춰 봤어요([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 - **첫 페이지만 봐요.** 로그인 뒤에 주는 쿠키나 다른 경로의 헤더는 보지 못해요.
 - **CDN 뒤에 있으면** 원본 서버가 아니라 CDN의 TLS 설정이 측정돼요. 알아볼 수 있으면 리포트에 적어요.
 - **리포트는 한국어만** 나와요.
@@ -217,11 +217,11 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 | v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
 | v0.2 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 다음 |
 
-바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 적어요.
+바뀐 내용은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 적어요.
 
 ## 기여
 
-버그 신고, 조치 방법 문구와 설정 예시 추가, 실제 서버에서 돌려 본 결과 공유 모두 환영해요. 시작하는 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있어요.
+버그 신고, 조치 방법 문구와 설정 예시 추가, 실제 서버에서 돌려 본 결과 공유 모두 환영해요. 시작하는 방법은 [CONTRIBUTING.md](https://github.com/kbj804/webposture/blob/main/CONTRIBUTING.md)에 있어요.
 
 ## 개발
 
@@ -232,7 +232,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-구조와 설계 원칙은 [docs/architecture.md](docs/architecture.md)에 있어요.
+구조와 설계 원칙은 [docs/architecture.md](https://github.com/kbj804/webposture/blob/main/docs/architecture.md)에 있어요.
 
 ## 주의
 
@@ -241,8 +241,8 @@ uv run mypy
 - 리포트는 자동 점검 결과이고, 자동 점검이 못 보는 문제가 있을 수 있어요.
 - 이 문서는 법률 자문이 아니에요. 허락받지 않은 시스템을 점검하면 정보통신망법 등에 따라 책임을 질 수 있어요.
 
-보안 취약점과 악용 사례 신고는 [SECURITY.md](SECURITY.md)를 봐 주세요.
+보안 취약점과 악용 사례 신고는 [SECURITY.md](https://github.com/kbj804/webposture/blob/main/SECURITY.md)를 봐 주세요.
 
 ## 라이선스
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](https://github.com/kbj804/webposture/blob/main/LICENSE)

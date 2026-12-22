@@ -32,8 +32,8 @@
 5. 태그를 만들어 푸시해요.
 
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.1.1
+   git push origin v0.1.1
    ```
 
 6. Actions의 Release 실행이 끝나면 새 환경에서 확인해요.
