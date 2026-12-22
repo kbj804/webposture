@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-x7sTBNV5mc5Y3y7IWRssx3HZ1IGZPyXWhqQ7DqCNYIs='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="generator" content="webposture 0.4.0">
+<title>Web security check report for www.example.com</title>
+<style>:root {
+  color-scheme: light;
+  --ink: #101828;
+  --muted: #475467;
+  --line: #d0d5dd;
+  --soft: #f2f4f7;
+  --accent: #1d2939;
+  --fail: #b42318;
+  --fail-bg: #fef3f2;
+  --pass: #067647;
+  --pass-bg: #ecfdf3;
+  --unknown: #b54708;
+  --unknown-bg: #fffaeb;
+  --na: #475467;
+  --na-bg: #f2f4f7;
+}
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui,
+    -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+header.cover { border-bottom: 3px solid var(--accent); padding-bottom: 16px; margin-bottom: 8px; }
+header.cover p.kind { margin: 0; color: var(--muted); font-size: 0.87rem; letter-spacing: 0.04em; }
+h1 { font-size: 1.75rem; line-height: 1.3; margin: 4px 0 6px; }
+h2 {
+  font-size: 1.27rem;
+  margin: 44px 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+h3 { font-size: 1.05rem; margin: 26px 0 8px; }
+h4 { font-size: 0.95rem; margin: 14px 0 4px; }
+p { margin: 8px 0; }
+a { color: #175cd3; }
+code, pre, .mono {
+  font-family: ui-monospace, "SFMono-Regular", "D2Coding", Menlo, Consolas, monospace;
+  font-size: 0.87em;
+}
+code { background: var(--soft); border-radius: 3px; padding: 1px 4px; }
+pre {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  margin: 6px 0 10px;
+}
+pre code { background: none; padding: 0; font-size: 1em; }
+nav.toc ol { margin: 8px 0 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+nav.toc li { margin: 2px 0; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 14px; font-size: 0.92rem; }
+th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+th { background: var(--soft); font-weight: 600; }
+table.meta th { width: 24%; white-space: nowrap; }
+table.kisa { table-layout: fixed; }
+table.kisa th:nth-child(1) { width: 22%; }
+table.kisa th:nth-child(2) { width: 27%; }
+table.kisa th:nth-child(3) { width: 34%; }
+table.kisa th:nth-child(4) { width: 17%; }
+table.kisa td:nth-child(4) .badge { white-space: normal; border-radius: 10px; }
+table.plan { table-layout: fixed; }
+table.plan th:nth-child(1) { width: 16%; }
+table.plan th:nth-child(2) { width: 8%; }
+table.plan th:nth-child(3) { width: 30%; }
+table.plan th:nth-child(4) { width: 10%; }
+table.plan th:nth-child(5) { width: 8%; }
+table.plan th:nth-child(6) { width: 9%; }
+table.plan th:nth-child(7) { width: 10%; }
+table.plan th:nth-child(8) { width: 9%; }
+table.plan td.fill { min-width: 0; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.nowrap, th.nowrap { white-space: nowrap; }
+tr.sub td { background: #fcfcfd; color: var(--muted); font-size: 0.9rem; }
+.small { font-size: 0.87rem; color: var(--muted); }
+.note {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+  background: #fcfcfd;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+.note p { margin: 4px 0; }
+.badge {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.s-fail { color: var(--fail); background: var(--fail-bg); }
+.s-pass { color: var(--pass); background: var(--pass-bg); }
+.s-unknown { color: var(--unknown); background: var(--unknown-bg); }
+.s-not_applicable, .s-none { color: var(--na); background: var(--na-bg); }
+.c-resolved { color: var(--pass); background: var(--pass-bg); }
+.c-regressed, .c-still_failing { color: var(--fail); background: var(--fail-bg); }
+.c-changed { color: var(--unknown); background: var(--unknown-bg); }
+.c-still_passing, .c-unchanged, .c-new_check, .c-removed_check {
+  color: var(--na);
+  background: var(--na-bg);
+}
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0 8px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.tile .value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.tile .label { font-size: 0.85rem; color: var(--muted); }
+.tile.t-fail .value { color: var(--fail); }
+.tile.t-pass .value { color: var(--pass); }
+.tile.t-unknown .value { color: var(--unknown); }
+svg.bar { display: block; width: 100%; height: 12px; border-radius: 6px; margin: 4px 0 12px; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { margin: 2px 0; }
+ul.cols { columns: 2; column-gap: 28px; margin: 6px 0 12px; padding-left: 18px; font-size: 0.9rem; }
+article.check {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 14px 0;
+  break-inside: avoid;
+}
+article.check > h3 {
+  margin: 0;
+  padding: 9px 14px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+article.check > h3 .id { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+article.check > h3 .grow { flex: 1 1 auto; }
+article.check.is-fail { border-color: #fda29b; break-inside: auto; }
+article.check.is-fail > h3 { background: var(--fail-bg); border-bottom-color: #fda29b; }
+article.check .body { padding: 6px 14px 10px; }
+article.check dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 14px; margin: 6px 0; }
+article.check dt { color: var(--muted); font-size: 0.9rem; }
+article.check dd { margin: 0; }
+article.check table { margin: 2px 0 4px; }
+article.check table th { width: 30%; font-weight: 500; }
+td.fill { background: #fffef5; min-width: 70px; height: 2.4em; }
+td.fill:focus { outline: 2px solid #175cd3; outline-offset: -2px; }
+footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  nav.toc ol, ul.cols { columns: 1; }
+  article.check dl { grid-template-columns: 1fr; }
+}
+@page { size: A4; margin: 15mm 13mm; }
+@media print {
+  html { font-size: 10.5pt; }
+  main { max-width: none; padding: 0; }
+  a { color: inherit; text-decoration: none; }
+  h2 { break-after: avoid; }
+  h3, h4 { break-after: avoid; }
+  tr, .note, .tile { break-inside: avoid; }
+  thead { display: table-header-group; }
+  td.fill { background: none; }
+  pre { white-space: pre-wrap; }
+  .screen-only { display: none; }
+  .badge, .tile, th, tr.sub td, article.check > h3, svg.bar, code, pre {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="cover">
+  <p class="kind">Web security and post-quantum readiness self-assessment</p>
+  <h1>Web security check report for www.example.com</h1>
+  <p class="small">Scanned at 2027-01-04 01:45 (UTC) · webposture 0.4.0</p>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#overview">Scan overview</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#comparison">Comparison with the earlier scan</a></li>
+    <li><a href="#kisa">Results by KISA guide item</a></li>
+    <li><a href="#isms-p">Results by ISMS-P control</a></li>
+    <li><a href="#details">Detailed results by check</a></li>
+    <li><a href="#plan">Remediation plan and follow-up</a></li>
+    <li><a href="#pqc">Post-quantum readiness</a></li>
+    <li><a href="#appendix">Appendix</a></li>
+  </ol>
+</nav>
+
+<h2 id="overview">1. Scan overview</h2>
+<table class="meta">
+  <tbody>
+    <tr><th scope="row">Target</th><td><code>www.example.com</code> (verified domain <code>example.com</code>)</td></tr>
+    <tr><th scope="row">Scanned at</th><td>2027-01-04 01:45 (UTC)</td></tr>
+    <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
+    <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.4)</td></tr>
+    <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A.</td></tr>
+    <tr><th scope="row">Checks</th><td>20 (TLS, security headers, cookies, post-quantum)</td></tr>
+    <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
+    <tr><th scope="row">Performed by</th><td class="fill" contenteditable="true" aria-label="Performed by"></td></tr>
+    <tr><th scope="row">Reviewed by (person responsible)</th><td class="fill" contenteditable="true" aria-label="Reviewed by (person responsible)"></td></tr>
+  </tbody>
+</table>
+<div class="note">
+  <p>This document is a self-assessment made with an automated tool. The verdicts are preliminary, made by webposture&#39;s check criteria, and do not replace the judgment of a certification audit or a vulnerability assessment. There may be problems that automated checks cannot find.</p>
+  <p>The KISA guide states that its criteria are recommendations, and that the person carrying out the assessment makes the final call between good and vulnerable in view of the policies and operating conditions in place (page 2 of the guide). Where a check is marked as failing but compensating measures and grounds exist, the assessor may judge otherwise. Record such circumstances in the remarks column of section 7.</p>
+  <p class="screen-only">The yellow cells can be typed into on screen. What is typed is not saved in the file, so print the page or save it as a PDF afterwards.</p>
+</div>
+
+<h2 id="summary">2. Summary</h2>
+<div class="tiles">
+  <div class="tile t-fail"><div class="value">11</div><div class="label">Fail (High 1, Medium 5, Low 5)</div></div>
+  <div class="tile t-pass"><div class="value">8</div><div class="label">Pass</div></div>
+  <div class="tile t-unknown"><div class="value">0</div><div class="label">Could not check</div></div>
+  <div class="tile"><div class="value">1</div><div class="label">Not applicable</div></div>
+  <div class="tile"><div class="value">40</div><div class="label">Post-quantum readiness (grade D)</div></div>
+</div>
+<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="Checks by verdict: fail 11, pass 8, could not check 0, not applicable 1">
+  <rect fill="#b42318" x="0" y="0" width="550" height="12"></rect>
+  <rect fill="#067647" x="550" y="0" width="400" height="12"></rect>
+  <rect fill="#98a2b3" x="950" y="0" width="50" height="12"></rect>
+</svg>
+<h3>Read before the verdicts</h3>
+<ul>
+  <li>Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.</li>
+</ul>
+<h3>Checks that failed</h3>
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>Check</th><th class="nowrap">Severity</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap"><a href="#PQC-01">PQC-01</a></td><td>Hybrid key exchange</td><td class="nowrap">High</td><td>No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1.</td></tr>
+    <tr><td class="nowrap"><a href="#TLS-04">TLS-04</a></td><td>Forward secrecy</td><td class="nowrap">Medium</td><td>RSA key exchange suites are accepted: <code>TLS_RSA_WITH_AES_128_GCM_SHA256</code>.</td></tr>
+    <tr><td class="nowrap"><a href="#TLS-07">TLS-07</a></td><td>HSTS</td><td class="nowrap">Medium</td><td>max-age is 86400 seconds (about 1 day), which is less than six months (180 days).</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-01">HDR-01</a></td><td>Content Security Policy</td><td class="nowrap">Medium</td><td>A policy is present, but &#39;unsafe-inline&#39; is allowed for scripts.</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-03">HDR-03</a></td><td>Clickjacking protection</td><td class="nowrap">Medium</td><td>There is neither X-Frame-Options nor CSP frame-ancestors.</td></tr>
+    <tr><td class="nowrap"><a href="#CKY-01">CKY-01</a></td><td>Cookie Secure</td><td class="nowrap">Medium</td><td>There are cookies without the Secure attribute: <code>lang</code>.</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-04">HDR-04</a></td><td>Referrer policy</td><td class="nowrap">Low</td><td>There is no Referrer-Policy header, so the policy is left to the browser default.</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-05">HDR-05</a></td><td>Server banner</td><td class="nowrap">Low</td><td>The response headers expose a version: <code>server: nginx/1.24.0</code>.</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-07">HDR-07</a></td><td>Permissions policy</td><td class="nowrap">Low</td><td>There is no Permissions-Policy header.</td></tr>
+    <tr><td class="nowrap"><a href="#HDR-08">HDR-08</a></td><td>Cross-origin opener policy</td><td class="nowrap">Low</td><td>There is no Cross-Origin-Opener-Policy header.</td></tr>
+    <tr><td class="nowrap"><a href="#CKY-03">CKY-03</a></td><td>Cookie SameSite</td><td class="nowrap">Low</td><td>There are cookies whose SameSite is neither Lax nor Strict: <code>sessionid</code> (no SameSite).</td></tr>
+  </tbody>
+</table>
+<p class="small">Sorted by severity. Fixes are given with the detailed results, and the table for the remediation plan is in section 7.</p>
+
+<h2 id="comparison">3. Comparison with the earlier scan</h2>
+<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.4.0 (check criteria 0.4).</p>
+<div class="tiles">
+  <div class="tile t-pass"><div class="value">3</div><div class="label">Fixed (fail to pass)</div></div>
+  <div class="tile t-fail"><div class="value">11</div><div class="label">Still failing</div></div>
+  <div class="tile t-fail"><div class="value">0</div><div class="label">Newly failing</div></div>
+  <div class="tile"><div class="value">0</div><div class="label">Not in the earlier scan</div></div>
+  <div class="tile"><div class="value">40 → 40</div><div class="label">Post-quantum readiness</div></div>
+</div>
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>Check</th><th class="nowrap">Earlier verdict</th><th class="nowrap">This verdict</th><th class="nowrap">Change</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="nowrap"><a href="#TLS-01">TLS-01</a></td>
+      <td>HTTPS redirect</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-resolved">Fixed</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-02">TLS-02</a></td>
+      <td>Protocol versions</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-03">TLS-03</a></td>
+      <td>Weak cipher suites</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-04">TLS-04</a></td>
+      <td>Forward secrecy</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-05">TLS-05</a></td>
+      <td>Certificate validity</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-06">TLS-06</a></td>
+      <td>Certificate key</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-07">TLS-07</a></td>
+      <td>HSTS</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-01">HDR-01</a></td>
+      <td>Content Security Policy</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-02">HDR-02</a></td>
+      <td>MIME sniffing protection</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-resolved">Fixed</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-03">HDR-03</a></td>
+      <td>Clickjacking protection</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-04">HDR-04</a></td>
+      <td>Referrer policy</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-05">HDR-05</a></td>
+      <td>Server banner</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-06">HDR-06</a></td>
+      <td>CORS</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-07">HDR-07</a></td>
+      <td>Permissions policy</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#HDR-08">HDR-08</a></td>
+      <td>Cross-origin opener policy</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#CKY-01">CKY-01</a></td>
+      <td>Cookie Secure</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#CKY-02">CKY-02</a></td>
+      <td>Cookie HttpOnly</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-resolved">Fixed</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#CKY-03">CKY-03</a></td>
+      <td>Cookie SameSite</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#PQC-01">PQC-01</a></td>
+      <td>Hybrid key exchange</td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge s-fail">Fail</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#PQC-02">PQC-02</a></td>
+      <td>Hybrid preferred</td>
+      <td class="nowrap"><span class="badge s-not_applicable">Not applicable</span></td>
+      <td class="nowrap"><span class="badge s-not_applicable">Not applicable</span></td>
+      <td class="nowrap"><span class="badge c-unchanged">No change</span></td>
+    </tr>
+  </tbody>
+</table>
+<p class="small">&#34;Newly failing&#34; means a check that was not failing in the earlier scan fails in this one. That includes a fixed item that has become vulnerable again, so look into the cause.</p>
+
+<h2 id="kisa">4. Results by KISA guide item</h2>
+<p>The items of the Ministry of Science and ICT and KISA (Korea Internet &amp; Security Agency) &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34; that this scan bears on. A &#34;direct check&#34; confirms the item&#39;s own criterion. A &#34;related check&#34; confirms a setting that is not the criterion but reduces the same risk. The &#34;automated result&#34; is decided by the direct checks alone.</p>
+<table class="kisa">
+  <thead><tr><th>Guide item</th><th>Criterion for good (gist)</th><th>Checks and verdicts</th><th>Automated result</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>WEB-16</strong> Restrict server information in response headers<br><span class="small">Web service · guide importance Medium · p. 316</span></td>
+      <td>Good when the HTTP response headers do not expose web server information (product and version, operating system).</td>
+      <td>
+        <div class="small">Direct checks</div>
+        <ul class="plain">
+  <li><a href="#HDR-05">HDR-05</a> Server banner <span class="badge s-fail">Fail</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-fail">Fail</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Headers that name a product, such as Server and X-Powered-By, are checked on the response for the first page. Headers of other paths and of error responses, and the server configuration files, are not checked.</td></tr>
+    <tr>
+      <td><strong>WEB-20</strong> Enable SSL/TLS<br><span class="small">Web service · guide importance High · p. 329</span></td>
+      <td>Good when SSL/TLS is enabled for the web service.</td>
+      <td>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#TLS-02">TLS-02</a> Protocol versions <span class="badge s-pass">Pass</span></li>
+  <li><a href="#TLS-03">TLS-03</a> Weak cipher suites <span class="badge s-pass">Pass</span></li>
+  <li><a href="#TLS-04">TLS-04</a> Forward secrecy <span class="badge s-fail">Fail</span></li>
+  <li><a href="#TLS-05">TLS-05</a> Certificate validity <span class="badge s-pass">Pass</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-none">No direct verdict</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: No check judges this item directly. When TLS-02 passes, a connection was made with TLS 1.2 or later, so SSL/TLS can be taken as enabled. The related checks look at the protocol versions, cipher suites and certificate of the enabled TLS. The web server configuration files are not checked.</td></tr>
+    <tr>
+      <td><strong>WEB-21</strong> HTTP redirection<br><span class="small">Web service · guide importance Medium · p. 334</span></td>
+      <td>Good when access over HTTP is redirected to HTTPS.</td>
+      <td>
+        <div class="small">Direct checks</div>
+        <ul class="plain">
+  <li><a href="#TLS-01">TLS-01</a> HTTPS redirect <span class="badge s-pass">Pass</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-pass">Pass within the scope checked</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Checked with one HTTP request for the first page (/). Other paths and other host names are not checked.</td></tr>
+    <tr>
+      <td><strong>IL</strong> Information leakage<br><span class="small">Web application · guide importance High · p. 708</span></td>
+      <td>Good when sensitive information is masked and no unnecessary information that reveals how the service is run or how the server is built is exposed.</td>
+      <td>
+        <div class="small">Direct checks</div>
+        <ul class="plain">
+  <li><a href="#HDR-05">HDR-05</a> Server banner <span class="badge s-fail">Fail</span></li>
+</ul>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#HDR-04">HDR-04</a> Referrer policy <span class="badge s-fail">Fail</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-fail">Fail</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Only the server product and version in the response headers are checked. The response body is not read, so sensitive information on pages, comments, sample pages and backup files are not checked.</td></tr>
+    <tr>
+      <td><strong>XS</strong> Cross-site scripting<br><span class="small">Web application · guide importance High · p. 711</span></td>
+      <td>Good when user input is validated and filtered so that malicious scripts do not run.</td>
+      <td>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#HDR-01">HDR-01</a> Content Security Policy <span class="badge s-fail">Fail</span></li>
+  <li><a href="#CKY-02">CKY-02</a> Cookie HttpOnly <span class="badge s-pass">Pass</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-none">No direct verdict</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Input validation is not checked. The related checks look at browser-side defences that limit the damage (Content Security Policy, cookie HttpOnly). Input validation and output encoding have to be confirmed by source code review and vulnerability testing.</td></tr>
+    <tr>
+      <td><strong>CF</strong> Cross-site request forgery (CSRF)<br><span class="small">Web application · guide importance High · p. 715</span></td>
+      <td>Good when important requests carry a CSRF token and the token is verified.</td>
+      <td>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#CKY-03">CKY-03</a> Cookie SameSite <span class="badge s-fail">Fail</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-none">No direct verdict</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Whether tokens are used is not checked. The related check looks at the cookie SameSite attribute, which the guide lists among the remediation steps.</td></tr>
+    <tr>
+      <td><strong>SN</strong> Plaintext data transmission<br><span class="small">Web application · guide importance High · p. 766</span></td>
+      <td>Good when encrypted communication is applied wherever sensitive information is transmitted.</td>
+      <td>
+        <div class="small">Direct checks</div>
+        <ul class="plain">
+  <li><a href="#TLS-01">TLS-01</a> HTTPS redirect <span class="badge s-pass">Pass</span></li>
+</ul>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#TLS-02">TLS-02</a> Protocol versions <span class="badge s-pass">Pass</span></li>
+  <li><a href="#TLS-03">TLS-03</a> Weak cipher suites <span class="badge s-pass">Pass</span></li>
+  <li><a href="#TLS-04">TLS-04</a> Forward secrecy <span class="badge s-fail">Fail</span></li>
+  <li><a href="#TLS-05">TLS-05</a> Certificate validity <span class="badge s-pass">Pass</span></li>
+  <li><a href="#TLS-07">TLS-07</a> HSTS <span class="badge s-fail">Fail</span></li>
+  <li><a href="#CKY-01">CKY-01</a> Cookie Secure <span class="badge s-fail">Fail</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-pass">Pass within the scope checked</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: This tool cannot tell which pages exchange sensitive information (login, member data and so on). Only the HTTPS redirect of the first page and the TLS settings are checked. Each page that transmits sensitive information, and the use of SSL 2.0 and 3.0, have to be checked separately.</td></tr>
+    <tr>
+      <td><strong>CC</strong> Cookie tampering<br><span class="small">Web application · guide importance High · p. 769</span></td>
+      <td>Good when server-side sessions are used instead of cookies, or a secure algorithm (SEED, 3DES, AES) is applied to cookies.</td>
+      <td>
+        <div class="small">Related checks</div>
+        <ul class="plain">
+  <li><a href="#CKY-02">CKY-02</a> Cookie HttpOnly <span class="badge s-pass">Pass</span></li>
+  <li><a href="#CKY-03">CKY-03</a> Cookie SameSite <span class="badge s-fail">Fail</span></li>
+</ul>
+      </td>
+      <td><span class="badge s-none">No direct verdict</span></td>
+    </tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Cookie values are neither read nor stored, so the encryption of cookie contents and whether they can be tampered with are not checked. The related checks look at the HttpOnly and SameSite attributes, which the guide lists among the remediation steps.</td></tr>
+  </tbody>
+</table>
+<p class="small">Guide importance is the value the guide gives the item and may differ from the severity of a webposture check. The criteria are gists written by webposture, so check the original before citing them in a submission. The mapping of checks to items is webposture&#39;s reading. The English names of the items are webposture&#39;s translations, not official ones.</p>
+<h3>Guide items this scan does not cover</h3>
+<p>The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do.</p>
+<h4>Chapter 3, Web service: 23 of 26 items not covered</h4>
+<ul class="cols">
+  <li><strong>WEB-01</strong> Change the default administrator account name (High)</li>
+  <li><strong>WEB-02</strong> Restrict weak passwords (High)</li>
+  <li><strong>WEB-03</strong> Password file permissions (High)</li>
+  <li><strong>WEB-04</strong> Prevent directory listing (High)</li>
+  <li><strong>WEB-05</strong> Restrict execution of unspecified CGI/ISAPI (High)</li>
+  <li><strong>WEB-06</strong> Restrict access to parent directories (High)</li>
+  <li><strong>WEB-07</strong> Remove unnecessary files from the web service path (Medium)</li>
+  <li><strong>WEB-08</strong> Limit file upload and download size (Low)</li>
+  <li><strong>WEB-09</strong> Restrict web service process privileges (High)</li>
+  <li><strong>WEB-10</strong> Restrict unnecessary proxy settings (High)</li>
+  <li><strong>WEB-11</strong> Web service path settings (Medium)</li>
+  <li><strong>WEB-12</strong> Prohibit the use of links (Medium)</li>
+  <li><strong>WEB-13</strong> Restrict exposure of configuration files (High)</li>
+  <li><strong>WEB-14</strong> Access control for files in the web service path (High)</li>
+  <li><strong>WEB-15</strong> Remove unnecessary script mappings (High)</li>
+  <li><strong>WEB-17</strong> Remove virtual directories (Medium)</li>
+  <li><strong>WEB-18</strong> Disable WebDAV (High)</li>
+  <li><strong>WEB-19</strong> Restrict Server Side Includes (SSI) (Medium)</li>
+  <li><strong>WEB-22</strong> Error page management (Low)</li>
+  <li><strong>WEB-23</strong> Configure LDAP algorithms appropriately (Medium)</li>
+  <li><strong>WEB-24</strong> Use a separate upload path with permissions (Medium)</li>
+  <li><strong>WEB-25</strong> Apply security patches and vendor recommendations regularly (High)</li>
+  <li><strong>WEB-26</strong> Log directory and file permissions (Medium)</li>
+</ul>
+<h4>Chapter 10, Web application: 16 of 21 items not covered</h4>
+<ul class="cols">
+  <li><strong>CI</strong> Code injection (High)</li>
+  <li><strong>SI</strong> SQL injection (High)</li>
+  <li><strong>DI</strong> Directory indexing (High)</li>
+  <li><strong>EP</strong> Insufficient error page handling (High)</li>
+  <li><strong>SF</strong> Server-side request forgery (SSRF) (High)</li>
+  <li><strong>BF</strong> Weak password policy (High)</li>
+  <li><strong>IA</strong> Insufficient authentication (High)</li>
+  <li><strong>IN</strong> Insufficient authorization (High)</li>
+  <li><strong>PR</strong> Weak password recovery (High)</li>
+  <li><strong>PV</strong> Missing process validation (High)</li>
+  <li><strong>FU</strong> Malicious file upload (High)</li>
+  <li><strong>FD</strong> File download (High)</li>
+  <li><strong>IS</strong> Insufficient session management (High)</li>
+  <li><strong>AE</strong> Administrator page exposure (High)</li>
+  <li><strong>AU</strong> Automated attacks (High)</li>
+  <li><strong>WM</strong> Abuse of unnecessary HTTP methods (High)</li>
+</ul>
+
+<h2 id="isms-p">5. Results by ISMS-P control</h2>
+<p>The checks grouped by ISMS-P certification criteria number. The mapping is webposture&#39;s reading and does not replace an auditor&#39;s judgment. Of each control, this scan confirms only part of the technical configuration that can be observed from outside.</p>
+<table>
+  <thead><tr><th>Control</th><th class="num">Fail</th><th class="num">Pass</th><th class="num">Could not check</th><th class="num">Not applicable</th><th>Checks that failed</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>2.7.1</strong> Application of cryptographic policy</td>
+      <td class="num">2</td>
+      <td class="num">3</td>
+      <td class="num">0</td>
+      <td class="num">1</td>
+      <td><a href="#TLS-04">TLS-04</a> Forward secrecy, <a href="#PQC-01">PQC-01</a> Hybrid key exchange</td>
+    </tr>
+    <tr>
+      <td><strong>2.7.2</strong> Cryptographic key management</td>
+      <td class="num">0</td>
+      <td class="num">2</td>
+      <td class="num">0</td>
+      <td class="num">0</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td><strong>2.10.3</strong> Public server security</td>
+      <td class="num">9</td>
+      <td class="num">3</td>
+      <td class="num">0</td>
+      <td class="num">0</td>
+      <td><a href="#TLS-07">TLS-07</a> HSTS, <a href="#HDR-01">HDR-01</a> Content Security Policy, <a href="#HDR-03">HDR-03</a> Clickjacking protection, <a href="#HDR-04">HDR-04</a> Referrer policy, <a href="#HDR-05">HDR-05</a> Server banner, <a href="#HDR-07">HDR-07</a> Permissions policy, <a href="#HDR-08">HDR-08</a> Cross-origin opener policy, <a href="#CKY-01">CKY-01</a> Cookie Secure, <a href="#CKY-03">CKY-03</a> Cookie SameSite</td>
+    </tr>
+  </tbody>
+</table>
+<div class="note">
+  <p>To serve as material for control 2.11.2 (vulnerability inspection and remediation), a record usually holds the date, target, method and results of the check together with the remediation of what was found, the result of a re-check after remediation, and, for items that cannot be fixed, the reason and the compensating measures. Sections 1 (scan overview), 6 (detailed results) and 7 (remediation plan and follow-up) of this document are that material. A new scan after remediation, compared with this result, documents the follow-up.</p>
+</div>
+
+<h2 id="details">6. Detailed results by check</h2>
+<p>For each check: the criterion, the result and the observed values the verdict rests on. The names of the observed values are those of the JSON result.</p>
+<article class="check" id="TLS-01">
+  <h3><span class="id">TLS-01</span> <span class="grow">HTTPS redirect</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>HTTP requests are redirected to HTTPS.</dd>
+      <dt>Result</dt><dd>HTTP requests are redirected to <code>https://www.example.com/</code> with a 301 response.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">status</th><td class="mono">301</td></tr>
+            <tr><th scope="row" class="mono">location</th><td class="mono">https://www.example.com/</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-21 HTTP redirection, SN Plaintext data transmission<br>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-02">
+  <h3><span class="id">TLS-02</span> <span class="grow">Protocol versions</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Only TLS 1.2 and later are accepted, and TLS 1.3 is supported.</dd>
+      <dt>Result</dt><dd>Accepted versions: TLS 1.2, TLS 1.3.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">versions</th><td class="mono">TLS 1.3: yes, TLS 1.2: yes, TLS 1.1: no, TLS 1.0: no</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-20 Enable SSL/TLS (related), SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-03">
+  <h3><span class="id">TLS-03</span> <span class="grow">Weak cipher suites</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>RC4, 3DES, NULL and EXPORT suites are not accepted.</dd>
+      <dt>Result</dt><dd>RC4, DES, 3DES, NULL and EXPORT suites are not accepted.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">accepted</th><td class="mono">none</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-20 Enable SSL/TLS (related), SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="TLS-04">
+  <h3><span class="id">TLS-04</span> <span class="grow">Forward secrecy</span> <span class="small">Severity Medium</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>RSA key exchange suites are not accepted.</dd>
+      <dt>Result</dt><dd>RSA key exchange suites are accepted: <code>TLS_RSA_WITH_AES_128_GCM_SHA256</code>.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">accepted</th><td class="mono">TLS_RSA_WITH_AES_128_GCM_SHA256</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-20 Enable SSL/TLS (related), SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Disable RSA key exchange suites and keep only ECDHE key exchange suites.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+ssl_prefer_server_ciphers off;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305
+SSLHonorCipherOrder off</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code># Caddy does not support RSA key exchange suites. Check whether another proxy or a CDN sits in front of Caddy.</code></pre>
+        <p class="small">With RSA key exchange, a leaked server private key allows past traffic to be decrypted as well. If very old clients must be supported, first check the access log to see whether they are actually in use.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-05">
+  <h3><span class="id">TLS-05</span> <span class="grow">Certificate validity</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>The certificate is within its validity period, and the chain and host name match.</dd>
+      <dt>Result</dt><dd>The chain and host name match. Expires 2027-03-25 (79 days left), issued by <code>Example CA</code>.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">subject</th><td class="mono">www.example.com</td></tr>
+            <tr><th scope="row" class="mono">issuer</th><td class="mono">Example CA</td></tr>
+            <tr><th scope="row" class="mono">not_before</th><td class="mono">2026-12-25T01:30:00+00:00</td></tr>
+            <tr><th scope="row" class="mono">not_after</th><td class="mono">2027-03-25T01:30:00+00:00</td></tr>
+            <tr><th scope="row" class="mono">verify_code</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">days_left</th><td class="mono">79</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-20 Enable SSL/TLS (related), SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.7.2 Cryptographic key management      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-06">
+  <h3><span class="id">TLS-06</span> <span class="grow">Certificate key</span> <span class="small">Severity Medium</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>The certificate key is RSA 2048 bits or more, or ECDSA P-256 or stronger.</dd>
+      <dt>Result</dt><dd>The key is RSA 2048 bits. Signature algorithm: <code>sha256WithRSAEncryption</code>.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">key_type</th><td class="mono">RSA</td></tr>
+            <tr><th scope="row" class="mono">key_bits</th><td class="mono">2048</td></tr>
+            <tr><th scope="row" class="mono">curve</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">signature_algorithm</th><td class="mono">sha256WithRSAEncryption</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.7.2 Cryptographic key management      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="TLS-07">
+  <h3><span class="id">TLS-07</span> <span class="grow">HSTS</span> <span class="small">Severity Medium</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>The max-age of Strict-Transport-Security is six months or more.</dd>
+      <dt>Result</dt><dd>max-age is 86400 seconds (about 1 day), which is less than six months (180 days).</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">max-age=86400</td></tr>
+            <tr><th scope="row" class="mono">max_age</th><td class="mono">86400</td></tr>
+            <tr><th scope="row" class="mono">include_subdomains</th><td class="mono">no</td></tr>
+            <tr><th scope="row" class="mono">preload</th><td class="mono">no</td></tr>
+            <tr><th scope="row" class="mono">preload_ready</th><td class="mono">no</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Add the Strict-Transport-Security header to HTTPS responses with a max-age of six months or more.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>add_header Strict-Transport-Security &#34;max-age=31536000&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>Header always set Strict-Transport-Security &#34;max-age=31536000&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header Strict-Transport-Security &#34;max-age=31536000&#34;</code></pre>
+        <p class="small">Add includeSubDomains only when every subdomain is served over HTTPS. Once the header is sent, browsers remember it for max-age, so testing with a short value first is an option.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-01">
+  <h3><span class="id">HDR-01</span> <span class="grow">Content Security Policy</span> <span class="small">Severity Medium</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Content-Security-Policy is present and does not rely on unsafe-inline.</dd>
+      <dt>Result</dt><dd>A policy is present, but &#39;unsafe-inline&#39; is allowed for scripts.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">default-src &#39;self&#39; &#39;unsafe-inline&#39;</td></tr>
+            <tr><th scope="row" class="mono">report_only</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">script_weakness</th><td class="mono">unsafe-inline</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: XS Cross-site scripting (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Restrict the origins that scripts may be loaded from with the Content-Security-Policy header. Allow inline scripts with a nonce or hash and leave out &#39;unsafe-inline&#39;.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code># Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+add_header Content-Security-Policy-Report-Only &#34;default-src &#39;self&#39;&#34; always;
+# Step 2: after refining the policy, enforce it.
+# add_header Content-Security-Policy &#34;default-src &#39;self&#39;&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code># Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+Header always set Content-Security-Policy-Report-Only &#34;default-src &#39;self&#39;&#34;
+# Step 2: after refining the policy, enforce it.
+# Header always set Content-Security-Policy &#34;default-src &#39;self&#39;&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code># Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+header Content-Security-Policy-Report-Only &#34;default-src &#39;self&#39;&#34;
+# Step 2: after refining the policy, enforce it.
+# header Content-Security-Policy &#34;default-src &#39;self&#39;&#34;</code></pre>
+        <p class="small">The origins needed differ from site to site. The value above is a starting point, and applying it unchanged can break pages.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="HDR-02">
+  <h3><span class="id">HDR-02</span> <span class="grow">MIME sniffing protection</span> <span class="small">Severity Low</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>X-Content-Type-Options: nosniff is present.</dd>
+      <dt>Result</dt><dd>X-Content-Type-Options: nosniff is present.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">nosniff</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.10.3 Public server security      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-03">
+  <h3><span class="id">HDR-03</span> <span class="grow">Clickjacking protection</span> <span class="small">Severity Medium</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>X-Frame-Options or CSP frame-ancestors is present.</dd>
+      <dt>Result</dt><dd>There is neither X-Frame-Options nor CSP frame-ancestors.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">x_frame_options</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">frame_ancestors</th><td class="mono">none</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Add X-Frame-Options or CSP frame-ancestors so that other sites cannot put this page in a frame.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>add_header X-Frame-Options &#34;SAMEORIGIN&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>Header always set X-Frame-Options &#34;SAMEORIGIN&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header X-Frame-Options &#34;SAMEORIGIN&#34;</code></pre>
+        <p class="small">If the page has to be embedded in another site, list only that site in CSP frame-ancestors.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-04">
+  <h3><span class="id">HDR-04</span> <span class="grow">Referrer policy</span> <span class="small">Severity Low</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>A Referrer-Policy that does not send the full address to other sites is used.</dd>
+      <dt>Result</dt><dd>There is no Referrer-Policy header, so the policy is left to the browser default.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">effective</th><td class="mono">none</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: IL Information leakage (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Add a Referrer-Policy header so that the full address is not passed on when a visitor leaves for another site.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>add_header Referrer-Policy &#34;strict-origin-when-cross-origin&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>Header always set Referrer-Policy &#34;strict-origin-when-cross-origin&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header Referrer-Policy &#34;strict-origin-when-cross-origin&#34;</code></pre>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-05">
+  <h3><span class="id">HDR-05</span> <span class="grow">Server banner</span> <span class="small">Severity Low</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Headers that name a product, such as Server and X-Powered-By, contain no version.</dd>
+      <dt>Result</dt><dd>The response headers expose a version: <code>server: nginx/1.24.0</code>.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">server</th><td class="mono">nginx/1.24.0</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-16 Restrict server information in response headers, IL Information leakage<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Remove product versions from response headers such as Server and X-Powered-By.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>server_tokens off;
+# Headers added by the application behind the server are removed as follows.
+proxy_hide_header X-Powered-By;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code># ServerTokens goes in the global configuration, not inside a virtual host.
+ServerTokens Prod
+ServerSignature Off
+# Headers added by the application behind the server are removed as follows.
+Header unset X-Powered-By
+Header always unset X-Powered-By</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header -Server
+# Headers added by the application behind the server are removed as follows.
+reverse_proxy localhost:8080 {
+    header_down -X-Powered-By
+}</code></pre>
+        <p class="small">With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application&#39;s settings. In PHP, for example, that is expose_php = Off.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="HDR-06">
+  <h3><span class="id">HDR-06</span> <span class="grow">CORS</span> <span class="small">Severity Medium</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Arbitrary origins are not allowed together with credentials.</dd>
+      <dt>Result</dt><dd>Access-Control-Allow-Origin is not returned for a request from another origin.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">sent_origin</th><td class="mono">https://webposture-cors-probe.invalid</td></tr>
+            <tr><th scope="row" class="mono">allow_origin</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">allow_credentials</th><td class="mono">no</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.10.3 Public server security      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-07">
+  <h3><span class="id">HDR-07</span> <span class="grow">Permissions policy</span> <span class="small">Severity Low</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Permissions-Policy is present and does not allow features such as camera, microphone and geolocation for every origin.</dd>
+      <dt>Result</dt><dd>There is no Permissions-Policy header.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">feature_policy</th><td class="mono">none</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Use the Permissions-Policy header to turn off the browser features the site does not use. For features it does use, list only the origins to allow.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>add_header Permissions-Policy &#34;camera=(), microphone=(), geolocation=()&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>Header always set Permissions-Policy &#34;camera=(), microphone=(), geolocation=()&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header Permissions-Policy &#34;camera=(), microphone=(), geolocation=()&#34;</code></pre>
+        <p class="small">Empty parentheses () mean the feature cannot be used anywhere. For a feature the site itself uses, write it as geolocation=(self). The earlier name, Feature-Policy, has a different syntax, and browsers ignore a value copied over unchanged.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="HDR-08">
+  <h3><span class="id">HDR-08</span> <span class="grow">Cross-origin opener policy</span> <span class="small">Severity Low</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Cross-Origin-Opener-Policy is same-origin, same-origin-allow-popups or noopener-allow-popups.</dd>
+      <dt>Result</dt><dd>There is no Cross-Origin-Opener-Policy header.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">header</th><td class="mono">none</td></tr>
+            <tr><th scope="row" class="mono">report_only</th><td class="mono">none</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Add the Cross-Origin-Opener-Policy header so that windows of other origins cannot hold a reference to this page&#39;s window.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code>add_header Cross-Origin-Opener-Policy &#34;same-origin-allow-popups&#34; always;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>Header always set Cross-Origin-Opener-Policy &#34;same-origin-allow-popups&#34;</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code>header Cross-Origin-Opener-Policy &#34;same-origin-allow-popups&#34;</code></pre>
+        <p class="small">same-origin-allow-popups keeps the connection to popups this page opens. If the site has no payment or sign-in window opened as a popup, same-origin is stricter. If, on the other hand, this page is opened as a popup by another site and returns a result through window.opener, test the behavior before applying it.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="CKY-01">
+  <h3><span class="id">CKY-01</span> <span class="grow">Cookie Secure</span> <span class="small">Severity Medium</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>All cookies have the Secure attribute.</dd>
+      <dt>Result</dt><dd>There are cookies without the Secure attribute: <code>lang</code>.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">cookies</th><td class="mono">[{&#34;name&#34;: &#34;sessionid&#34;, &#34;secure&#34;: true, &#34;http_only&#34;: true, &#34;same_site&#34;: null}, {&#34;name&#34;: &#34;lang&#34;, &#34;secure&#34;: false, &#34;http_only&#34;: false, &#34;same_site&#34;: &#34;lax&#34;}]</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: SN Plaintext data transmission (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Set the Secure attribute when creating cookies so that they are sent over HTTPS only.</p>
+        <p class="small">Cookies are created in the session settings of the application or framework. Turn on Secure there.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="CKY-02">
+  <h3><span class="id">CKY-02</span> <span class="grow">Cookie HttpOnly</span> <span class="small">Severity Medium</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>Session cookies have the HttpOnly attribute.</dd>
+      <dt>Result</dt><dd>The cookies that look like session cookies (<code>sessionid</code>) have the HttpOnly attribute.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">cookies</th><td class="mono">[{&#34;name&#34;: &#34;sessionid&#34;, &#34;secure&#34;: true, &#34;http_only&#34;: true, &#34;same_site&#34;: null}, {&#34;name&#34;: &#34;lang&#34;, &#34;secure&#34;: false, &#34;http_only&#34;: false, &#34;same_site&#34;: &#34;lax&#34;}]</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: XS Cross-site scripting (related), CC Cookie tampering (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="CKY-03">
+  <h3><span class="id">CKY-03</span> <span class="grow">Cookie SameSite</span> <span class="small">Severity Low</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>SameSite is Lax or Strict.</dd>
+      <dt>Result</dt><dd>There are cookies whose SameSite is neither Lax nor Strict: <code>sessionid</code> (no SameSite).</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">cookies</th><td class="mono">[{&#34;name&#34;: &#34;sessionid&#34;, &#34;secure&#34;: true, &#34;http_only&#34;: true, &#34;same_site&#34;: null}, {&#34;name&#34;: &#34;lang&#34;, &#34;secure&#34;: false, &#34;http_only&#34;: false, &#34;same_site&#34;: &#34;lax&#34;}]</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: CF Cross-site request forgery (CSRF) (related), CC Cookie tampering (related)<br>
+        ISMS-P: 2.10.3 Public server security      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Set SameSite=Lax or SameSite=Strict on cookies.</p>
+        <p class="small">For a cookie that must have SameSite=None because of a feature embedded in other sites, make an exception and record the reason.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="PQC-01">
+  <h3><span class="id">PQC-01</span> <span class="grow">Hybrid key exchange</span> <span class="small">Severity High</span> <span class="badge s-fail">Fail</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>At least one TLS 1.3 hybrid ML-KEM key exchange group is supported.</dd>
+      <dt>Result</dt><dd>No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">groups</th><td class="mono">x25519: yes, secp256r1: yes, secp384r1: yes, X25519MLKEM768: no, SecP256r1MLKEM768: no, SecP384r1MLKEM1024: no, MLKEM512: no, MLKEM768: no, MLKEM1024: no, SecP256r1MLKEM512: no, MLKEM512X25519: no, curveSM2MLKEM768: no, MLKEM1024X448: no, X25519Kyber768Draft00: no, SecP256r1Kyber768Draft00: no</td></tr>
+            <tr><th scope="row" class="mono">tls13</th><td class="mono">yes</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+      <dt>Fix</dt>
+      <dd>
+        <p>Enable a hybrid ML-KEM group (X25519MLKEM768) for TLS 1.3 key exchange. nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later.</p>
+        <h4>nginx configuration example</h4>
+        <pre><code># nginx built with OpenSSL 3.5 or later uses hybrid groups without this line.
+# If ssl_ecdh_curve was written by hand, put the hybrid group first so that it is not left out.
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;</code></pre>
+        <h4>Apache configuration example</h4>
+        <pre><code>SSLProtocol -all +TLSv1.2 +TLSv1.3
+SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1</code></pre>
+        <h4>Caddy configuration example</h4>
+        <pre><code># Caddy 2.10 and later put X25519MLKEM768 first by default.
+# If curves was written in the tls block by hand, remove that line or put the hybrid group first as follows.
+tls {
+    curves x25519mlkem768 x25519 secp256r1
+}</code></pre>
+        <p class="small">Check which OpenSSL the server was built with, using nginx -V or Apache&#39;s startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="PQC-02">
+  <h3><span class="id">PQC-02</span> <span class="grow">Hybrid preferred</span> <span class="small">Severity Medium</span> <span class="badge s-not_applicable">Not applicable</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>A hybrid group is selected when the client offers it together with classical groups.</dd>
+      <dt>Result</dt><dd>No hybrid group is supported, so there is no preference to check. Fix PQC-01 first.</dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+    </dl>
+  </div>
+</article>
+<div class="note">
+  <p>Replace <code>example.com</code> and the file paths in the examples with your actual values. After changing a setting, reload the server configuration and scan again to confirm the result.</p>
+</div>
+
+<h2 id="plan">7. Remediation plan and follow-up</h2>
+<p>A table for recording the plan and outcome for each failed check. For an item that will not be fixed, write the reason, the compensating measures and who approved it in the remarks column.</p>
+<table class="plan">
+  <thead>
+    <tr>
+      <th>Check</th>
+      <th class="nowrap">Severity</th>
+      <th>Fix</th>
+      <th>Priority<br><span class="small">immediate, short, mid or long term</span></th>
+      <th>Owner</th>
+      <th>Due date</th>
+      <th>Outcome and date confirmed</th>
+      <th>Remarks</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="#PQC-01">PQC-01</a> Hybrid key exchange</td>
+      <td class="nowrap">High</td>
+      <td>Enable a hybrid ML-KEM group (X25519MLKEM768) for TLS 1.3 key exchange. nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#TLS-04">TLS-04</a> Forward secrecy</td>
+      <td class="nowrap">Medium</td>
+      <td>Disable RSA key exchange suites and keep only ECDHE key exchange suites.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#TLS-07">TLS-07</a> HSTS</td>
+      <td class="nowrap">Medium</td>
+      <td>Add the Strict-Transport-Security header to HTTPS responses with a max-age of six months or more.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-01">HDR-01</a> Content Security Policy</td>
+      <td class="nowrap">Medium</td>
+      <td>Restrict the origins that scripts may be loaded from with the Content-Security-Policy header. Allow inline scripts with a nonce or hash and leave out &#39;unsafe-inline&#39;.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-03">HDR-03</a> Clickjacking protection</td>
+      <td class="nowrap">Medium</td>
+      <td>Add X-Frame-Options or CSP frame-ancestors so that other sites cannot put this page in a frame.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#CKY-01">CKY-01</a> Cookie Secure</td>
+      <td class="nowrap">Medium</td>
+      <td>Set the Secure attribute when creating cookies so that they are sent over HTTPS only.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-04">HDR-04</a> Referrer policy</td>
+      <td class="nowrap">Low</td>
+      <td>Add a Referrer-Policy header so that the full address is not passed on when a visitor leaves for another site.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-05">HDR-05</a> Server banner</td>
+      <td class="nowrap">Low</td>
+      <td>Remove product versions from response headers such as Server and X-Powered-By.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-07">HDR-07</a> Permissions policy</td>
+      <td class="nowrap">Low</td>
+      <td>Use the Permissions-Policy header to turn off the browser features the site does not use. For features it does use, list only the origins to allow.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#HDR-08">HDR-08</a> Cross-origin opener policy</td>
+      <td class="nowrap">Low</td>
+      <td>Add the Cross-Origin-Opener-Policy header so that windows of other origins cannot hold a reference to this page&#39;s window.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+    <tr>
+      <td><a href="#CKY-03">CKY-03</a> Cookie SameSite</td>
+      <td class="nowrap">Low</td>
+      <td>Set SameSite=Lax or SameSite=Strict on cookies.</td>
+      <td class="fill" contenteditable="true" aria-label="Priority"></td>
+      <td class="fill" contenteditable="true" aria-label="Owner"></td>
+      <td class="fill" contenteditable="true" aria-label="Due date"></td>
+      <td class="fill" contenteditable="true" aria-label="Outcome and date confirmed"></td>
+      <td class="fill" contenteditable="true" aria-label="Remarks"></td>
+    </tr>
+  </tbody>
+</table>
+<p class="small">After remediation, scan again with <code>webposture scan www.example.com --format html --baseline &lt;the JSON result of this scan&gt;</code>, and the report gains a table that shows, check by check, whether each item was fixed. For that comparison, keep the result of this scan as JSON as well.</p>
+
+<h2 id="pqc">8. Post-quantum readiness</h2>
+<p><strong>40 points, grade D</strong>. A is 85 or more, B is 70 or more, C is 50 or more and D is below 50.</p>
+<table>
+  <thead><tr><th>Item</th><th class="num">Points</th><th class="num">Earned</th></tr></thead>
+  <tbody>
+    <tr><td>TLS 1.3 supported</td><td class="num">10</td><td class="num">10</td></tr>
+    <tr><td>Hybrid key exchange supported (PQC-01)</td><td class="num">40</td><td class="num">0</td></tr>
+    <tr><td>Hybrid preferred (PQC-02)</td><td class="num">10</td><td class="num">0</td></tr>
+    <tr><td>TLS 1.0 and 1.1 disabled (TLS-02)</td><td class="num">10</td><td class="num">10</td></tr>
+    <tr><td>RSA key exchange disabled (TLS-04)</td><td class="num">10</td><td class="num">0</td></tr>
+    <tr><td>Weak cipher suites disabled (TLS-03)</td><td class="num">5</td><td class="num">5</td></tr>
+    <tr><td>Certificate key length sufficient (TLS-06)</td><td class="num">5</td><td class="num">5</td></tr>
+    <tr><td>Certificate lifetime of 100 days or less</td><td class="num">10</td><td class="num">10</td></tr>
+    <tr><th scope="row">Total</th><th class="num">100</th><th class="num">40</th></tr>
+  </tbody>
+</table>
+<ul>
+  <li>Supported hybrid groups: none</li>
+  <li>Supported classical groups: x25519, secp256r1, secp384r1</li>
+  <li>Certificate signature algorithm: <code>sha256WithRSAEncryption</code>. It is shown for reference and does not affect the score.</li>
+  <li>Certificate lifetime: 90 days</li>
+</ul>
+<p>Key exchange carries 60 points, because attacks that collect ciphertext now and decrypt it later with a quantum computer target key exchange. Without hybrid key exchange the highest possible score is 50, so the grade cannot exceed C. Certificate lifetime is an indirect indicator of whether renewal is automated. This score is webposture&#39;s own measure, not an item of the KISA guide or of ISMS-P.</p>
+<h3>Key exchange groups</h3>
+<table>
+  <thead><tr><th>Group</th><th class="num">Code point</th><th>Kind</th><th>Supported</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">X25519MLKEM768</td><td class="num">4588</td><td>Hybrid, RFC 10024 (IANA recommended)</td><td>No</td></tr>
+    <tr><td class="mono">SecP256r1MLKEM768</td><td class="num">4587</td><td>Hybrid, RFC 10024</td><td>No</td></tr>
+    <tr><td class="mono">SecP384r1MLKEM1024</td><td class="num">4589</td><td>Hybrid, RFC 10024</td><td>No</td></tr>
+    <tr><td class="mono">MLKEM512</td><td class="num">512</td><td>ML-KEM alone, IETF draft</td><td>No</td></tr>
+    <tr><td class="mono">MLKEM768</td><td class="num">513</td><td>ML-KEM alone, IETF draft</td><td>No</td></tr>
+    <tr><td class="mono">MLKEM1024</td><td class="num">514</td><td>ML-KEM alone, IETF draft</td><td>No</td></tr>
+    <tr><td class="mono">SecP256r1MLKEM512</td><td class="num">4585</td><td>Hybrid, individual draft</td><td>No</td></tr>
+    <tr><td class="mono">MLKEM512X25519</td><td class="num">4586</td><td>Hybrid, individual draft</td><td>No</td></tr>
+    <tr><td class="mono">curveSM2MLKEM768</td><td class="num">4590</td><td>Hybrid, individual draft</td><td>No</td></tr>
+    <tr><td class="mono">MLKEM1024X448</td><td class="num">4591</td><td>Hybrid, individual draft</td><td>No</td></tr>
+    <tr><td class="mono">X25519Kyber768Draft00</td><td class="num">25497</td><td>Obsolete draft</td><td>No</td></tr>
+    <tr><td class="mono">SecP256r1Kyber768Draft00</td><td class="num">25498</td><td>Obsolete draft</td><td>No</td></tr>
+    <tr><td class="mono">x25519</td><td class="num">29</td><td>Classical</td><td>Yes</td></tr>
+    <tr><td class="mono">secp256r1</td><td class="num">23</td><td>Classical</td><td>Yes</td></tr>
+    <tr><td class="mono">secp384r1</td><td class="num">24</td><td>Classical</td><td>Yes</td></tr>
+  </tbody>
+</table>
+<p class="small">One TLS 1.3 ClientHello is sent per group to see whether it is supported. PQC-01 and the score count only the three hybrid groups of RFC 10024. The other post-quantum groups are shown for reference. Code points are the decimal values of the IANA &#34;TLS Supported Groups&#34; registry.</p>
+<h3>Migration timeline</h3>
+<p class="small">The timeline as of 2026-12-22. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
+<table>
+  <thead><tr><th>Source</th><th class="nowrap">Published</th><th>Summary</th><th class="nowrap">Checked in</th></tr></thead>
+  <tbody>
+    <tr><td>National Intelligence Service and Ministry of Science and ICT, national master plan for the transition to post-quantum cryptography</td><td class="nowrap">2023-07-12</td><td>Move Korea&#39;s cryptographic systems to post-quantum cryptography by 2035</td><td class="nowrap">press</td></tr>
+    <tr><td>National Intelligence Service and National Security Research Institute, drafts of the &#39;Cryptographic Security Standards&#39; and the &#39;Post-Quantum Cryptography Transition Guidebook&#39;</td><td class="nowrap">2026-11-16</td><td>Drafts published. To be finalized in the first half of 2027</td><td class="nowrap">press</td></tr>
+    <tr><td>National Intelligence Service, transition target adjusted in the draft &#39;Cryptographic Security Standards&#39;</td><td class="nowrap">2026-11-16</td><td>For critical systems such as state secrets and infrastructure, the transition target moves up from 2035 to 2031 (per the draft, to be finalized in the first half of 2027)</td><td class="nowrap">press</td></tr>
+    <tr><td>RFC 10024 (hybrid key exchange in TLS 1.3)</td><td class="nowrap">2026-08</td><td>Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024</td><td class="nowrap">original</td></tr>
+    <tr><td>NIST IR 8547, final</td><td class="nowrap">2026-10</td><td>Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035</td><td class="nowrap">original</td></tr>
+  </tbody>
+</table>
+
+<h2 id="appendix">9. Appendix</h2>
+<h3 id="appendix-requests">A. Requests sent</h3>
+<p>Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server&#39;s first answer was read and the connection was closed. The HTTP requests can be found in the server&#39;s access log by this User-Agent. <code>webposture/0.4.0 (+https://github.com/kbj804/webposture)</code></p>
+<table>
+  <thead><tr><th class="num">No.</th><th>Request</th><th class="nowrap">Address</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td class="mono">GET http://www.example.com/</td><td class="mono nowrap">93.184.216.34</td><td class="mono">301</td></tr>
+    <tr><td class="num">2</td><td class="mono">GET https://www.example.com/</td><td class="mono nowrap">93.184.216.34</td><td class="mono">200</td></tr>
+    <tr><td class="num">3</td><td class="mono">GET https://www.example.com/</td><td class="mono nowrap">93.184.216.34</td><td class="mono">200</td></tr>
+    <tr><td class="num">4</td><td class="mono">TLS www.example.com:443 ClientHello (TLS 1.3)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)</td></tr>
+    <tr><td class="num">5</td><td class="mono">TLS www.example.com:443 ClientHello (TLS 1.2)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">ServerHello (TLS 1.2, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)</td></tr>
+    <tr><td class="num">6</td><td class="mono">TLS www.example.com:443 ClientHello (TLS 1.1)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert protocol_version</td></tr>
+    <tr><td class="num">7</td><td class="mono">TLS www.example.com:443 ClientHello (TLS 1.0)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert protocol_version</td></tr>
+    <tr><td class="num">8</td><td class="mono">TLS www.example.com:443 ClientHello (weak suites only, TLS 1.2)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">9</td><td class="mono">TLS www.example.com:443 ClientHello (RSA key exchange suites only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256)</td></tr>
+    <tr><td class="num">10</td><td class="mono">TLS www.example.com:443 ClientHello (group x25519 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)</td></tr>
+    <tr><td class="num">11</td><td class="mono">TLS www.example.com:443 ClientHello (group secp256r1 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp256r1)</td></tr>
+    <tr><td class="num">12</td><td class="mono">TLS www.example.com:443 ClientHello (group secp384r1 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp384r1)</td></tr>
+    <tr><td class="num">13</td><td class="mono">TLS www.example.com:443 ClientHello (group X25519MLKEM768 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">14</td><td class="mono">TLS www.example.com:443 ClientHello (group SecP256r1MLKEM768 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">15</td><td class="mono">TLS www.example.com:443 ClientHello (group SecP384r1MLKEM1024 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">16</td><td class="mono">TLS www.example.com:443 ClientHello (group MLKEM512 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">17</td><td class="mono">TLS www.example.com:443 ClientHello (group MLKEM768 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">18</td><td class="mono">TLS www.example.com:443 ClientHello (group MLKEM1024 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">19</td><td class="mono">TLS www.example.com:443 ClientHello (group SecP256r1MLKEM512 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">20</td><td class="mono">TLS www.example.com:443 ClientHello (group MLKEM512X25519 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">21</td><td class="mono">TLS www.example.com:443 ClientHello (group curveSM2MLKEM768 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">22</td><td class="mono">TLS www.example.com:443 ClientHello (group MLKEM1024X448 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">23</td><td class="mono">TLS www.example.com:443 ClientHello (group X25519Kyber768Draft00 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">24</td><td class="mono">TLS www.example.com:443 ClientHello (group SecP256r1Kyber768Draft00 only)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">alert handshake_failure</td></tr>
+    <tr><td class="num">25</td><td class="mono">TLS www.example.com:443 handshake (certificate verification)</td><td class="mono nowrap">93.184.216.34</td><td class="mono">success (TLSv1.3)</td></tr>
+  </tbody>
+</table>
+<h3 id="appendix-skipped">B. Checks not run</h3>
+<p>Every check of this version was run.</p>
+<h3 id="appendix-method">C. Method and limits</h3>
+<ul>
+  <li>Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.</li>
+  <li>Redirects to another host are not followed. Requests go only to the host whose ownership was verified.</li>
+  <li>For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.</li>
+  <li>For HDR-06, a request was sent with an <code>Origin</code> header naming an origin that does not exist, and the server&#39;s response was examined.</li>
+  <li>Policies set with an HTML <code>meta</code> tag are not checked.</li>
+  <li>For the TLS checks, ClientHellos that each change one condition were sent, to see whether the server answers with a ServerHello or refuses with an alert. The result is for the one address contacted, and may differ if addresses are configured differently.</li>
+  <li>A hybrid group is judged by whether the server selects it in a HelloRetryRequest when sent a TLS 1.3 ClientHello with an empty key share. What a real browser negotiates can differ, depending on the key shares the browser sends.</li>
+  <li>The certificate was verified against the Mozilla root certificate list. Only the one certificate the server presented was examined. A server that uses both RSA and ECDSA certificates may have another.</li>
+  <li>SSL 3.0 and earlier are not checked separately.</li>
+  <li>When the basis for a verdict is uncertain, the check is marked &#34;Could not check&#34;, not &#34;Fail&#34;.</li>
+</ul>
+<h3 id="appendix-criteria">D. Reference documents</h3>
+<ul>
+  <li>The verdict criteria and the mapping to standards are version 0.4 of webposture&#39;s <code>checks.yaml</code>. The severity of a check (High, Medium, Low) is assigned by webposture.</li>
+  <li>The KISA item codes, names, importance and page numbers were confirmed in the text of the Ministry of Science and ICT and KISA (Korea Internet &amp; Security Agency) &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34; (published 2025-12-24). Items of chapter 3 (web service) and chapter 10 (web application) are used.</li>
+  <li>The ISMS-P numbers and names were confirmed in KISA&#39;s certification criteria handbook (November 2023). The text of the notice that sets the criteria was not compared directly.</li>
+  <li>For the same results as JSON, run <code>webposture scan www.example.com --format json</code>. A JSON result can be turned into HTML or Markdown again with <code>webposture report</code>.</li>
+</ul>
+
+<footer class="small">
+  <p>Generated with webposture 0.4.0. This file loads no external resource and contains no script.</p>
+</footer>
+</main>
+</body>
+</html>

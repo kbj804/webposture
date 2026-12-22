@@ -1,6 +1,7 @@
 """Command line interface.
 
-Commands: ``verify start``, ``verify check``, ``scan``, ``domains``, ``explain`` and ``mcp``.
+Commands: ``verify start``, ``verify check``, ``scan``, ``report``, ``domains``, ``explain``
+and ``mcp``.
 Exit codes are defined in :mod:`webposture.exit_codes`.
 
 Output is Korean or English (:mod:`webposture.i18n`). ``--lang`` is accepted before the
@@ -23,7 +24,7 @@ from rich.table import Table
 from webposture import __version__, audit
 from webposture.checks import get_check, load_checks
 from webposture.exit_codes import ExitCode
-from webposture.i18n import Language, parse_language, set_language, tr
+from webposture.i18n import Language, parse_language, set_language, tr, use_language
 from webposture.models import Report, Target, severity_label
 from webposture.ownership.dns_verify import check_txt
 from webposture.ownership.domain import InvalidDomainError, parse_target
@@ -35,6 +36,8 @@ from webposture.ownership.guard import (
 )
 from webposture.ownership.store import DomainStore, StoreError
 from webposture.ownership.token import record_name, record_value
+from webposture.report.html import ComparisonError, render_html
+from webposture.report.load import ResultFileError, load_result
 from webposture.report.remediation import get_remediation
 from webposture.report.render import (
     fail_breakdown,
@@ -112,6 +115,7 @@ err = Console(stderr=True, highlight=False)
 class ReportFormat(StrEnum):
     MARKDOWN = "md"
     JSON = "json"
+    HTML = "html"
 
 
 def _say(message: str = "") -> None:
@@ -403,6 +407,82 @@ def _apply_threshold(report: Report, fail_under: Grade | None) -> None:
         )
 
 
+BaselineOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--baseline",
+        help=tr(
+            "이전 점검의 JSON 결과. HTML 리포트에 이전 점검과의 비교(조치됨, 계속 취약, "
+            "새로 취약)를 넣습니다. --format html과 함께 사용합니다.",
+            "JSON result of an earlier scan. The HTML report gains a comparison with it "
+            "(fixed, still failing, newly failing). Use with --format html.",
+        ),
+    ),
+]
+
+
+def _load_baseline(path: Path | None, report_format: ReportFormat, host: str) -> Report | None:
+    """The earlier result to compare with, checked before anything is sent or written."""
+    if path is None:
+        return None
+    if report_format is not ReportFormat.HTML:
+        raise _fail(
+            tr(
+                "--baseline은 --format html과 함께 사용합니다. 이전 점검과의 비교는 "
+                "HTML 리포트에만 들어갑니다.",
+                "--baseline is used together with --format html. The comparison with an "
+                "earlier scan is part of the HTML report only.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    try:
+        baseline = load_result(path)
+    except ResultFileError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+    if baseline.host != host:
+        raise _fail(
+            tr(
+                f"{path}은(는) {baseline.host}의 점검 결과입니다. {host}의 이전 결과를 "
+                "지정하십시오. 같은 호스트의 결과끼리만 비교합니다.",
+                f"{path} is a scan of {baseline.host}. Give an earlier result for {host}. "
+                "Only results for the same host are compared.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    return baseline
+
+
+def _render(report: Report, report_format: ReportFormat, baseline: Report | None) -> str:
+    if report_format is ReportFormat.JSON:
+        return render_json(report)
+    if report_format is ReportFormat.MARKDOWN:
+        return render_markdown(report)
+    try:
+        return render_html(report, baseline)
+    except ComparisonError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+
+
+def _write(text: str, output: str | None, report_format: ReportFormat) -> Path | None:
+    """Write the report. ``None`` when it went to standard output."""
+    if output == STDOUT:
+        # Plain write: Rich would wrap long lines and break Markdown tables, JSON and HTML.
+        typer.echo(text, nl=False)
+        return None
+    path = Path(output) if output else _default_output(report_format)
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"리포트를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the report to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    return path
+
+
 @app.command(
     help=tr(
         "소유를 인증한 도메인을 점검하고 리포트를 만듭니다.",
@@ -428,13 +508,14 @@ def scan(
             "--output",
             "-o",
             help=tr(
-                "리포트를 쓸 파일. 기본값은 report.md(또는 report.json). "
+                "리포트를 쓸 파일. 기본값은 형식에 따라 report.md, report.json, report.html. "
                 "'-'를 주면 표준 출력으로 내보냅니다.",
-                "File to write the report to. The default is report.md (or report.json). "
-                "'-' writes to standard output.",
+                "File to write the report to. The default is report.md, report.json or "
+                "report.html, by format. '-' writes to standard output.",
             ),
         ),
     ] = None,
+    baseline: BaselineOption = None,
     fail_under: Annotated[
         Grade | None,
         typer.Option(
@@ -472,6 +553,9 @@ def scan(
     except VerificationUnavailableError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
 
+    # Read the earlier result first: a file that cannot be used should cost no requests.
+    earlier = _load_baseline(baseline, report_format, target.host)
+
     try:
         audit.record(
             "scan",
@@ -503,28 +587,77 @@ def scan(
             markup=False,
         )
 
-    text = render_json(report) if report_format is ReportFormat.JSON else render_markdown(report)
-    if output == STDOUT:
-        # Plain write: Rich would wrap long lines and break Markdown tables and JSON.
-        typer.echo(text, nl=False)
+    text = _render(report, report_format, earlier)
+    path = _write(text, output, report_format)
+    if path is None:
         err.print(_summary_line(report), markup=False, soft_wrap=True)
-        _apply_threshold(report, fail_under)
-        return
+    else:
+        _say(_summary_line(report))
+        _say(tr(f"리포트: {path}", f"Report: {path}"))
+    _apply_threshold(report, fail_under)
 
-    path = Path(output) if output else _default_output(report_format)
-    try:
-        path.write_text(text, encoding="utf-8")
-    except OSError as exc:
+
+@app.command(
+    name="report",
+    help=tr(
+        "저장해 둔 JSON 결과로 HTML이나 Markdown 리포트를 다시 만듭니다. "
+        "네트워크에 접속하지 않습니다.",
+        "Write an HTML or Markdown report again from a saved JSON result. "
+        "Nothing is sent over the network.",
+    ),
+)
+def report_command(
+    result: Annotated[
+        Path,
+        typer.Argument(
+            help=tr(
+                "`webposture scan --format json`으로 저장한 결과 파일.",
+                "A result file saved with `webposture scan --format json`.",
+            )
+        ),
+    ],
+    report_format: Annotated[
+        ReportFormat,
+        typer.Option(
+            "--format", help=tr("리포트 형식: html 또는 md.", "Report format: html or md.")
+        ),
+    ] = ReportFormat.HTML,
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr(
+                "리포트를 쓸 파일. 기본값은 report.html(또는 report.md). "
+                "'-'를 주면 표준 출력으로 내보냅니다.",
+                "File to write the report to. The default is report.html (or report.md). "
+                "'-' writes to standard output.",
+            ),
+        ),
+    ] = None,
+    baseline: BaselineOption = None,
+    lang: LangOption = None,
+) -> None:
+    if report_format is ReportFormat.JSON:
         raise _fail(
             tr(
-                f"리포트를 {path}에 쓰지 못했습니다: {exc}",
-                f"Could not write the report to {path}: {exc}",
+                "결과 파일이 이미 JSON입니다. --format에는 html이나 md를 지정하십시오.",
+                "The result file is already JSON. Give --format html or md.",
             ),
             ExitCode.SCAN_FAILED,
-        ) from exc
-    _say(_summary_line(report))
-    _say(tr(f"리포트: {path}", f"Report: {path}"))
-    _apply_threshold(report, fail_under)
+        )
+    try:
+        report = load_result(result)
+    except ResultFileError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+    earlier = _load_baseline(baseline, report_format, report.host)
+    # The sentences of a result are in the language of the scan that made it, so the
+    # report is written in that language whatever --lang says.
+    with use_language(parse_language(report.language)):
+        text = _render(report, report_format, earlier)
+    path = _write(text, output, report_format)
+    if path is not None:
+        _say(tr(f"리포트: {path}", f"Report: {path}"))
 
 
 MCP_EXTRA = "webposture[mcp]"

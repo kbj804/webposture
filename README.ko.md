@@ -13,7 +13,7 @@ webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이�
 
 ## 점검 결과물
 
-`webposture scan`은 한 줄 요약을 출력하고 Markdown 또는 JSON 형식의 리포트를 생성합니다. 위의 그림과 아래의 발췌는 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)([영어판](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md))에서 가져온 것입니다. 이 예시는 테스트용 모의 응답으로 생성한 것이며 실제 사이트의 점검 결과가 아닙니다.
+`webposture scan`은 한 줄 요약을 출력하고 Markdown, JSON 또는 HTML 형식의 리포트를 생성합니다. 위의 그림과 아래의 발췌는 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)([영어판](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md))에서 가져온 것입니다. 이 예시는 테스트용 모의 응답으로 생성한 것이며 실제 사이트의 점검 결과가 아닙니다.
 
 ```text
 $ webposture scan www.example.com
@@ -29,9 +29,9 @@ www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), �
 
 | ID | 점검 | 판정 | 중요도 | 관측한 값 | KISA | ISMS-P |
 | --- | --- | --- | --- | --- | --- | --- |
-| TLS-02 | 프로토콜 버전 | 양호 | 상 | 허용 버전: TLS 1.2, TLS 1.3. | SN (관련) | 2.7.1 |
+| TLS-02 | 프로토콜 버전 | 양호 | 상 | 허용 버전: TLS 1.2, TLS 1.3. | WEB-20 (관련), SN (관련) | 2.7.1 |
 | TLS-07 | HSTS | 취약 | 중 | max-age가 86400초(약 1일)라 6개월(180일)에 미치지 못합니다. | SN (관련) | 2.10.3 |
-| HDR-05 | 서버 정보 노출 | 취약 | 하 | 응답 헤더에 버전이 노출됩니다: `server: nginx/1.24.0`. | IL | 2.10.3 |
+| HDR-05 | 서버 정보 노출 | 취약 | 하 | 응답 헤더에 버전이 노출됩니다: `server: nginx/1.24.0`. | WEB-16, IL | 2.10.3 |
 | PQC-01 | 하이브리드 키 교환 | 취약 | 상 | 하이브리드 그룹을 하나도 지원하지 않습니다. 지원하는 기존 그룹: x25519, secp256r1, secp384r1. |  | 2.7.1 |
 
 <!-- sample-report:end -->
@@ -77,7 +77,7 @@ add_header Strict-Transport-Security "max-age=31536000" always;
 
 <!-- sample-report:end -->
 
-리포트의 부록에는 전송한 모든 요청, 점검 방법과 한계, 판정에 적용한 기준이 포함됩니다. `--format json`은 같은 결과를 언어 중립 코드와 함께 출력하므로 스크립트에서 사용할 수 있습니다. 결과를 활용하는 방법은 [활용 사례](#활용-사례)에서 설명합니다.
+리포트의 부록에는 전송한 모든 요청, 점검 방법과 한계, 판정에 적용한 기준이 포함됩니다. `--format json`은 같은 결과를 언어 중립 코드와 함께 출력하므로 스크립트에서 사용할 수 있습니다. `--format html`은 같은 결과를 점검 결과보고서 형식의 HTML 파일 하나로 작성합니다. KISA 가이드 항목별 결과와 ISMS-P 인증기준별 결과, 판정의 근거가 된 관측 값, 기입할 수 있는 조치 계획표를 담으며, `--baseline`을 지정하면 이전 점검과의 비교가 추가됩니다([docs/html-report.ko.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md)). 결과를 활용하는 방법은 [활용 사례](#활용-사례)에서 설명합니다.
 
 ## 배경
 
@@ -101,7 +101,7 @@ v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확�
 
 | 상황 | webposture가 제공하는 것 |
 | --- | --- |
-| ISMS-P 심사 증빙 | 판정에 KISA 항목 코드와 ISMS-P 인증기준 번호가 표기된 날짜별 리포트, 그리고 조치 후 발견 사항이 해소되었음을 보여 주는 두 번째 리포트 |
+| ISMS-P 심사 증빙 | 판정에 KISA 항목 코드와 ISMS-P 인증기준 번호가 표기된 날짜별 리포트, 그리고 조치 후 두 점검을 비교하여 발견 사항별 조치 여부를 보여 주는 HTML 리포트 |
 | 배포 파이프라인 점검 | 준비도가 기준 등급에 미치지 못하거나 중요도 상인 항목이 취약이면 작업을 실패 처리할 수 있는 종료 코드와 JSON 출력 |
 | 양자내성암호 전환 현황 추적 | 준비도 점수, 항목별 점수, 지원하는 키 교환 그룹을 담은 JSON. 정기적으로 수집하여 추이를 확인합니다 |
 
@@ -111,7 +111,7 @@ v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확�
 
 1. 소유 인증: DNS TXT 레코드로 도메인 소유를 확인합니다. 인증하지 않은 도메인은 점검을 거부합니다.
 2. 점검: TLS 설정, 보안 헤더, 쿠키, 양자내성 준비도를 확인합니다. TLS 핸드셰이크와 GET, HEAD 같은 읽기 전용 요청만 사용합니다.
-3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 보고서를 한국어 또는 영어로 출력합니다.
+3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 보고서를 한국어 또는 영어로, Markdown, JSON 또는 HTML 형식으로 출력합니다.
 
 ## 원칙
 
@@ -148,6 +148,9 @@ webposture verify start example.com    # 토큰 생성, 추가할 TXT 레코드 
 webposture verify check example.com    # DNS 확인 후 인증 기록
 webposture scan example.com            # 점검 후 report.md 생성
 webposture scan example.com --format json -o -   # JSON을 표준 출력으로 내보냄
+webposture scan example.com --format html        # 점검 결과보고서 형식의 report.html 생성
+webposture scan example.com --format html --baseline before.json   # 이전 JSON 결과와 비교
+webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
 webposture domains                     # 인증한 도메인 목록
 webposture explain TLS-07              # 점검 항목 설명과 조치 방법
@@ -215,6 +218,10 @@ $ webposture explain TLS-07
 
 쿠키 속성이나 CORS처럼 애플리케이션에서 조치해야 하는 항목에는 서버 설정 예시가 없습니다. 설정 예시는 각 서버의 공식 문서를 따랐습니다. `tests/lab/test_examples.py`는 예시를 nginx, Apache, Caddy에 적용한 뒤 다시 점검하여 판정이 양호로 바뀌는지 확인합니다(nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 확인). 하이브리드 키 교환 예시는 nginx 1.29(OpenSSL 3.5.5)에서 확인했으며(`tests/lab/test_lab.py`), Apache와 Caddy 예시는 실제 서버에서 확인하지 못했습니다.
 
+### HTML 리포트
+
+`webposture scan example.com --format html`은 `report.html`을 생성합니다. 스크립트와 외부 자원이 없는 파일 하나이며, 브라우저에서 읽거나 A4로 인쇄하거나 PDF로 저장할 수 있습니다. 결과를 KISA 가이드 항목별(가이드의 중요도, 판단 기준의 요지, 사람이 이어서 확인해야 할 범위 포함)과 ISMS-P 인증기준별로 정리하고, 판정의 근거가 된 관측 값을 제시하며, 칸을 채울 수 있는 조치 계획표로 끝납니다. `--baseline <이전 JSON 결과>`를 지정하면 같은 호스트의 이전 점검과 비교하여 항목별로 조치됨, 계속 취약, 새로 취약을 표기합니다. `webposture report <JSON 결과>`는 저장해 둔 결과로 점검 없이 리포트를 다시 생성합니다. 구성, 구성의 근거, 한계는 [docs/html-report.ko.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md)에 정리했습니다.
+
 ### 출력 언어
 
 리포트와 명령 출력은 한국어와 영어로 제공합니다. 언어는 `--lang ko` 또는 `--lang en` 옵션, `WEBPOSTURE_LANG` 환경 변수, 시스템 언어 순으로 정합니다. 시스템 언어가 한국어이면 한국어로, 그 밖의 경우에는 영어로 출력합니다.
@@ -268,7 +275,7 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 | 쿠키 (3) | Secure, HttpOnly, SameSite |
 | 양자내성 (2) | 하이브리드 ML-KEM 키 교환 지원, 하이브리드 우선 선택 |
 
-KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립트, IL 정보 누출, CC 쿠키 변조)는 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법 상세가이드」 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했습니다. 점검 항목과 기준 항목의 대응은 webposture의 해석입니다. 기준 항목의 판단 기준을 직접 확인하는 점검에는 코드만 표기하고, 같은 위험을 줄이는 설정에는 "관련"을 별도로 표기합니다. 이 대응은 심사 판단을 대체하지 않습니다.
+KISA 항목 코드는 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법 상세가이드」 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했습니다. 코드는 가이드의 두 분야에서 가져옵니다. 웹 서비스 분야의 WEB-16(헤더 정보 노출 제한), WEB-20(SSL/TLS 활성화), WEB-21(HTTP 리디렉션)과 Web Application 분야의 IL(정보 누출), XS(크로스사이트 스크립트), CF(크로스사이트 요청 위조), SN(데이터 평문 전송), CC(쿠키 변조)입니다. 점검 항목과 기준 항목의 대응은 webposture의 해석입니다. 기준 항목의 판단 기준을 직접 확인하는 점검에는 코드만 표기하고, 같은 위험을 줄이는 설정에는 "관련"을 별도로 표기합니다. 이 대응은 심사 판단을 대체하지 않습니다.
 
 ## 양자내성 준비도 점수
 
@@ -303,6 +310,8 @@ v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 - testssl.sh와의 비교는 수행하지 못했습니다. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 대조했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
 - 첫 페이지만 점검합니다. 로그인 이후에 설정되는 쿠키나 다른 경로의 헤더는 확인하지 못합니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
+- HTML 리포트는 구조와 이스케이프를 테스트로 확인하고 PDF 쪽으로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 못했습니다.
+- HTML 리포트에 표기하는 KISA 가이드 항목의 판단 기준은 webposture가 옮겨 적은 요지이며 가이드의 문장 그대로가 아닙니다.
 - 영어 리포트에 표기하는 KISA·ISMS-P 항목과 전환 일정의 국내 문서 이름은 공식 번역이 아니라 webposture가 옮긴 것입니다.
 - ISMS-P 고시 원문(국가법령정보센터)과는 직접 대조하지 못했습니다. 번호와 명칭은 KISA 안내서로 확인했습니다.
 

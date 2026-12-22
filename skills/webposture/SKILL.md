@@ -37,6 +37,7 @@ allowed-tools: Bash(webposture *) Bash(uvx webposture *)
 
 - 대화로 결과를 설명할 때: `webposture scan <호스트> --format json -o -`를 실행하고 표준 출력의 JSON을 읽는다. 요약 한 줄은 표준 오류로 나온다.
 - 문서가 필요할 때: `webposture scan <호스트>`를 실행하면 현재 폴더에 `report.md`가 생긴다. 다른 이름은 `-o <파일>`로 정한다.
+- 제출하거나 보관할 문서가 필요할 때: `webposture scan <호스트> --format html`을 실행하면 `report.html`이 생긴다. KISA 가이드 항목별 결과, 판정의 근거가 된 관측 값, 조치 계획표가 들어 있다. 이전 점검의 JSON 결과가 있으면 `--baseline <파일>`을 붙여 조치 여부 비교표를 넣는다.
 
 점검 한 번에 연결을 30번쯤 쓴다. 같은 도메인을 연달아 여러 번 돌리지 않는다.
 

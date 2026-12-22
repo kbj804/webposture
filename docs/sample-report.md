@@ -8,7 +8,7 @@ English | [한국어](sample-report.ko.md)
 - Scanned at: 2027-01-04 01:45 (UTC)
 - Ownership verification: DNS TXT confirmed (2027-01-04 01:30 UTC)
 - Post-quantum readiness: 40 points (grade D)
-- Tool: webposture 0.4.0 (check criteria 0.3)
+- Tool: webposture 0.4.0 (check criteria 0.4)
 
 > This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
 
@@ -36,24 +36,24 @@ English | [한국어](sample-report.ko.md)
 
 | ID | Check | Verdict | Severity | Observed | KISA | ISMS-P |
 | --- | --- | --- | --- | --- | --- | --- |
-| TLS-01 | HTTPS redirect | Pass | High | HTTP requests are redirected to `https://www.example.com/` with a 301 response. | SN | 2.7.1 |
-| TLS-02 | Protocol versions | Pass | High | Accepted versions: TLS 1.2, TLS 1.3. | SN (related) | 2.7.1 |
-| TLS-03 | Weak cipher suites | Pass | High | RC4, DES, 3DES, NULL and EXPORT suites are not accepted. | SN (related) | 2.7.1 |
-| TLS-04 | Forward secrecy | Fail | Medium | RSA key exchange suites are accepted: `TLS_RSA_WITH_AES_128_GCM_SHA256`. | SN (related) | 2.7.1 |
-| TLS-05 | Certificate validity | Pass | High | The chain and host name match. Expires 2027-03-25 (79 days left), issued by `Example CA`. | SN (related) | 2.7.2 |
+| TLS-01 | HTTPS redirect | Pass | High | HTTP requests are redirected to `https://www.example.com/` with a 301 response. | WEB-21, SN | 2.7.1 |
+| TLS-02 | Protocol versions | Pass | High | Accepted versions: TLS 1.2, TLS 1.3. | WEB-20 (related), SN (related) | 2.7.1 |
+| TLS-03 | Weak cipher suites | Pass | High | RC4, DES, 3DES, NULL and EXPORT suites are not accepted. | WEB-20 (related), SN (related) | 2.7.1 |
+| TLS-04 | Forward secrecy | Fail | Medium | RSA key exchange suites are accepted: `TLS_RSA_WITH_AES_128_GCM_SHA256`. | WEB-20 (related), SN (related) | 2.7.1 |
+| TLS-05 | Certificate validity | Pass | High | The chain and host name match. Expires 2027-03-25 (79 days left), issued by `Example CA`. | WEB-20 (related), SN (related) | 2.7.2 |
 | TLS-06 | Certificate key | Pass | Medium | The key is RSA 2048 bits. Signature algorithm: `sha256WithRSAEncryption`. |  | 2.7.2 |
 | TLS-07 | HSTS | Fail | Medium | max-age is 86400 seconds (about 1 day), which is less than six months (180 days). | SN (related) | 2.10.3 |
 | HDR-01 | Content Security Policy | Fail | Medium | A policy is present, but 'unsafe-inline' is allowed for scripts. | XS (related) | 2.10.3 |
 | HDR-02 | MIME sniffing protection | Pass | Low | X-Content-Type-Options: nosniff is present. |  | 2.10.3 |
 | HDR-03 | Clickjacking protection | Fail | Medium | There is neither X-Frame-Options nor CSP frame-ancestors. |  | 2.10.3 |
 | HDR-04 | Referrer policy | Fail | Low | There is no Referrer-Policy header, so the policy is left to the browser default. | IL (related) | 2.10.3 |
-| HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | IL | 2.10.3 |
+| HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | WEB-16, IL | 2.10.3 |
 | HDR-06 | CORS | Pass | Medium | Access-Control-Allow-Origin is not returned for a request from another origin. |  | 2.10.3 |
 | HDR-07 | Permissions policy | Fail | Low | There is no Permissions-Policy header. |  | 2.10.3 |
 | HDR-08 | Cross-origin opener policy | Fail | Low | There is no Cross-Origin-Opener-Policy header. |  | 2.10.3 |
 | CKY-01 | Cookie Secure | Fail | Medium | There are cookies without the Secure attribute: `lang`. | SN (related) | 2.10.3 |
-| CKY-02 | Cookie HttpOnly | Pass | Medium | The cookies that look like session cookies (`sessionid`) have the HttpOnly attribute. | CC (related) | 2.10.3 |
-| CKY-03 | Cookie SameSite | Fail | Low | There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite). | CC (related) | 2.10.3 |
+| CKY-02 | Cookie HttpOnly | Pass | Medium | The cookies that look like session cookies (`sessionid`) have the HttpOnly attribute. | XS (related), CC (related) | 2.10.3 |
+| CKY-03 | Cookie SameSite | Fail | Low | There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite). | CF (related), CC (related) | 2.10.3 |
 | PQC-01 | Hybrid key exchange | Fail | High | No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1. |  | 2.7.1 |
 | PQC-02 | Hybrid preferred | Not applicable | Medium | No hybrid group is supported, so there is no preference to check. Fix PQC-01 first. |  | 2.7.1 |
 
@@ -430,8 +430,8 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 ### Criteria
 
-- The verdict criteria and the mapping to standards are version 0.3 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
-- The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk. Codes used in this report: SN Plaintext data transmission, XS Cross-site scripting, IL Information leakage, CC Cookie tampering.
+- The verdict criteria and the mapping to standards are version 0.4 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
+- The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk. Codes used in this report: WEB-21 HTTP redirection, SN Plaintext data transmission, WEB-20 Enable SSL/TLS, XS Cross-site scripting, IL Information leakage, WEB-16 Restrict server information in response headers, CC Cookie tampering, CF Cross-site request forgery (CSRF).
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment. Numbers used in this report: 2.7.1 Application of cryptographic policy, 2.7.2 Cryptographic key management, 2.10.3 Public server security.
 - Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.
 

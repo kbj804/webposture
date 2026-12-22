@@ -13,7 +13,7 @@ webposture is an open source Python tool that checks only domains whose ownershi
 
 ## What a scan produces
 
-`webposture scan` prints a one-line summary and writes a report in Markdown or JSON. The picture above and the excerpts below come from the [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) ([Korean version](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)). The sample is generated from mock responses used in tests and is not the result of scanning a real site.
+`webposture scan` prints a one-line summary and writes a report in Markdown, JSON or HTML. The picture above and the excerpts below come from the [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) ([Korean version](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)). The sample is generated from mock responses used in tests and is not the result of scanning a real site.
 
 ```text
 $ webposture scan www.example.com
@@ -29,9 +29,9 @@ The report answers four questions.
 
 | ID | Check | Verdict | Severity | Observed | KISA | ISMS-P |
 | --- | --- | --- | --- | --- | --- | --- |
-| TLS-02 | Protocol versions | Pass | High | Accepted versions: TLS 1.2, TLS 1.3. | SN (related) | 2.7.1 |
+| TLS-02 | Protocol versions | Pass | High | Accepted versions: TLS 1.2, TLS 1.3. | WEB-20 (related), SN (related) | 2.7.1 |
 | TLS-07 | HSTS | Fail | Medium | max-age is 86400 seconds (about 1 day), which is less than six months (180 days). | SN (related) | 2.10.3 |
-| HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | IL | 2.10.3 |
+| HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | WEB-16, IL | 2.10.3 |
 | PQC-01 | Hybrid key exchange | Fail | High | No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1. |  | 2.7.1 |
 
 <!-- sample-report:end -->
@@ -77,7 +77,7 @@ add_header Strict-Transport-Security "max-age=31536000" always;
 
 <!-- sample-report:end -->
 
-The appendix of the report lists every request that was sent, the method with its limits, and the criteria behind the verdicts. `--format json` writes the same result with language-neutral codes, for use in scripts. What to do with the result is described under [Use cases](#use-cases).
+The appendix of the report lists every request that was sent, the method with its limits, and the criteria behind the verdicts. `--format json` writes the same result with language-neutral codes, for use in scripts. `--format html` writes it as one HTML file laid out as a check result document: the results by KISA guide item and by ISMS-P control, the observed values behind each verdict, a remediation plan to fill in and, with `--baseline`, a comparison with an earlier scan ([docs/html-report.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.md)). What to do with the result is described under [Use cases](#use-cases).
 
 ## Background
 
@@ -101,7 +101,7 @@ v0.1 is the first public release. The verdict logic was checked against test ser
 
 | Setting | What webposture provides |
 | --- | --- |
-| Evidence for an ISMS-P audit | Dated reports whose verdicts carry KISA item codes and ISMS-P criterion numbers, and a second report after the fix that shows the finding closed |
+| Evidence for an ISMS-P audit | Dated reports whose verdicts carry KISA item codes and ISMS-P criterion numbers, and an HTML report after the fix that compares the two scans and shows each finding closed |
 | A check in a delivery pipeline | Exit codes and JSON output that fail a job when readiness is below a grade or a check of high severity fails |
 | Tracking the migration to post-quantum cryptography | The readiness score, its breakdown and the supported key exchange groups as JSON, collected on a schedule |
 
@@ -111,7 +111,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 
 1. Ownership verification: confirms that the domain is yours with a DNS TXT record. Unverified domains are refused.
 2. Checks: TLS configuration, security headers, cookies and post-quantum readiness. Only TLS handshakes and read-only requests such as GET and HEAD are used.
-3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria.
+3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria, as Markdown, JSON or HTML.
 
 ## Principles
 
@@ -148,6 +148,9 @@ webposture verify start example.com    # create a token and print the TXT record
 webposture verify check example.com    # check DNS and record the verification
 webposture scan example.com            # scan and write report.md
 webposture scan example.com --format json -o -   # write JSON to standard output
+webposture scan example.com --format html        # write report.html, a check result document
+webposture scan example.com --format html --baseline before.json   # compare with an earlier JSON result
+webposture report result.json          # write the HTML report again from a saved JSON result
 webposture scan example.com --fail-under B       # exit code 1 when readiness is below B (for CI)
 webposture domains                     # list verified domains
 webposture explain TLS-07              # describe a check and how to fix it
@@ -215,6 +218,10 @@ $ webposture explain TLS-07
 
 Checks that must be fixed in the application, such as cookie attributes and CORS, have no server configuration example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to nginx, Apache and Caddy and scans again to confirm that the verdicts change to pass (confirmed on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange example was confirmed on nginx 1.29 with OpenSSL 3.5.5 (`tests/lab/test_lab.py`). The Apache and Caddy examples for it have not been confirmed on a running server.
 
+### HTML report
+
+`webposture scan example.com --format html` writes `report.html`, one file with no script and no external resource that can be read in a browser, printed on A4 or saved as a PDF. It arranges the results by KISA guide item (with the guide's importance, the gist of its criterion and what remains to be confirmed by a person) and by ISMS-P control, shows the observed values each verdict rests on, and ends with a remediation plan whose cells can be filled in. `--baseline <earlier JSON result>` adds a comparison with an earlier scan of the same host: fixed, still failing or newly failing, check by check. `webposture report <JSON result>` writes the report again from a saved result without scanning. The layout, what it was based on and the limits are described in [docs/html-report.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.md).
+
 ### Output language
 
 Reports and command output are available in English and Korean. The language is chosen, in this order, by the `--lang ko` or `--lang en` option, by the `WEBPOSTURE_LANG` environment variable, and by the system locale: Korean for a Korean locale, English otherwise.
@@ -268,7 +275,7 @@ Twenty checks are decided from TLS handshakes and requests for the first page on
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 
-The KISA item codes (SN plaintext transmission, XS cross-site scripting, IL information leakage, CC cookie tampering) were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
+The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering). The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
 
 ## Post-quantum readiness score
 
@@ -303,6 +310,8 @@ Not verified or not supported as of v0.3:
 - A comparison with testssl.sh has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 - Only the first page is checked. Cookies set after a login and headers on other paths are not seen.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
+- The HTML report was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
+- The criteria of KISA guide items shown in the HTML report are gists written by webposture, not the guide's wording.
 - The English names of KISA and ISMS-P items, and of Korean documents in the migration timeline, are webposture's translations, not official ones.
 - The official ISMS-P notice (on the Korean Law Information Center) has not been compared directly. Numbers and titles were confirmed in KISA's handbook.
 

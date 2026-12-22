@@ -403,7 +403,7 @@ def test_json_report_round_trips(store: DomainStore) -> None:
     banner = next(item for item in data["findings"] if item["id"] == "HDR-05")
     assert banner["status"] == "fail"
     assert banner["severity"] == "low"
-    assert banner["kisa_web"] == ["IL"]
+    assert banner["kisa_web"] == ["WEB-16", "IL"]
     assert banner["isms_p"] == ["2.10.3"]
     assert banner["remediation"] == "server_banner"
     assert banner["observed"] == {"server": ["nginx/1.18.0"]}

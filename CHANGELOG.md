@@ -6,7 +6,7 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [0.4.0] - 미공개 (unreleased)
 
-MCP 서버를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다.
+MCP 서버와 HTML 리포트를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다. KISA 가이드 항목과의 대응에 웹 서비스 분야를 추가하여 점검 기준 버전이 0.4가 되었으며, 리포트와 JSON에 표기되는 KISA 코드가 일부 항목에서 늘어납니다.
 
 ### 추가
 
@@ -16,10 +16,21 @@ MCP 서버를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형�
 - 모든 도구는 결과 문장의 언어를 지정하는 `lang`(`ko` 또는 `en`) 인자를 받습니다. 동시에 처리되는 호출도 각각 지정한 언어로 응답합니다. 도구 이름, 도구 설명, 서버 안내문은 영어로 제공합니다.
 - 선택 설치 항목 `webposture[mcp]`를 추가했습니다. MCP 파이썬 SDK(2.0 이상)를 설치합니다. 기본 설치의 의존성은 이전과 같으며, 이 항목 없이 `webposture mcp`를 실행하면 설치 명령을 안내하고 종료 코드 3으로 종료합니다.
 - MCP 서버를 통한 점검은 점검 기록(`~/.webposture/audit.log`)에 `"via": "mcp"`와 함께 기록됩니다. 명령줄 점검의 기록 형식은 이전과 같습니다.
+- HTML 리포트: `webposture scan --format html`이 점검 결과보고서 형식의 HTML 파일 하나(`report.html`)를 생성합니다. 점검 개요(대상, 일시, 방법, 기준, 점검자·확인자 칸), 결과 요약, KISA 가이드 항목별 결과, ISMS-P 인증기준별 결과, 항목별 상세 결과(판정 기준, 관측 값, 조치 방법), 기입할 수 있는 조치 계획표, 양자내성 준비도, 부록으로 구성됩니다. 구성과 그 근거는 [docs/html-report.ko.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md)에 정리했습니다.
+- HTML 리포트의 KISA 가이드 항목별 결과는 항목마다 가이드의 중요도, 판단 기준의 요지와 쪽 번호, 판단 기준을 직접 확인하는 대응 점검, 관련 점검, 자동 점검 결과, 사람이 이어서 확인해야 할 범위를 제시합니다. 자동 점검 결과는 대응 점검만으로 정합니다. 점검이 다루지 않는 가이드 항목(웹 서비스 23개, Web Application 16개)도 나열합니다.
+- 이전 점검과의 비교: `--baseline <이전 JSON 결과>`를 지정하면 HTML 리포트에 항목별 이전 판정, 이번 판정, 변화(조치됨, 계속 취약, 새로 취약)가 추가됩니다. 같은 호스트의 더 이른 결과만 받으며, 사용할 수 없는 결과를 지정하면 요청을 보내기 전에 중단합니다. 도구 버전이나 점검 기준이 다른 결과와 비교하면 리포트에 그 사실을 표기합니다.
+- `webposture report <JSON 결과>` 명령: 저장해 둔 JSON 결과로 HTML(기본값)이나 Markdown 리포트를 다시 생성합니다. 네트워크에 접속하지 않습니다. 리포트는 결과를 만든 점검의 언어로 작성됩니다. 0.2.0 이전 버전이 저장한 결과(판정이 한국어 라벨로 기록된 형식)도 읽습니다.
+- HTML 파일은 스크립트와 외부 자원이 없으며, Content-Security-Policy가 파일 안의 스타일시트 하나만 해시로 허용합니다. 점검 대상 서버에서 받은 문자열은 이스케이프하여 기록합니다.
+
+### 변경
+
+- KISA 가이드 항목과의 대응에 3장 웹 서비스 분야를 추가했습니다(점검 기준 0.4). TLS-01은 WEB-21(HTTP 리디렉션), HDR-05는 WEB-16(웹 서비스 헤더 정보 노출 제한)에 대응하고, TLS-02부터 TLS-05는 WEB-20(SSL/TLS 활성화)의 관련 항목입니다. 쿠키 속성은 가이드가 조치 방법에 제시하는 항목에 따라 CKY-02를 XS, CKY-03을 CF의 관련 항목으로 추가했습니다. 판정은 바뀌지 않으며, Markdown 리포트의 KISA 열과 JSON의 `kisa_web`, `kisa_web_related` 값이 해당 항목에서 늘어납니다.
+- `kisa_web.yaml`에 가이드의 웹 서비스 26개 항목과 Web Application 21개 항목의 코드, 이름, 중요도를 원문 항목표(272~273쪽, 678쪽)에서 확인하여 기록했습니다.
 
 ### 문서
 
-- 구조 문서에 MCP 서버 절을 추가했습니다.
+- 구조 문서에 MCP 서버 절과 HTML 리포트 절을 추가했습니다.
+- HTML 리포트 문서([docs/html-report.ko.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md))를 추가했습니다. 생성 방법, 구성, KISA 가이드와 ISMS-P 인증기준에서 읽은 내용과 그 반영 방식, 확인하지 못한 사항, 한계를 정리했습니다. 모의 응답으로 생성한 HTML 예시(`docs/sample-report.ko.html`, `docs/sample-report.html`)를 추가했으며, 테스트가 예시와 코드의 일치 여부를 확인합니다.
 
 - README 앞부분에 "점검 결과물" 절을 추가했습니다. 명령의 출력, 리포트 발췌(항목별 결과, 우선 조치 항목, 설정 예시, 양자내성 준비도 점수), 실행 화면과 리포트 요약을 담은 그림을 제시합니다. 그림과 발췌는 리포트 예시와 같은 모의 응답에서 생성하며, 테스트가 README와 리포트 예시의 일치 여부를 확인합니다.
 - 활용 사례 문서([docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md))를 추가했습니다. ISMS-P 심사 증빙, 배포 파이프라인 점검, 양자내성암호 전환 현황 추적의 세 가지 상황에 대해 명령, 결과 활용 방법, 한계를 정리했습니다. README에는 요약 표를 추가했습니다.
@@ -27,10 +38,15 @@ MCP 서버를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형�
 ### 테스트
 
 - MCP 서버는 MCP 파이썬 SDK의 클라이언트를 사용하여 프로세스 내부와 표준 입출력 두 가지 방식으로 테스트했습니다. SDK 2.0.0과 2.4.0에서 확인했습니다. Claude Desktop과 Claude Code에서 끝까지 실행하는 확인은 수행하지 않았습니다.
+- HTML 리포트는 문서 구조, 서버에서 받은 값의 이스케이프, Content-Security-Policy의 해시, 이전 결과와의 비교, 두 언어의 문장 일치를 테스트로 확인했습니다. 인쇄 지면은 PDF로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 않았습니다.
 
 ### English summary
 
 This release adds an MCP server. The checks, the verdict rules and the JSON format (`schema_version` 0.6) are the same as in 0.3.0. `webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on standard input and output, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. There are six tools: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. `scan` goes through the same ownership gate, request limits and scan log as the command line; no tool or argument skips verification, and an unverified domain is refused with an error result. It returns the Markdown report (the default) or the same JSON as `--format json`, runs one scan at a time and sends progress notifications in four steps to clients that ask for them. The server opens no network port, and a verification token never appears in a result. Every tool accepts `lang` (`ko` or `en`) for the sentences in its result, and calls that overlap are each answered in their own language; tool names, tool descriptions and the server instructions are in English. The server needs the new `webposture[mcp]` extra, which installs the MCP Python SDK (2.0 or later). The dependencies of the default installation are unchanged, and without the extra `webposture mcp` prints the installation command and exits with code 3. Scans made through the server are written to the scan log with `"via": "mcp"`. Installation, client configuration and the arguments of each tool are in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md), and the architecture document has a new section on the server. The server is tested with the client of the MCP Python SDK, in process and over standard input and output, on SDK 2.0.0 and 2.4.0. It has not been run end to end in Claude Desktop or Claude Code.
+
+HTML report: `webposture scan --format html` writes one HTML file (`report.html`) laid out as a check result document: a scan overview (target, time, method, criteria, cells for who performed and who reviewed the check), a summary, the results by KISA guide item and by ISMS-P control, detailed results by check (criterion, observed values, fix), a remediation plan with cells to fill in, post-quantum readiness and an appendix. For each guide item it shows the guide's importance, the gist of its criterion with the page, the checks that test the criterion directly, the related checks, an automated result decided by the direct checks alone, and what remains to be confirmed by a person; the guide items no check bears on (23 web service items and 16 web application items) are listed too. `--baseline <earlier JSON result>` adds a comparison with an earlier scan of the same host (fixed, still failing, newly failing); a result that cannot be used stops the command before any request is sent. The new `webposture report <JSON result>` command writes an HTML or Markdown report again from a saved result, without the network and in the language of the scan that made the result, and reads results saved before 0.2.0 as well. The file has no script and no external resource, its Content-Security-Policy allows only its own style sheet by hash, and text from the scanned server is escaped. The layout, what it was based on and what was not confirmed are in [docs/html-report.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.md), and HTML samples generated from mock responses are in `docs/sample-report.html` and `docs/sample-report.ko.html`. The report was checked by tests and by rendering it to PDF pages, not by hand in each browser.
+
+Changed: the mapping to KISA guide items now includes the guide's web service chapter (check criteria 0.4). TLS-01 maps to WEB-21 (HTTP redirection) and HDR-05 to WEB-16 (server information in response headers); TLS-02 to TLS-05 are related to WEB-20 (SSL/TLS enabled); CKY-02 is related to XS and CKY-03 to CF, where the guide lists the cookie attributes among the remediation steps. Verdicts do not change. The KISA column of the Markdown report and the `kisa_web` and `kisa_web_related` values in JSON gain codes for these checks. `kisa_web.yaml` now records the codes, names and importance of the 26 web service items and the 21 web application items, confirmed in the item tables of the guide (pages 272 to 273 and 678).
 
 Documentation: the README now opens with a section, "What a scan produces", that shows the command's output, excerpts of the report (results by check, fix first, a configuration example, the readiness score) and a picture of a run with a summary of its report. The picture and the excerpts are generated from the same mock responses as the sample report, and tests check that the README matches it. A new document, [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md), describes three settings (evidence for an ISMS-P audit, a check in a delivery pipeline, tracking the migration to post-quantum cryptography) with the commands, how to use the result and the limits of each. The README has a summary table that links to it.
 

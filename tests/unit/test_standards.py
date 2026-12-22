@@ -1,3 +1,4 @@
+import re
 from importlib import resources
 
 import yaml
@@ -76,10 +77,21 @@ def test_every_implemented_check_has_a_remediation_text() -> None:
     assert set(remediations) <= {spec.remediation for spec in checks.values()}
 
 
-def test_kisa_codes_are_two_letter_codes() -> None:
-    # The guide's web items use two-letter codes (SN, XS, ...), not numbered ones.
+def test_kisa_codes_have_the_guide_s_two_forms() -> None:
+    # Web application items use two-letter codes (SN, XS, ...), web service items WEB-01 to
+    # WEB-26. Numbered codes such as CI-17 came from a blog, not from the guide.
     for code in _data("kisa_web.yaml")["items"]:
-        assert len(code) == 2 and code.isalpha() and code.isupper(), code
+        assert re.fullmatch(r"[A-Z]{2}|WEB-(0[1-9]|1\d|2[0-6])", code), code
+
+
+def test_checks_point_at_the_web_service_items_they_judge() -> None:
+    checks = load_checks()
+    assert checks["TLS-01"].kisa_web == ["WEB-21", "SN"]
+    assert checks["HDR-05"].kisa_web == ["WEB-16", "IL"]
+    for check_id in ("TLS-02", "TLS-03", "TLS-04", "TLS-05"):
+        assert checks[check_id].kisa_web_related == ["WEB-20", "SN"]
+    assert checks["CKY-02"].kisa_web_related == ["XS", "CC"]
+    assert checks["CKY-03"].kisa_web_related == ["CF", "CC"]
 
 
 def test_server_examples_cover_nginx_apache_and_caddy() -> None:

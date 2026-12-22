@@ -1,0 +1,627 @@
+"""Render a :class:`webposture.models.Report` as one self-contained HTML file.
+
+The HTML report is laid out as a vulnerability check result document: what was checked,
+when, how and against which criteria; the verdicts with the values they rest on; the
+results arranged by KISA guide item and by ISMS-P control; a remediation plan to fill in;
+and, when an earlier result is given, a comparison that shows what was fixed since.
+
+The file needs nothing else to be read: no script, no font, no image and no request to
+another host. Its Content-Security-Policy allows only the one style sheet inside it, by
+hash. Every value that came from the scanned server is escaped by the template engine.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+from functools import cache
+from importlib import resources
+from typing import Any
+
+import yaml
+from jinja2 import Environment, PackageLoader, StrictUndefined
+from markupsafe import Markup, escape
+
+from webposture import USER_AGENT
+from webposture.checks import load_checks
+from webposture.i18n import Language, get_language, localize, tr
+from webposture.models import Finding, Report, Severity, Status, severity_label, status_label
+from webposture.report.render import (
+    Fix,
+    _names,
+    fail_breakdown,
+    fixes_for,
+    group_lines,
+    group_rows,
+    pqc_line,
+    report_time,
+    score_rows,
+    summary_counts,
+    timeline,
+)
+
+BAR_WIDTH = 1000
+"""Width of the summary bar in SVG user units."""
+
+_STATUS_ORDER = (Status.FAIL, Status.PASS, Status.UNKNOWN, Status.NOT_APPLICABLE)
+BAR_COLORS = {
+    Status.FAIL.value: "#b42318",
+    Status.PASS.value: "#067647",
+    Status.UNKNOWN.value: "#b54708",
+    Status.NOT_APPLICABLE.value: "#98a2b3",
+}
+"""Fill of each part of the summary bar. Set as an SVG attribute, which needs no style rule."""
+
+
+# --- text that came from somewhere else ----------------------------------------------------
+
+_CONTROL = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]"
+)
+_CODE_SPAN = re.compile(r"`([^`]+)`")
+
+
+def clean(text: object) -> str:
+    """Show control characters and bidi or zero-width marks as ``\\uXXXX``.
+
+    A header value that carries them could reorder or hide text on the page. Line breaks
+    and tabs are kept, because configuration examples need them.
+    """
+    return _CONTROL.sub(lambda match: f"\\u{ord(match.group()):04x}", str(text))
+
+
+def rich(text: object) -> Markup:
+    """Escape ``text`` for HTML and turn its Markdown code spans into ``<code>``.
+
+    Summaries, notes and remediation texts mark server values and directive names with
+    backticks (:func:`webposture.checks.quote`). Everything is escaped first, so the only
+    markup that can come out of this function is the ``<code>`` element added here.
+    """
+    escaped = str(escape(clean(text)))
+    return Markup(_CODE_SPAN.sub(r"<code>\1</code>", escaped))
+
+
+def _scalar(value: object) -> str:
+    if value is None:
+        return tr("없음", "none")
+    if isinstance(value, bool):
+        return tr("예", "yes") if value else tr("아니요", "no")
+    if isinstance(value, str):
+        return clean(value) if value else tr("(빈 값)", "(empty)")
+    return clean(value)
+
+
+def _is_scalar(value: object) -> bool:
+    return value is None or isinstance(value, str | int | float | bool)
+
+
+def _show(value: object) -> str:
+    """One observed value as text for the evidence table."""
+    if _is_scalar(value):
+        return _scalar(value)
+    if isinstance(value, list):
+        if not value:
+            return tr("없음", "none")
+        if all(_is_scalar(item) for item in value):
+            return ", ".join(_scalar(item) for item in value)
+    if isinstance(value, dict):
+        if not value:
+            return tr("없음", "none")
+        if all(_is_scalar(item) for item in value.values()):
+            return ", ".join(f"{clean(key)}: {_scalar(item)}" for key, item in value.items())
+    return clean(json.dumps(value, ensure_ascii=False))
+
+
+def evidence(finding: Finding) -> list[tuple[str, str]]:
+    """``(name, value)`` rows of what the check observed. The names are those of the JSON."""
+    return [(clean(key), _show(value)) for key, value in finding.observed.items()]
+
+
+# --- the KISA guide ------------------------------------------------------------------------
+
+
+@cache
+def _guide(language: Language) -> dict[str, Any]:
+    text = resources.files("webposture.standards").joinpath("kisa_web.yaml").read_text("utf-8")
+    loaded: dict[str, Any] = localize(yaml.safe_load(text), language)
+    return loaded
+
+
+def guide() -> dict[str, Any]:
+    """``kisa_web.yaml`` in the current language."""
+    return _guide(get_language())
+
+
+@dataclass(frozen=True)
+class Verdict:
+    code: str
+    """A :class:`Status` value, or ``none`` when no check judges the item directly."""
+
+    label: str
+
+
+@dataclass(frozen=True)
+class KisaRow:
+    """One item of the KISA guide and the checks that bear on it."""
+
+    code: str
+    name: str
+    area: str | None
+    importance: str | None
+    """The importance the guide gives the item, as a label. Not webposture's severity."""
+
+    page: int | None
+    criterion: str | None
+    scope: str | None
+    direct: tuple[Finding, ...]
+    related: tuple[Finding, ...]
+    verdict: Verdict
+
+
+@dataclass(frozen=True)
+class AreaCoverage:
+    """How much of one area of the guide the report touches."""
+
+    name: str
+    chapter: int
+    total: int
+    covered: tuple[str, ...]
+    uncovered: tuple[tuple[str, str, str], ...]
+    """``(code, name, importance label)`` of the items no check bears on."""
+
+
+def _item_verdict(direct: tuple[Finding, ...]) -> Verdict:
+    """The automated result for a guide item, from the checks that judge it directly."""
+    statuses = {finding.status for finding in direct}
+    if not statuses:
+        return Verdict("none", tr("직접 판정 없음", "No direct verdict"))
+    if Status.FAIL in statuses:
+        return Verdict(Status.FAIL.value, status_label(Status.FAIL))
+    if Status.UNKNOWN in statuses:
+        return Verdict(Status.UNKNOWN.value, status_label(Status.UNKNOWN))
+    if Status.PASS in statuses:
+        return Verdict(Status.PASS.value, tr("점검 범위에서 양호", "Pass within the scope checked"))
+    return Verdict(Status.NOT_APPLICABLE.value, status_label(Status.NOT_APPLICABLE))
+
+
+def _importance_label(code: str) -> str | None:
+    value = guide()["importance"].get(code)
+    return severity_label(Severity(value)) if value else None
+
+
+def _guide_order() -> list[str]:
+    return [code for area in guide()["areas"] for code in area["codes"]]
+
+
+def kisa_rows(report: Report) -> list[KisaRow]:
+    """Guide items that at least one check of the report bears on, in the guide's order."""
+    data = guide()
+    names: dict[str, str] = data["items"]
+    area_of = {code: area["name"] for area in data["areas"] for code in area["codes"]}
+    direct: dict[str, list[Finding]] = {}
+    related: dict[str, list[Finding]] = {}
+    for finding in report.findings:
+        for code in finding.kisa_web:
+            direct.setdefault(code, []).append(finding)
+        for code in finding.kisa_web_related:
+            related.setdefault(code, []).append(finding)
+    touched = set(direct) | set(related)
+    order = [code for code in _guide_order() if code in touched]
+    # A result saved by an older version can carry a code this version does not know.
+    order += sorted(touched - set(order))
+    rows = []
+    for code in order:
+        detail = data["details"].get(code, {})
+        own = tuple(direct.get(code, ()))
+        rows.append(
+            KisaRow(
+                code=code,
+                name=names.get(code, ""),
+                area=area_of.get(code),
+                importance=_importance_label(code),
+                page=detail.get("page"),
+                criterion=detail.get("criterion"),
+                scope=detail.get("scope"),
+                direct=own,
+                related=tuple(related.get(code, ())),
+                verdict=_item_verdict(own),
+            )
+        )
+    return rows
+
+
+def kisa_coverage(report: Report) -> list[AreaCoverage]:
+    """For each area of the guide, the items the report touches and the items it does not."""
+    data = guide()
+    names: dict[str, str] = data["items"]
+    touched = {
+        code
+        for finding in report.findings
+        for code in (*finding.kisa_web, *finding.kisa_web_related)
+    }
+    areas = []
+    for area in data["areas"]:
+        codes: list[str] = area["codes"]
+        areas.append(
+            AreaCoverage(
+                name=area["name"],
+                chapter=area["chapter"],
+                total=len(codes),
+                covered=tuple(code for code in codes if code in touched),
+                uncovered=tuple(
+                    (code, names[code], _importance_label(code) or "")
+                    for code in codes
+                    if code not in touched
+                ),
+            )
+        )
+    return areas
+
+
+# --- ISMS-P --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class IsmsRow:
+    number: str
+    name: str
+    findings: tuple[Finding, ...]
+    counts: dict[str, int]
+
+
+def _number_key(number: str) -> tuple[int, ...]:
+    return tuple(int(part) if part.isdigit() else 0 for part in number.split("."))
+
+
+def isms_rows(report: Report) -> list[IsmsRow]:
+    """ISMS-P controls the report's checks are mapped to, with the verdicts under each."""
+    names = _names("isms_p.yaml", get_language())
+    grouped: dict[str, list[Finding]] = {}
+    for finding in report.findings:
+        for number in finding.isms_p:
+            grouped.setdefault(number, []).append(finding)
+    rows = []
+    for number in sorted(grouped, key=_number_key):
+        findings = tuple(grouped[number])
+        counts = {status.value: 0 for status in Status}
+        for finding in findings:
+            counts[finding.status.value] += 1
+        rows.append(IsmsRow(number, names.get(number, ""), findings, counts))
+    return rows
+
+
+# --- comparison with an earlier result -----------------------------------------------------
+
+
+class ComparisonError(Exception):
+    """The earlier result cannot be compared with this one. The message says why."""
+
+
+class Change(StrEnum):
+    RESOLVED = "resolved"
+    REGRESSED = "regressed"
+    STILL_FAILING = "still_failing"
+    STILL_PASSING = "still_passing"
+    CHANGED = "changed"
+    UNCHANGED = "unchanged"
+    NEW_CHECK = "new_check"
+    REMOVED_CHECK = "removed_check"
+
+
+def change_label(change: Change) -> str:
+    return {
+        Change.RESOLVED: tr("조치됨", "Fixed"),
+        Change.REGRESSED: tr("새로 취약", "Newly failing"),
+        Change.STILL_FAILING: tr("계속 취약", "Still failing"),
+        Change.STILL_PASSING: tr("양호 유지", "Still passing"),
+        Change.CHANGED: tr("판정 변경", "Verdict changed"),
+        Change.UNCHANGED: tr("변화 없음", "No change"),
+        Change.NEW_CHECK: tr("이전 점검에 없던 항목", "Not in the earlier scan"),
+        Change.REMOVED_CHECK: tr("이번 점검에 없는 항목", "Not in this scan"),
+    }[change]
+
+
+@dataclass(frozen=True)
+class ChangeRow:
+    id: str
+    title: str
+    before: Status | None
+    after: Status | None
+    change: Change
+
+
+@dataclass(frozen=True)
+class Comparison:
+    baseline: Report
+    rows: tuple[ChangeRow, ...]
+    counts: dict[str, int]
+    same_criteria: bool
+    """Whether both results were made with the same tool version and check criteria."""
+
+
+def _change(before: Status | None, after: Status | None) -> Change:
+    if before is None:
+        return Change.NEW_CHECK
+    if after is None:
+        return Change.REMOVED_CHECK
+    if before is Status.FAIL and after is Status.PASS:
+        return Change.RESOLVED
+    if before is not Status.FAIL and after is Status.FAIL:
+        return Change.REGRESSED
+    if before is Status.FAIL and after is Status.FAIL:
+        return Change.STILL_FAILING
+    if before is Status.PASS and after is Status.PASS:
+        return Change.STILL_PASSING
+    return Change.UNCHANGED if before is after else Change.CHANGED
+
+
+def compare(report: Report, baseline: Report) -> Comparison:
+    """What changed between ``baseline`` (the earlier scan) and ``report``.
+
+    The two must be scans of the same host, the baseline the earlier one. Anything else is
+    not a follow-up check, and a table built from it would mislead.
+    """
+    if baseline.host != report.host:
+        raise ComparisonError(
+            tr(
+                f"이전 결과는 {baseline.host}의 점검 결과이고 이번 결과는 {report.host}의 "
+                "점검 결과입니다. 같은 호스트의 결과끼리만 비교합니다.",
+                f"The earlier result is a scan of {baseline.host} and this one is a scan of "
+                f"{report.host}. Only results for the same host are compared.",
+            )
+        )
+    if baseline.scanned_at >= report.scanned_at:
+        raise ComparisonError(
+            tr(
+                "이전 결과의 점검 일시가 이번 결과보다 이르지 않습니다. "
+                "--baseline에는 먼저 점검한 결과를 지정하십시오.",
+                "The earlier result was not scanned before this one. "
+                "Give --baseline the result of the scan that was made first.",
+            )
+        )
+    before = {finding.id: finding for finding in baseline.findings}
+    after = {finding.id: finding for finding in report.findings}
+    rows = [
+        ChangeRow(
+            finding.id,
+            finding.title,
+            before[finding.id].status if finding.id in before else None,
+            finding.status,
+            _change(before[finding.id].status if finding.id in before else None, finding.status),
+        )
+        for finding in report.findings
+    ]
+    rows += [
+        ChangeRow(finding.id, finding.title, finding.status, None, Change.REMOVED_CHECK)
+        for finding in baseline.findings
+        if finding.id not in after
+    ]
+    counts = {change.value: 0 for change in Change}
+    for row in rows:
+        counts[row.change.value] += 1
+    same = (
+        baseline.tool_version == report.tool_version
+        and baseline.standards_version == report.standards_version
+    )
+    return Comparison(baseline, tuple(rows), counts, same)
+
+
+# --- the page ------------------------------------------------------------------------------
+
+
+def bar_segments(counts: dict[str, int]) -> list[tuple[str, int, int]]:
+    """``(status, x, width)`` of each part of the summary bar, in SVG user units."""
+    total = sum(counts[status.name.lower()] for status in _STATUS_ORDER)
+    segments = []
+    x = 0
+    for index, status in enumerate(_STATUS_ORDER):
+        count = counts[status.name.lower()]
+        if not total or not count:
+            continue
+        last = not any(counts[later.name.lower()] for later in _STATUS_ORDER[index + 1 :])
+        width = BAR_WIDTH - x if last else round(BAR_WIDTH * count / total)
+        segments.append((status.value, x, width))
+        x += width
+    return segments
+
+
+def method_limits() -> list[str]:
+    """What the scan looked at and what it did not, as in the Markdown report."""
+    return [
+        tr(
+            "첫 페이지의 응답 헤더로 판정합니다. 로그인 이후 페이지, 다른 경로, 다른 하위 "
+            "도메인은 점검하지 않았습니다.",
+            "Verdicts rest on the response headers of the first page. Pages behind a login, "
+            "other paths and other subdomains were not checked.",
+        ),
+        tr(
+            "다른 호스트로 가는 리다이렉트는 따라가지 않습니다. 소유 인증을 확인한 호스트에만 "
+            "요청을 보냅니다.",
+            "Redirects to another host are not followed. Requests go only to the host whose "
+            "ownership was verified.",
+        ),
+        tr(
+            "쿠키는 이름과 속성만 확인했습니다. 쿠키 값은 저장하지 않습니다. CKY-02의 세션 "
+            "쿠키는 쿠키 이름으로 추정합니다.",
+            "For cookies only names and attributes were read. Cookie values are not stored. "
+            "For CKY-02, session cookies are identified by name, which is an estimate.",
+        ),
+        tr(
+            "HDR-06은 요청에 `Origin` 헤더로 존재하지 않는 출처를 넣어 서버의 응답을 확인했습니다.",
+            "For HDR-06, a request was sent with an `Origin` header naming an origin that does "
+            "not exist, and the server's response was examined.",
+        ),
+        tr(
+            "HTML의 `meta` 태그로 지정한 정책은 점검하지 않습니다.",
+            "Policies set with an HTML `meta` tag are not checked.",
+        ),
+        tr(
+            "TLS 항목은 조건을 하나씩 바꾼 ClientHello를 보내고 서버가 ServerHello로 답하는지, "
+            "경고(alert)로 거절하는지 확인했습니다. 접속한 주소 한 곳의 결과이며, 주소마다 "
+            "설정이 다르면 결과도 다를 수 있습니다.",
+            "For the TLS checks, ClientHellos that each change one condition were sent, to see "
+            "whether the server answers with a ServerHello or refuses with an alert. The result "
+            "is for the one address contacted, and may differ if addresses are configured "
+            "differently.",
+        ),
+        tr(
+            "하이브리드 그룹은 키 공유를 비운 TLS 1.3 ClientHello에 서버가 HelloRetryRequest로 "
+            "해당 그룹을 선택하는지로 판단합니다. 실제 브라우저의 선택은 브라우저가 보내는 "
+            "키 공유에 따라 다를 수 있습니다.",
+            "A hybrid group is judged by whether the server selects it in a HelloRetryRequest "
+            "when sent a TLS 1.3 ClientHello with an empty key share. What a real browser "
+            "negotiates can differ, depending on the key shares the browser sends.",
+        ),
+        tr(
+            "인증서는 Mozilla 루트 인증서 목록으로 검증했습니다. 서버가 제시한 인증서 한 장만 "
+            "확인했습니다. RSA와 ECDSA 인증서를 함께 사용하는 서버에는 다른 인증서가 더 있을 "
+            "수 있습니다.",
+            "The certificate was verified against the Mozilla root certificate list. Only the "
+            "one certificate the server presented was examined. A server that uses both RSA "
+            "and ECDSA certificates may have another.",
+        ),
+        tr(
+            "SSL 3.0 이하는 별도로 점검하지 않습니다.",
+            "SSL 3.0 and earlier are not checked separately.",
+        ),
+        tr(
+            "판정 근거가 불확실한 항목은 취약이 아니라 점검 불가로 표시합니다.",
+            'When the basis for a verdict is uncertain, the check is marked "Could not check", '
+            'not "Fail".',
+        ),
+    ]
+
+
+def _sections(report: Report, comparison: Comparison | None) -> list[tuple[str, str]]:
+    """``(anchor, title)`` of the numbered sections, in order."""
+    sections = [
+        ("overview", tr("점검 개요", "Scan overview")),
+        ("summary", tr("결과 요약", "Summary")),
+    ]
+    if comparison is not None:
+        sections.append(("comparison", tr("이전 점검과 비교", "Comparison with the earlier scan")))
+    sections += [
+        ("kisa", tr("KISA 가이드 항목별 결과", "Results by KISA guide item")),
+        ("isms-p", tr("ISMS-P 인증기준별 결과", "Results by ISMS-P control")),
+        ("details", tr("점검 항목별 상세 결과", "Detailed results by check")),
+        ("plan", tr("조치 계획 및 이행 확인", "Remediation plan and follow-up")),
+        ("pqc", tr("양자내성 준비도", "Post-quantum readiness")),
+        ("appendix", tr("부록", "Appendix")),
+    ]
+    return sections
+
+
+@cache
+def _style() -> str:
+    css = resources.files("webposture.report").joinpath("templates/report.css").read_text("utf-8")
+    if "</" in css:  # The style sheet goes into the page as it is.
+        raise ValueError("report.css must not contain a closing tag")
+    return css
+
+
+def style_hash() -> str:
+    """The SHA-256 of the report's style sheet in base64, for the ``style-src`` of its CSP."""
+    digest = hashlib.sha256(_style().encode("utf-8")).digest()
+    return base64.b64encode(digest).decode("ascii")
+
+
+@cache
+def _environment() -> Environment:
+    env = Environment(
+        loader=PackageLoader("webposture.report", "templates"),
+        autoescape=True,
+        trim_blocks=True,
+        lstrip_blocks=True,
+        undefined=StrictUndefined,
+    )
+    env.filters["rich"] = rich
+    env.filters["status"] = status_label
+    env.filters["severity"] = severity_label
+    env.filters["change"] = change_label
+    env.globals["tr"] = tr
+    return env
+
+
+def _request_counts(report: Report) -> tuple[int, int]:
+    http = sum(1 for request in report.requests if request.method != "TLS")
+    return http, len(report.requests) - http
+
+
+def render_html(report: Report, baseline: Report | None = None) -> str:
+    """The report as an HTML document. ``baseline`` adds a comparison with an earlier scan."""
+    comparison = compare(report, baseline) if baseline is not None else None
+    fixes = fixes_for(report)
+    counts = summary_counts(report)
+    specs = load_checks()
+    sections = _sections(report, comparison)
+    http_requests, tls_handshakes = _request_counts(report)
+    data = guide()
+    context: dict[str, Any] = {
+        "report": report,
+        "language": get_language(),
+        "zone": tr("KST", "UTC"),
+        "scanned_at": report_time(report.scanned_at),
+        "ownership_at": report_time(report.ownership_checked_at),
+        "counts": counts,
+        "total": len(report.findings),
+        "fail_breakdown": fail_breakdown(report),
+        "segments": bar_segments(counts),
+        "bar_width": BAR_WIDTH,
+        "bar_colors": BAR_COLORS,
+        "pqc_line": pqc_line(report),
+        "score_rows": score_rows(report),
+        "groups": group_lines(report),
+        "group_rows": group_rows(report),
+        "timeline": timeline(),
+        "fixes": fixes,
+        "fix_for": {fix.finding.id: fix for fix in fixes},
+        "criteria": {check_id: spec.pass_criteria for check_id, spec in specs.items()},
+        "evidence": evidence,
+        "kisa_rows": kisa_rows(report),
+        "kisa_coverage": kisa_coverage(report),
+        "kisa_names": data["items"],
+        "isms_rows": isms_rows(report),
+        "isms_names": _names("isms_p.yaml", get_language()),
+        "guide": data["guide"],
+        "comparison": comparison,
+        "baseline_at": report_time(comparison.baseline.scanned_at) if comparison else "",
+        "http_requests": http_requests,
+        "tls_handshakes": tls_handshakes,
+        "limits": method_limits(),
+        "sections": sections,
+        "number": {anchor: index for index, (anchor, _) in enumerate(sections, start=1)},
+        "title_of": dict(sections),
+        "user_agent": USER_AGENT,
+        "style": Markup(_style()),
+        "style_hash": style_hash(),
+    }
+    text = _environment().get_template("report.html.j2").render(context)
+    return text.strip() + "\n"
+
+
+__all__ = [
+    "AreaCoverage",
+    "Change",
+    "ChangeRow",
+    "Comparison",
+    "ComparisonError",
+    "Fix",
+    "IsmsRow",
+    "KisaRow",
+    "Verdict",
+    "bar_segments",
+    "change_label",
+    "clean",
+    "compare",
+    "evidence",
+    "isms_rows",
+    "kisa_coverage",
+    "kisa_rows",
+    "render_html",
+    "rich",
+    "style_hash",
+]

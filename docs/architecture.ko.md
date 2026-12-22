@@ -42,7 +42,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
-| `src/webposture/report/` | 리포트 템플릿(`templates/ko`, `templates/en`)과 렌더링 |
+| `src/webposture/report/` | 리포트 템플릿과 렌더링: Markdown(`templates/ko`, `templates/en`), HTML(`templates/report.html.j2`, `html.py`), 저장한 결과 읽기(`load.py`) |
 | `skills/webposture/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 실행하는 단위 테스트 |
 | `tests/lab/` | 실제 nginx, Apache, Caddy를 사용하는 검증 (수동 실행, CI에서는 실행하지 않음) |
@@ -78,7 +78,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | 파일 | 내용 |
 | --- | --- |
 | `checks.yaml` | 20개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
-| `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. 확인 근거를 주석에 기록 |
+| `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. `kisa_web.yaml`에는 가이드의 웹 관련 두 분야(코드, 중요도)와, 점검이 참조하는 항목의 쪽 번호, 판단 기준의 요지, 점검으로 확인할 수 있는 범위도 기록. 확인 근거를 주석에 기록 |
 | `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
 | `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |
 
@@ -89,10 +89,18 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 언어는 실행할 때 한 번 정합니다. `--lang`, `WEBPOSTURE_LANG` 환경 변수, 시스템 언어 순으로 확인합니다(`i18n.detect_language`). 시스템 언어가 한국어이면 한국어를, 그 밖의 경우에는 영어를 사용합니다.
 - 코드의 문장은 `tr(korean, english)` 호출이며, 임포트 시점이 아니라 필요한 시점에 평가합니다. 명령줄을 읽기 전에는 언어를 알 수 없기 때문입니다.
 - 데이터 파일은 두 언어를 나란히 둡니다. `title`과 `title_en`, `action`과 `action_en`입니다. 파일을 읽을 때 `i18n.localize()`가 하나를 선택합니다. 설정 예시는 주석이 있는 경우에만 `_en` 키를 두며, 두 예시는 주석만 다를 수 있습니다.
-- 리포트 템플릿은 언어마다 하나씩 있으며 로직과 구성이 같습니다.
+- Markdown 리포트의 템플릿은 언어마다 하나씩 있으며 로직과 구성이 같습니다. HTML 리포트는 두 언어가 템플릿 하나를 함께 쓰며, 템플릿의 모든 문장은 `tr()` 호출입니다.
 - 코드 값은 번역하지 않습니다. JSON의 `status`와 `severity`는 두 언어에서 같고, 양호나 Pass 같은 표시 문구는 `models.status_label()`과 `models.severity_label()`이 생성합니다.
 - MCP 서버는 호출이 지정한 언어로 각 호출에 응답합니다. 프로세스 전체의 언어를 고정하지 않으며, `i18n.use_language()`가 스레드 또는 태스크 하나에 대해서만 언어를 정하므로 동시에 처리되는 호출이 서로 영향을 주지 않습니다. 도구 이름, 도구 설명, 서버 안내문은 모델이 읽는 문구이므로 코드 값과 같이 영어로만 둡니다.
 - `tests/unit/test_i18n.py`가 위 사항을 모두 확인합니다. 영어 문장이 없는 한국어 문장, 두 문장에 들어가는 값의 차이, 데이터 키의 짝, 템플릿의 일치, 영어 리포트에 남은 한국어를 검사합니다.
+
+## HTML 리포트
+
+- `report/html.py`는 Markdown 리포트와 같은 `Report`를 렌더링합니다. 저장된 값이 아니라 계산한 값인 KISA 가이드 항목별 결과(`kisa_rows`, `kisa_coverage`), ISMS-P 인증기준별 결과(`isms_rows`), 이전 결과와의 비교(`compare`)를 추가합니다. JSON 형식은 바뀌지 않습니다.
+- 가이드 항목의 자동 점검 결과는 그 항목의 판단 기준을 직접 확인하는 점검(`kisa_web`)만으로 정합니다. 같은 위험을 줄이는 점검(`kisa_web_related`)은 옆에 나열할 뿐 결과를 정하지 않습니다.
+- 파일은 다른 자원이 필요하지 않습니다. 스크립트, 인라인 style 속성, 외부 자원이 없으며, Content-Security-Policy는 파일 안의 스타일시트만 해시로 허용합니다(`style_hash`). 확인자가 기입하는 칸은 스크립트가 필요 없는 `contenteditable`입니다.
+- 템플릿은 자동 이스케이프를 켠 상태로 렌더링합니다. 요약 문장, 참고 사항, 조치 방법은 값을 백틱으로 표시하며, `rich` 필터는 전체 문자열을 먼저 이스케이프한 뒤 그 구간만 `<code>`로 바꿉니다. 따라서 점검 대상 서버에서 온 마크업은 페이지에 들어갈 수 없습니다. 제어 문자와 방향 전환 문자는 `\uXXXX`로 표기합니다(`clean`).
+- `report/load.py`는 `webposture report`와 `--baseline`을 위해 저장된 JSON 결과를 읽습니다. 0.2.0 이전 결과에 들어 있는 한국어 판정 라벨은 이후에 쓰는 코드로 바꿉니다. 다른 호스트의 결과나 더 이르지 않은 결과는 기준 결과로 받지 않으며(`ComparisonError`), `scan` 명령은 요청을 보내기 전에 기준 결과를 먼저 읽습니다.
 
 ## MCP 서버
 

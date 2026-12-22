@@ -42,7 +42,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
-| `src/webposture/report/` | Report templates (`templates/ko`, `templates/en`) and rendering |
+| `src/webposture/report/` | Report templates and rendering: Markdown (`templates/ko`, `templates/en`), HTML (`templates/report.html.j2`, `html.py`), and reading a saved result (`load.py`) |
 | `skills/webposture/` | Claude skill |
 | `tests/unit/` | Unit tests that run without a network |
 | `tests/lab/` | Verification against real nginx, Apache and Caddy (run by hand, not in CI) |
@@ -78,7 +78,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 | File | Contents |
 | --- | --- |
 | `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 20 checks |
-| `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. The source of each is recorded in comments |
+| `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |
 
@@ -89,10 +89,18 @@ Server configuration examples exist only for checks that can be fixed in server 
 - The language is chosen once per run: `--lang`, then the `WEBPOSTURE_LANG` environment variable, then the system locale (`i18n.detect_language`). Korean is used for a Korean locale and English otherwise.
 - Sentences in the code are `tr(korean, english)` calls evaluated when they are needed, never at import time, because the language is not known until the command line has been read.
 - Data files hold both languages side by side: `title` and `title_en`, `action` and `action_en`. `i18n.localize()` picks one when the file is loaded. A configuration example has an `_en` twin only when it contains comments, and the two may differ in comments only.
-- The report has one template per language, with the same logic and layout.
+- The Markdown report has one template per language, with the same logic and layout. The HTML report has one template for both languages, in which every sentence is a `tr()` call.
 - Codes are not translated. In JSON, `status` and `severity` are the same in both languages, and labels such as 양호 or Pass are produced by `models.status_label()` and `models.severity_label()`.
 - The MCP server answers each call in the language the call names. It does not fix the language for the process: `i18n.use_language()` sets it for one thread or task, so calls that overlap do not affect each other. Tool names, tool descriptions and the server instructions are English only, like codes, because the model reads them.
 - `tests/unit/test_i18n.py` checks all of the above: no Korean sentence without an English one, the same values in both, matching data keys, matching templates, and an English report with no Korean in it.
+
+## HTML report
+
+- `report/html.py` renders the same `Report` as the Markdown report. It adds views that are computed, not stored: the results by KISA guide item (`kisa_rows`, `kisa_coverage`), the results by ISMS-P control (`isms_rows`) and the comparison with an earlier result (`compare`). The JSON format does not change.
+- A guide item gets an automated result only from the checks that test its own criterion (`kisa_web`). Checks that reduce the same risk (`kisa_web_related`) are listed beside it and do not decide it.
+- The file is self-contained. It has no script, no inline style attribute and no external resource, and its Content-Security-Policy allows only the style sheet inside it, by hash (`style_hash`). The cells a reviewer fills in are `contenteditable`, which needs no script.
+- The template is rendered with autoescaping on. Summaries, notes and remediation texts mark values with backticks, and the `rich` filter escapes the whole text before it turns those spans into `<code>`, so no markup from the scanned server can reach the page. Control characters and bidi marks are shown as `\uXXXX` (`clean`).
+- `report/load.py` reads a saved JSON result for `webposture report` and `--baseline`. It maps the Korean labels that results before 0.2.0 carry to the codes used since. A baseline for another host, or one that is not earlier, is refused (`ComparisonError`), and the `scan` command reads the baseline before it sends any request.
 
 ## MCP server
 

@@ -1,0 +1,391 @@
+{#- HTML report, Korean and English in one template.
+    Every sentence is written as tr("한국어", "English"), so the two languages share one
+    layout. Autoescaping is on: values that came from the scanned server are escaped where
+    they are printed. The `rich` filter escapes too, then turns `code spans` into <code>.
+    No script, no inline style attribute and no external resource: the Content-Security-Policy
+    below allows only the one style sheet, by hash (webposture.report.html.style_hash). -#}
+{% macro badge(status) -%}
+<span class="badge s-{{ status.value }}">{{ status | status }}</span>
+{%- endmacro %}
+{% macro heading(anchor) -%}
+<h2 id="{{ anchor }}">{{ number[anchor] }}. {{ title_of[anchor] }}</h2>
+{%- endmacro %}
+{% macro check_list(findings) -%}
+<ul class="plain">
+{% for finding in findings %}
+  <li><a href="#{{ finding.id }}">{{ finding.id }}</a> {{ finding.title }} {{ badge(finding.status) }}</li>
+{% endfor %}
+</ul>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{{ style_hash }}'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="generator" content="webposture {{ report.tool_version }}">
+<title>{{ tr("%s 웹 보안 점검 결과보고서", "Web security check report for %s") | format(report.host) }}</title>
+<style>{{ style }}</style>
+</head>
+<body>
+<main>
+<header class="cover">
+  <p class="kind">{{ tr("웹 보안·양자내성 준비도 자가 점검", "Web security and post-quantum readiness self-assessment") }}</p>
+  <h1>{{ tr("%s 웹 보안 점검 결과보고서", "Web security check report for %s") | format(report.host) }}</h1>
+  <p class="small">{{ tr("점검 일시", "Scanned at") }} {{ scanned_at }} ({{ zone }}) · webposture {{ report.tool_version }}</p>
+</header>
+
+<nav class="toc" aria-label="{{ tr("목차", "Contents") }}">
+  <ol>
+{% for anchor, title in sections %}
+    <li><a href="#{{ anchor }}">{{ title }}</a></li>
+{% endfor %}
+  </ol>
+</nav>
+
+{{ heading("overview") }}
+<table class="meta">
+  <tbody>
+    <tr><th scope="row">{{ tr("점검 대상", "Target") }}</th><td><code>{{ report.host }}</code>{% if report.host != report.domain %} ({{ tr("소유를 인증한 도메인", "verified domain") }} <code>{{ report.domain }}</code>){% endif %}</td></tr>
+    <tr><th scope="row">{{ tr("점검 일시", "Scanned at") }}</th><td>{{ scanned_at }} ({{ zone }})</td></tr>
+    <tr><th scope="row">{{ tr("소유 인증", "Ownership verification") }}</th><td>{{ tr("DNS TXT 레코드 확인됨", "DNS TXT record confirmed") }} ({{ ownership_at }} {{ zone }})</td></tr>
+    <tr><th scope="row">{{ tr("점검 도구", "Tool") }}</th><td>webposture {{ report.tool_version }} ({{ tr("점검 기준", "check criteria") }} {{ report.standards_version }})</td></tr>
+    <tr><th scope="row">{{ tr("점검 방법", "Method") }}</th><td>{{ tr("외부에서 로그인 없이 수행한 원격 자동 점검입니다. HTTP GET 요청 %d회와 TLS 핸드셰이크 %d회를 보냈으며 응답 본문은 읽지 않았습니다.", "A remote automated check from outside, without logging in. %d HTTP GET requests and %d TLS handshakes were sent, and response bodies were not read.") | format(http_requests, tls_handshakes) }} {{ tr("전송한 요청은 부록 A에 모두 기록되어 있습니다.", "Every request sent is listed in Appendix A.") }}</td></tr>
+    <tr><th scope="row">{{ tr("점검 항목", "Checks") }}</th><td>{{ tr("%d개 (TLS, 보안 헤더, 쿠키, 양자내성)", "%d (TLS, security headers, cookies, post-quantum)") | format(total) }}{% if report.skipped %}, {{ tr("미점검 %d개", "%d not run") | format(report.skipped | length) }}{% endif %}</td></tr>
+    <tr><th scope="row">{{ tr("대조 기준", "Reference documents") }}</th><td>{{ tr("KISA 「%s」, ISMS-P 인증기준", "KISA \"%s\"; ISMS-P certification criteria") | format(guide.title) }}</td></tr>
+{% if report.cdn %}
+    <tr><th scope="row">CDN</th><td>{{ tr("응답이 CDN(%s)을 거쳐 전달됩니다. TLS와 양자내성 항목은 CDN이 방문자와 맺는 연결을 측정한 결과입니다.", "Responses are delivered through a CDN (%s). The TLS and post-quantum checks measure the connection that the CDN makes with visitors.") | format(report.cdn) }}</td></tr>
+{% endif %}
+    <tr><th scope="row">{{ tr("점검자", "Performed by") }}</th><td class="fill" contenteditable="true" aria-label="{{ tr("점검자", "Performed by") }}"></td></tr>
+    <tr><th scope="row">{{ tr("확인자(책임자)", "Reviewed by (person responsible)") }}</th><td class="fill" contenteditable="true" aria-label="{{ tr("확인자(책임자)", "Reviewed by (person responsible)") }}"></td></tr>
+  </tbody>
+</table>
+<div class="note">
+  <p>{{ tr("이 문서는 자동 점검 도구로 수행한 자가 점검 결과입니다. 판정은 webposture의 점검 기준에 따른 예비 판정이며, 인증 심사나 취약점 분석·평가의 판단을 대체하지 않습니다. 자동 점검으로 확인할 수 없는 문제가 있을 수 있습니다.", "This document is a self-assessment made with an automated tool. The verdicts are preliminary, made by webposture's check criteria, and do not replace the judgment of a certification audit or a vulnerability assessment. There may be problems that automated checks cannot find.") }}</p>
+  <p>{{ tr("KISA 가이드는 수록된 판단 기준이 권고 사항이며, 양호와 취약의 실제 판단은 현업의 정책과 운용 상황을 고려하여 분석·평가 수행자가 최종 결정한다고 밝히고 있습니다(가이드 2쪽). 취약으로 표시된 항목이라도 위험을 감당할 수 있는 보안 조치와 근거가 있으면 수행자가 달리 판단할 수 있습니다. 그러한 사정은 %d장의 비고란에 기록하십시오.", "The KISA guide states that its criteria are recommendations, and that the person carrying out the assessment makes the final call between good and vulnerable in view of the policies and operating conditions in place (page 2 of the guide). Where a check is marked as failing but compensating measures and grounds exist, the assessor may judge otherwise. Record such circumstances in the remarks column of section %d.") | format(number["plan"]) }}</p>
+  <p class="screen-only">{{ tr("노란색 칸은 화면에서 바로 입력할 수 있습니다. 입력한 내용은 파일에 저장되지 않으므로, 입력한 뒤 인쇄하거나 PDF로 저장하십시오.", "The yellow cells can be typed into on screen. What is typed is not saved in the file, so print the page or save it as a PDF afterwards.") }}</p>
+</div>
+
+{{ heading("summary") }}
+<div class="tiles">
+  <div class="tile t-fail"><div class="value">{{ counts.fail }}</div><div class="label">{{ tr("취약", "Fail") }}{{ fail_breakdown }}</div></div>
+  <div class="tile t-pass"><div class="value">{{ counts.pass }}</div><div class="label">{{ tr("양호", "Pass") }}</div></div>
+  <div class="tile t-unknown"><div class="value">{{ counts.unknown }}</div><div class="label">{{ tr("점검 불가", "Could not check") }}</div></div>
+  <div class="tile"><div class="value">{{ counts.not_applicable }}</div><div class="label">{{ tr("해당 없음", "Not applicable") }}</div></div>
+  <div class="tile"><div class="value">{% if report.pqc_score is none %}-{% else %}{{ report.pqc_score }}{% endif %}</div><div class="label">{{ tr("양자내성 준비도", "Post-quantum readiness") }}{% if report.pqc_grade %} ({{ tr("%s 등급", "grade %s") | format(report.pqc_grade) }}){% endif %}</div></div>
+</div>
+{% if segments %}
+<svg class="bar" viewBox="0 0 {{ bar_width }} 12" preserveAspectRatio="none" role="img" aria-label="{{ tr("판정별 항목 수: 취약 %d, 양호 %d, 점검 불가 %d, 해당 없음 %d", "Checks by verdict: fail %d, pass %d, could not check %d, not applicable %d") | format(counts.fail, counts.pass, counts.unknown, counts.not_applicable) }}">
+{% for status, x, width in segments %}
+  <rect fill="{{ bar_colors[status] }}" x="{{ x }}" y="0" width="{{ width }}" height="12"></rect>
+{% endfor %}
+</svg>
+{% endif %}
+{% if report.notes %}
+<h3>{{ tr("판정을 읽기 전에 알아야 할 사항", "Read before the verdicts") }}</h3>
+<ul>
+{% for note in report.notes %}
+  <li>{{ note | rich }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<h3>{{ tr("취약으로 판정한 항목", "Checks that failed") }}</h3>
+{% if fixes %}
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>{{ tr("점검 항목", "Check") }}</th><th class="nowrap">{{ tr("중요도", "Severity") }}</th><th>{{ tr("점검 결과", "Result") }}</th></tr></thead>
+  <tbody>
+{% for fix in fixes %}
+    <tr><td class="nowrap"><a href="#{{ fix.finding.id }}">{{ fix.finding.id }}</a></td><td>{{ fix.finding.title }}</td><td class="nowrap">{{ fix.finding.severity | severity }}</td><td>{{ fix.finding.summary | rich }}</td></tr>
+{% endfor %}
+  </tbody>
+</table>
+<p class="small">{{ tr("중요도 순으로 정렬했습니다. 조치 방법은 항목별 상세 결과에, 조치 계획을 적는 표는 %d장에 있습니다.", "Sorted by severity. Fixes are given with the detailed results, and the table for the remediation plan is in section %d.") | format(number["plan"]) }}</p>
+{% else %}
+<p>{{ tr("취약으로 판정한 항목이 없습니다.", "No check failed.") }}</p>
+{% endif %}
+
+{% if comparison %}
+{{ heading("comparison") }}
+<p>{{ tr("%s (%s)에 수행한 이전 점검 결과와 비교했습니다. 이전 점검은 webposture %s(점검 기준 %s)로 수행했습니다.", "Compared with the earlier scan made at %s (%s). The earlier scan was made with webposture %s (check criteria %s).") | format(baseline_at, zone, comparison.baseline.tool_version, comparison.baseline.standards_version or "-") }}</p>
+{% if not comparison.same_criteria %}
+<div class="note"><p>{{ tr("두 점검의 도구 버전이나 점검 기준이 다릅니다. 점검 항목과 판정 기준이 달라졌을 수 있으므로, 판정이 바뀐 항목은 상세 결과의 관측 값으로 실제 설정이 바뀌었는지 확인하십시오.", "The two scans differ in tool version or check criteria. Checks and criteria may have changed between them, so for a check whose verdict changed, confirm from the observed values in the detailed results that the configuration itself changed.") }}</p></div>
+{% endif %}
+<div class="tiles">
+  <div class="tile t-pass"><div class="value">{{ comparison.counts.resolved }}</div><div class="label">{{ tr("조치됨 (취약에서 양호로)", "Fixed (fail to pass)") }}</div></div>
+  <div class="tile t-fail"><div class="value">{{ comparison.counts.still_failing }}</div><div class="label">{{ tr("계속 취약", "Still failing") }}</div></div>
+  <div class="tile t-fail"><div class="value">{{ comparison.counts.regressed }}</div><div class="label">{{ tr("새로 취약", "Newly failing") }}</div></div>
+  <div class="tile"><div class="value">{{ comparison.counts.new_check }}</div><div class="label">{{ tr("이전 점검에 없던 항목", "Not in the earlier scan") }}</div></div>
+  <div class="tile"><div class="value">{% if comparison.baseline.pqc_score is none %}-{% else %}{{ comparison.baseline.pqc_score }}{% endif %} → {% if report.pqc_score is none %}-{% else %}{{ report.pqc_score }}{% endif %}</div><div class="label">{{ tr("양자내성 준비도", "Post-quantum readiness") }}</div></div>
+</div>
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>{{ tr("점검 항목", "Check") }}</th><th class="nowrap">{{ tr("이전 판정", "Earlier verdict") }}</th><th class="nowrap">{{ tr("이번 판정", "This verdict") }}</th><th class="nowrap">{{ tr("변화", "Change") }}</th></tr></thead>
+  <tbody>
+{% for row in comparison.rows %}
+    <tr>
+      <td class="nowrap">{% if row.after %}<a href="#{{ row.id }}">{{ row.id }}</a>{% else %}{{ row.id }}{% endif %}</td>
+      <td>{{ row.title }}</td>
+      <td class="nowrap">{% if row.before %}{{ badge(row.before) }}{% else %}-{% endif %}</td>
+      <td class="nowrap">{% if row.after %}{{ badge(row.after) }}{% else %}-{% endif %}</td>
+      <td class="nowrap"><span class="badge c-{{ row.change.value }}">{{ row.change | change }}</span></td>
+    </tr>
+{% endfor %}
+  </tbody>
+</table>
+<p class="small">{{ tr("\"새로 취약\"은 이전 점검에서 취약이 아니었던 항목이 이번에 취약으로 판정된 경우입니다. 조치했던 항목이 다시 취약해진 경우도 여기에 해당하므로 원인을 확인하십시오.", "\"Newly failing\" means a check that was not failing in the earlier scan fails in this one. That includes a fixed item that has become vulnerable again, so look into the cause.") }}</p>
+{% endif %}
+
+{{ heading("kisa") }}
+<p>{{ tr("%s 「%s」의 항목 가운데 이 점검이 다루는 항목입니다. \"대응 점검\"은 그 항목의 판단 기준을 그대로 확인하는 점검이고, \"관련 점검\"은 판단 기준은 아니지만 같은 위험을 줄이는 설정을 확인하는 점검입니다. \"자동 점검 결과\"는 대응 점검만으로 정합니다.", "The items of the %s \"%s\" that this scan bears on. A \"direct check\" confirms the item's own criterion. A \"related check\" confirms a setting that is not the criterion but reduces the same risk. The \"automated result\" is decided by the direct checks alone.") | format(guide.publisher, guide.title) }}</p>
+<table class="kisa">
+  <thead><tr><th>{{ tr("가이드 항목", "Guide item") }}</th><th>{{ tr("양호 판단 기준(요지)", "Criterion for good (gist)") }}</th><th>{{ tr("점검과 판정", "Checks and verdicts") }}</th><th>{{ tr("자동 점검 결과", "Automated result") }}</th></tr></thead>
+  <tbody>
+{% for row in kisa_rows %}
+    <tr>
+      <td><strong>{{ row.code }}</strong> {{ row.name }}{% if row.area %}<br><span class="small">{{ row.area }}{% if row.importance %} · {{ tr("가이드 중요도 %s", "guide importance %s") | format(row.importance) }}{% endif %}{% if row.page %} · {{ tr("%d쪽", "p. %d") | format(row.page) }}{% endif %}</span>{% endif %}</td>
+      <td>{{ row.criterion or "-" }}</td>
+      <td>
+{% if row.direct %}
+        <div class="small">{{ tr("대응 점검", "Direct checks") }}</div>
+        {{ check_list(row.direct) }}
+{% endif %}
+{% if row.related %}
+        <div class="small">{{ tr("관련 점검", "Related checks") }}</div>
+        {{ check_list(row.related) }}
+{% endif %}
+      </td>
+      <td><span class="badge s-{{ row.verdict.code }}">{{ row.verdict.label }}</span></td>
+    </tr>
+{% if row.scope %}
+    <tr class="sub"><td colspan="4"><strong>{{ tr("확인한 범위와 남은 확인", "What was checked and what remains") }}</strong>: {{ row.scope }}</td></tr>
+{% endif %}
+{% endfor %}
+  </tbody>
+</table>
+<p class="small">{{ tr("가이드 중요도는 가이드가 항목에 부여한 값이며 webposture 점검의 중요도와 다를 수 있습니다. 판단 기준은 webposture가 옮겨 적은 요지이므로, 제출 자료에 인용하기 전에 원문을 확인하십시오. 항목 대응은 webposture의 해석입니다.", "Guide importance is the value the guide gives the item and may differ from the severity of a webposture check. The criteria are gists written by webposture, so check the original before citing them in a submission. The mapping of checks to items is webposture's reading. The English names of the items are webposture's translations, not official ones.") }}</p>
+<h3>{{ tr("이 점검이 다루지 않는 가이드 항목", "Guide items this scan does not cover") }}</h3>
+<p>{{ tr("아래 항목은 판정하지 않았습니다. 양호를 의미하지 않습니다. 서버 설정 파일, 소스코드, 로그인 이후의 기능을 확인해야 하는 항목이어서 외부 자동 점검으로는 판단할 수 없습니다.", "The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do.") }}</p>
+{% for area in kisa_coverage %}
+<h4>{{ tr("%(chapter)d장 %(name)s: %(total)d개 항목 가운데 %(left)d개를 다루지 않음", "Chapter %(chapter)d, %(name)s: %(left)d of %(total)d items not covered") | format(chapter=area.chapter, name=area.name, total=area.total, left=area.uncovered | length) }}</h4>
+<ul class="cols">
+{% for code, name, importance in area.uncovered %}
+  <li><strong>{{ code }}</strong> {{ name }}{% if importance %} ({{ importance }}){% endif %}</li>
+{% endfor %}
+</ul>
+{% endfor %}
+
+{{ heading("isms-p") }}
+<p>{{ tr("점검 항목을 ISMS-P 인증기준 번호별로 묶었습니다. 이 대응은 webposture의 해석이며 심사 판단을 대체하지 않습니다. 인증기준 가운데 이 점검이 확인하는 것은 외부에서 관측되는 기술 설정의 일부입니다.", "The checks grouped by ISMS-P certification criteria number. The mapping is webposture's reading and does not replace an auditor's judgment. Of each control, this scan confirms only part of the technical configuration that can be observed from outside.") }}</p>
+<table>
+  <thead><tr><th>{{ tr("인증기준", "Control") }}</th><th class="num">{{ tr("취약", "Fail") }}</th><th class="num">{{ tr("양호", "Pass") }}</th><th class="num">{{ tr("점검 불가", "Could not check") }}</th><th class="num">{{ tr("해당 없음", "Not applicable") }}</th><th>{{ tr("취약으로 판정한 점검", "Checks that failed") }}</th></tr></thead>
+  <tbody>
+{% for row in isms_rows %}
+    <tr>
+      <td><strong>{{ row.number }}</strong> {{ row.name }}</td>
+      <td class="num">{{ row.counts.fail }}</td>
+      <td class="num">{{ row.counts.pass }}</td>
+      <td class="num">{{ row.counts.unknown }}</td>
+      <td class="num">{{ row.counts.not_applicable }}</td>
+      <td>{% set failed = row.findings | selectattr("status.value", "equalto", "fail") | list %}{% if failed %}{% for finding in failed %}<a href="#{{ finding.id }}">{{ finding.id }}</a> {{ finding.title }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}-{% endif %}</td>
+    </tr>
+{% endfor %}
+  </tbody>
+</table>
+<div class="note">
+  <p>{{ tr("인증기준 2.11.2(취약점 점검 및 조치)의 자료로 쓰려면 점검 일시, 대상, 방법, 결과와 함께 발견 사항의 조치 내역, 조치 후 재점검 결과, 조치하지 못한 항목의 사유와 보완 대책을 남겨 두는 것이 일반적입니다. 이 문서의 %d장(점검 개요), %d장(상세 결과), %d장(조치 계획 및 이행 확인)이 그 자료에 해당합니다. 조치를 마친 뒤 다시 점검하여 이 결과와 비교하면 이행 확인 자료가 됩니다.", "To serve as material for control 2.11.2 (vulnerability inspection and remediation), a record usually holds the date, target, method and results of the check together with the remediation of what was found, the result of a re-check after remediation, and, for items that cannot be fixed, the reason and the compensating measures. Sections %d (scan overview), %d (detailed results) and %d (remediation plan and follow-up) of this document are that material. A new scan after remediation, compared with this result, documents the follow-up.") | format(number["overview"], number["details"], number["plan"]) }}</p>
+</div>
+
+{{ heading("details") }}
+<p>{{ tr("항목마다 판정 기준, 점검 결과, 판정의 근거가 된 관측 값을 적었습니다. 관측 값의 이름은 JSON 결과의 이름과 같습니다.", "For each check: the criterion, the result and the observed values the verdict rests on. The names of the observed values are those of the JSON result.") }}</p>
+{% for finding in report.findings %}
+<article class="check{% if finding.status.value == "fail" %} is-fail{% endif %}" id="{{ finding.id }}">
+  <h3><span class="id">{{ finding.id }}</span> <span class="grow">{{ finding.title }}</span> <span class="small">{{ tr("중요도", "Severity") }} {{ finding.severity | severity }}</span> {{ badge(finding.status) }}</h3>
+  <div class="body">
+    <dl>
+{% if finding.id in criteria %}
+      <dt>{{ tr("판정 기준", "Criterion") }}</dt><dd>{{ criteria[finding.id] | rich }}</dd>
+{% endif %}
+      <dt>{{ tr("점검 결과", "Result") }}</dt><dd>{{ finding.summary | rich }}</dd>
+{% set rows = evidence(finding) %}
+{% if rows %}
+      <dt>{{ tr("관측 값", "Observed values") }}</dt>
+      <dd>
+        <table>
+          <tbody>
+{% for name, value in rows %}
+            <tr><th scope="row" class="mono">{{ name }}</th><td class="mono">{{ value }}</td></tr>
+{% endfor %}
+          </tbody>
+        </table>
+      </dd>
+{% endif %}
+      <dt>{{ tr("관련 기준", "Standards") }}</dt>
+      <dd>
+{% if finding.kisa_web or finding.kisa_web_related %}
+        KISA: {% for code in finding.kisa_web %}{{ code }} {{ kisa_names.get(code, "") }}{% if not loop.last or finding.kisa_web_related %}, {% endif %}{% endfor %}{% for code in finding.kisa_web_related %}{{ code }} {{ kisa_names.get(code, "") }} ({{ tr("관련", "related") }}){% if not loop.last %}, {% endif %}{% endfor %}<br>
+{% endif %}
+        ISMS-P: {% for number_ in finding.isms_p %}{{ number_ }} {{ isms_names.get(number_, "") }}{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}
+      </dd>
+{% if finding.id in fix_for %}
+{% set fix = fix_for[finding.id] %}
+      <dt>{{ tr("조치 방법", "Fix") }}</dt>
+      <dd>
+{% if fix.action %}
+        <p>{{ fix.action | rich }}</p>
+{% else %}
+        <p>{{ tr("조치 방법은 아직 작성되지 않았습니다.", "No fix has been written for this check yet.") }}</p>
+{% endif %}
+{% for example in fix.examples %}
+        <h4>{{ tr("%s 설정 예시", "%s configuration example") | format(example.label) }}</h4>
+        <pre><code>{{ example.code }}</code></pre>
+{% endfor %}
+{% if fix.note %}
+        <p class="small">{{ fix.note | rich }}</p>
+{% endif %}
+      </dd>
+{% endif %}
+    </dl>
+  </div>
+</article>
+{% endfor %}
+{% if fixes %}
+<div class="note">
+  <p>{{ tr("설정 예시의 `example.com`과 파일 경로는 실제 값으로 바꾸십시오. 설정을 변경한 뒤에는 서버 설정을 다시 불러오고 재점검하여 결과를 확인하십시오.", "Replace `example.com` and the file paths in the examples with your actual values. After changing a setting, reload the server configuration and scan again to confirm the result.") | rich }}</p>
+{% if report.cdn %}
+  <p>{{ tr("응답이 CDN(%s)을 거쳐 전달됩니다. TLS와 양자내성 항목(TLS-02부터 TLS-06, PQC-01과 PQC-02)은 서버 설정 예시가 아니라 CDN 설정에서 조치해야 합니다. HSTS와 보안 헤더는 원본 서버와 CDN 중 어느 쪽에서 설정해도 됩니다.", "Responses are delivered through a CDN (%s). Fix the TLS and post-quantum checks (TLS-02 through TLS-06, PQC-01 and PQC-02) in the CDN settings, not with the server configuration examples. HSTS and the security headers can be set on either the origin server or the CDN.") | format(report.cdn) }}</p>
+{% endif %}
+</div>
+{% endif %}
+
+{{ heading("plan") }}
+{% if fixes %}
+<p>{{ tr("취약으로 판정한 항목의 조치 계획과 결과를 기록하는 표입니다. 조치하지 않기로 한 항목은 비고란에 사유와 보완 대책, 승인자를 적으십시오.", "A table for recording the plan and outcome for each failed check. For an item that will not be fixed, write the reason, the compensating measures and who approved it in the remarks column.") }}</p>
+<table class="plan">
+  <thead>
+    <tr>
+      <th>{{ tr("점검 항목", "Check") }}</th>
+      <th class="nowrap">{{ tr("중요도", "Severity") }}</th>
+      <th>{{ tr("조치 방법", "Fix") }}</th>
+      <th>{{ tr("조치 구분", "Priority") }}<br><span class="small">{{ tr("즉시·단기·중기·장기", "immediate, short, mid or long term") }}</span></th>
+      <th>{{ tr("담당자", "Owner") }}</th>
+      <th>{{ tr("완료 예정일", "Due date") }}</th>
+      <th>{{ tr("조치 결과와 확인일", "Outcome and date confirmed") }}</th>
+      <th>{{ tr("비고", "Remarks") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+{% for fix in fixes %}
+    <tr>
+      <td><a href="#{{ fix.finding.id }}">{{ fix.finding.id }}</a> {{ fix.finding.title }}</td>
+      <td class="nowrap">{{ fix.finding.severity | severity }}</td>
+      <td>{% if fix.action %}{{ fix.action | rich }}{% else %}-{% endif %}</td>
+      <td class="fill" contenteditable="true" aria-label="{{ tr("조치 구분", "Priority") }}"></td>
+      <td class="fill" contenteditable="true" aria-label="{{ tr("담당자", "Owner") }}"></td>
+      <td class="fill" contenteditable="true" aria-label="{{ tr("완료 예정일", "Due date") }}"></td>
+      <td class="fill" contenteditable="true" aria-label="{{ tr("조치 결과와 확인일", "Outcome and date confirmed") }}"></td>
+      <td class="fill" contenteditable="true" aria-label="{{ tr("비고", "Remarks") }}"></td>
+    </tr>
+{% endfor %}
+  </tbody>
+</table>
+<p class="small">{{ tr("조치를 마친 뒤 `webposture scan %s --format html --baseline <이 점검의 JSON 결과>`로 다시 점검하면, 항목별로 조치 여부를 보여 주는 비교표가 리포트에 추가됩니다. 비교하려면 이번 점검 결과를 JSON으로도 저장해 두어야 합니다.", "After remediation, scan again with `webposture scan %s --format html --baseline <the JSON result of this scan>`, and the report gains a table that shows, check by check, whether each item was fixed. For that comparison, keep the result of this scan as JSON as well.") | format(report.host) | rich }}</p>
+{% else %}
+<p>{{ tr("취약으로 판정한 항목이 없어 조치할 항목이 없습니다.", "No check failed, so there is nothing to remediate.") }}</p>
+{% endif %}
+
+{{ heading("pqc") }}
+{% if report.pqc_score is none %}
+<p>{{ tr("TLS 항목 가운데 확인하지 못한 항목이 있어 점수를 계산하지 않았습니다. 추정값으로 점수를 산정하지 않습니다.", "Some TLS checks could not be checked, so no score was calculated. The score is never calculated from estimates.") }}</p>
+{% else %}
+<p><strong>{{ tr("%d점, %s 등급", "%d points, grade %s") | format(report.pqc_score, report.pqc_grade) }}</strong>. {{ tr("A는 85점 이상, B는 70점 이상, C는 50점 이상, D는 50점 미만입니다.", "A is 85 or more, B is 70 or more, C is 50 or more and D is below 50.") }}</p>
+<table>
+  <thead><tr><th>{{ tr("항목", "Item") }}</th><th class="num">{{ tr("배점", "Points") }}</th><th class="num">{{ tr("득점", "Earned") }}</th></tr></thead>
+  <tbody>
+{% for label, weight, earned in score_rows %}
+    <tr><td>{{ label }}</td><td class="num">{{ weight }}</td><td class="num">{{ earned }}</td></tr>
+{% endfor %}
+    <tr><th scope="row">{{ tr("합계", "Total") }}</th><th class="num">100</th><th class="num">{{ report.pqc_score }}</th></tr>
+  </tbody>
+</table>
+{% endif %}
+<ul>
+  <li>{{ tr("지원하는 하이브리드 그룹", "Supported hybrid groups") }}: {{ groups.hybrid }}</li>
+  <li>{{ tr("지원하는 기존 그룹", "Supported classical groups") }}: {{ groups.classic }}</li>
+{% if report.tls_preferred_group %}
+  <li>{{ tr("하이브리드와 기존 그룹을 함께 제안했을 때 서버가 선택한 그룹", "Group the server selected when hybrid and classical groups were offered together") }}: <code>{{ report.tls_preferred_group }}</code></li>
+{% endif %}
+{% if report.certificate_signature %}
+  <li>{{ tr("인증서 서명 알고리즘", "Certificate signature algorithm") }}: <code>{{ report.certificate_signature }}</code>. {{ tr("점수에는 반영하지 않으며 참고용으로 표시합니다.", "It is shown for reference and does not affect the score.") }}</li>
+{% endif %}
+{% if report.certificate_lifetime_days is not none %}
+  <li>{{ tr("인증서 유효기간: %d일", "Certificate lifetime: %d days") | format(report.certificate_lifetime_days) }}</li>
+{% endif %}
+</ul>
+<p>{{ tr("키 교환에 60점을 배정합니다. 암호문을 수집해 두었다가 이후 양자컴퓨터로 해독하는 공격은 키 교환을 대상으로 하기 때문입니다. 하이브리드 키 교환을 지원하지 않으면 최고 50점이므로 C 등급을 넘지 못합니다. 인증서 유효기간은 자동 갱신 여부를 추정하는 간접 지표입니다. 이 점수는 webposture가 정한 지표이며 KISA 가이드나 ISMS-P의 항목이 아닙니다.", "Key exchange carries 60 points, because attacks that collect ciphertext now and decrypt it later with a quantum computer target key exchange. Without hybrid key exchange the highest possible score is 50, so the grade cannot exceed C. Certificate lifetime is an indirect indicator of whether renewal is automated. This score is webposture's own measure, not an item of the KISA guide or of ISMS-P.") }}</p>
+<h3>{{ tr("키 교환 그룹", "Key exchange groups") }}</h3>
+<table>
+  <thead><tr><th>{{ tr("그룹", "Group") }}</th><th class="num">{{ tr("코드포인트", "Code point") }}</th><th>{{ tr("종류", "Kind") }}</th><th>{{ tr("지원 여부", "Supported") }}</th></tr></thead>
+  <tbody>
+{% for name, code, kind, supported in group_rows %}
+    <tr><td class="mono">{{ name }}</td><td class="num">{{ code }}</td><td>{{ kind }}</td><td>{{ supported }}</td></tr>
+{% endfor %}
+  </tbody>
+</table>
+<p class="small">{{ tr("그룹마다 TLS 1.3 ClientHello를 한 번씩 전송하여 지원 여부를 확인합니다. PQC-01과 점수에는 RFC 10024의 하이브리드 그룹 세 개만 반영하며, 나머지 양자내성 그룹은 참고용입니다. 코드포인트는 IANA \"TLS Supported Groups\" 등록부의 십진수 값입니다.", "One TLS 1.3 ClientHello is sent per group to see whether it is supported. PQC-01 and the score count only the three hybrid groups of RFC 10024. The other post-quantum groups are shown for reference. Code points are the decimal values of the IANA \"TLS Supported Groups\" registry.") }}</p>
+<h3>{{ tr("전환 일정", "Migration timeline") }}</h3>
+<p class="small">{{ tr("%s 기준으로 정리한 일정입니다. \"확인\" 열의 \"원문\"은 발표 기관의 문서를 직접 확인했음을, \"보도\"는 해당 발표를 다룬 기사로만 확인했음을 뜻합니다. 인용하기 전에 원문을 확인하십시오.", "The timeline as of %s. In the \"Checked in\" column, \"original\" means the publishing body's own document was read, and \"press\" means only news coverage of the announcement was read. Check the original before citing.") | format(timeline.as_of) }}</p>
+<table>
+  <thead><tr><th>{{ tr("출처", "Source") }}</th><th class="nowrap">{{ tr("발표", "Published") }}</th><th>{{ tr("내용", "Summary") }}</th><th class="nowrap">{{ tr("확인", "Checked in") }}</th></tr></thead>
+  <tbody>
+{% for item in timeline.milestones %}
+    <tr><td>{{ item.source }}</td><td class="nowrap">{{ item.published }}</td><td>{{ item.summary }}</td><td class="nowrap">{{ item.basis }}</td></tr>
+{% endfor %}
+  </tbody>
+</table>
+
+{{ heading("appendix") }}
+<h3 id="appendix-requests">{{ tr("A. 전송한 요청", "A. Requests sent") }}</h3>
+<p>{{ tr("HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 다음 User-Agent로 찾을 수 있습니다.", "Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by this User-Agent.") }} <code>{{ user_agent }}</code></p>
+<table>
+  <thead><tr><th class="num">{{ tr("순서", "No.") }}</th><th>{{ tr("요청", "Request") }}</th><th class="nowrap">{{ tr("접속한 주소", "Address") }}</th><th>{{ tr("결과", "Result") }}</th></tr></thead>
+  <tbody>
+{% for request in report.requests %}
+    <tr><td class="num">{{ loop.index }}</td><td class="mono">{{ request.method }} {{ request.url }}</td><td class="mono nowrap">{{ request.address }}</td><td class="mono">{{ request.status or request.result or request.error or "-" }}</td></tr>
+{% endfor %}
+  </tbody>
+</table>
+<h3 id="appendix-skipped">{{ tr("B. 미점검 항목", "B. Checks not run") }}</h3>
+{% if report.skipped %}
+<p>{{ tr("아래 항목은 판정하지 않았습니다. 양호를 의미하지 않습니다.", "The checks below were not judged. That does not mean they pass.") }}</p>
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>{{ tr("점검 항목", "Check") }}</th><th>{{ tr("이유", "Reason") }}</th></tr></thead>
+  <tbody>
+{% for item in report.skipped %}
+    <tr><td class="nowrap">{{ item.id }}</td><td>{{ item.title }}</td><td>{{ item.reason | rich }}</td></tr>
+{% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ tr("이 버전의 점검 항목을 모두 수행했습니다.", "Every check of this version was run.") }}</p>
+{% endif %}
+<h3 id="appendix-method">{{ tr("C. 점검 방법과 한계", "C. Method and limits") }}</h3>
+<ul>
+{% for line in limits %}
+  <li>{{ line | rich }}</li>
+{% endfor %}
+</ul>
+<h3 id="appendix-criteria">{{ tr("D. 기준 문서", "D. Reference documents") }}</h3>
+<ul>
+  <li>{{ tr("판정 기준과 기준 매핑은 webposture의 `checks.yaml` %s 버전입니다. 점검 항목의 중요도(상, 중, 하)는 webposture가 정한 값입니다.", "The verdict criteria and the mapping to standards are version %s of webposture's `checks.yaml`. The severity of a check (High, Medium, Low) is assigned by webposture.") | format(report.standards_version or "-") | rich }}</li>
+  <li>{{ tr("KISA 항목 코드, 이름, 중요도, 쪽 번호는 %s 「%s」(%s 게시) 원문에서 확인했습니다. 3장 웹 서비스와 10장 Web Application(웹)의 항목을 사용합니다.", "The KISA item codes, names, importance and page numbers were confirmed in the text of the %s \"%s\" (published %s). Items of chapter 3 (web service) and chapter 10 (web application) are used.") | format(guide.publisher, guide.title, guide.published) }}</li>
+  <li>{{ tr("ISMS-P 번호와 이름은 KISA 「정보보호 및 개인정보보호 관리체계 인증기준 안내서」(2023.11)에서 확인했습니다. 인증기준 고시의 원문은 직접 대조하지 못했습니다.", "The ISMS-P numbers and names were confirmed in KISA's certification criteria handbook (November 2023). The text of the notice that sets the criteria was not compared directly.") }}</li>
+  <li>{{ tr("같은 결과를 JSON으로 받으려면 `webposture scan %s --format json`을 실행하십시오. JSON 결과는 `webposture report`로 다시 HTML이나 Markdown으로 만들 수 있습니다.", "For the same results as JSON, run `webposture scan %s --format json`. A JSON result can be turned into HTML or Markdown again with `webposture report`.") | format(report.host) | rich }}</li>
+</ul>
+
+<footer class="small">
+  <p>{{ tr("webposture %s로 생성했습니다. 이 파일은 외부 자원을 불러오지 않으며 스크립트를 포함하지 않습니다.", "Generated with webposture %s. This file loads no external resource and contains no script.") | format(report.tool_version) }}</p>
+</footer>
+</main>
+</body>
+</html>

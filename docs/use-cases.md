@@ -11,7 +11,7 @@ The three settings share one loop.
 1. Scan the host. The command prints a one-line summary and writes the report.
 2. Read "Fix first" in the report. It lists the three failed checks with the highest severity and the action for each.
 3. Apply the configuration example from the "Fixes" section for your web server, CDN or load balancer.
-4. Scan again. The verdict of a fixed check changes to "Pass", and the two reports show the state before and after the change.
+4. Scan again. The verdict of a fixed check changes to "Pass", and the two reports show the state before and after the change. With `--format html --baseline`, one report compares the two scans check by check ([docs/html-report.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.md)).
 
 ```bash
 webposture scan www.example.com -o before.md
@@ -29,27 +29,33 @@ An organization that prepares for an ISMS-P certification audit or a follow-up a
 
 ### What to run
 
-Keep one Markdown report and one JSON file for each host and date. The Markdown report is for people to read, and the JSON file keeps the observed values for later comparison.
+Keep one HTML report and one JSON file for each host and date. The HTML report is the document for people to read, print and sign off, and the JSON file keeps the observed values and is what a later scan is compared with. After remediation, scan again with `--baseline` to get a report that shows which findings were fixed. The Markdown report holds the same verdicts when a plain-text file is preferred.
 
 ```bash
 mkdir -p evidence
-webposture scan www.example.com --lang ko -o "evidence/$(date +%F)-www.example.com.md"
 webposture scan www.example.com --lang ko --format json -o "evidence/$(date +%F)-www.example.com.json"
+webposture report "evidence/$(date +%F)-www.example.com.json" -o "evidence/$(date +%F)-www.example.com.html"
+
+# after remediation, on a later day: compare with the earlier result
+webposture scan www.example.com --lang ko --format html \
+  --baseline evidence/2027-01-04-www.example.com.json -o "evidence/$(date +%F)-www.example.com-follow-up.html"
 ```
 
 ### How to use the result
 
 | Part of the report | Use as evidence |
 | --- | --- |
-| Results by check | The verdict and the observed value for each check, with the KISA web item code and the ISMS-P criterion number it maps to (2.7.1, 2.7.2 and 2.10.3) |
-| Fixes | The remediation plan for each failed check, with the configuration to apply |
-| A second report after the fix | Proof that the finding was closed: the verdict changes from "Fail" to "Pass" |
+| Scan overview | The date, target and method of the check, the tool and criteria versions, and cells for who performed and who reviewed it |
+| Results by KISA guide item and by ISMS-P control | The checks that bear on each guide item or control (2.7.1, 2.7.2 and 2.10.3), their verdicts, and what remains to be confirmed by a person |
+| Detailed results by check | The verdict, the criterion and the observed values for each check, and the fix with the configuration to apply |
+| Remediation plan and follow-up | A row for each failed check with cells for priority, owner, due date, outcome and remarks |
+| Comparison with the earlier scan (`--baseline`) | Proof that a finding was closed: the check is marked "Fixed", with the verdict of each scan |
 | Appendix, "Requests sent" | What was tested and when. The requests can be matched against the server's access log by the User-Agent |
-| Appendix, "Criteria" | The version of the criteria the verdicts follow, and the documents the item codes were confirmed in |
 
 ### Limits
 
-- The report is self-assessment material. It does not replace the audit or the auditor's judgment.
+- The report is self-assessment material. It does not replace the audit or the auditor's judgment. KISA's guide itself says that the person carrying out an assessment makes the final call on each item.
+- The automated result of a KISA guide item covers only what a remote check can see. The report lists the guide items it does not cover, so that they are checked by other means.
 - The mapping between checks and KISA or ISMS-P items is webposture's reading. Check the criteria in the original documents before citing an item number in a submission.
 - Only the first page of a host is checked. Pages behind a login, administrative interfaces and internal systems are outside the scope, and so are the organizational controls that the criteria also ask for.
 

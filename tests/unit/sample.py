@@ -1,5 +1,6 @@
 """Builds ``docs/sample-report.md`` (English) and ``docs/sample-report.ko.md`` (Korean)
-from a fixed, in-memory response.
+from a fixed, in-memory response, and the same report as HTML
+(``docs/sample-report.html`` and ``docs/sample-report.ko.html``).
 
 The sample is what a reader sees first, so a test keeps it in step with the code. The
 picture at the top of the README (``sample_image.py``) is drawn from the same report.
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 from conftest import PUBLIC_ADDRESS, StaticProbe, good_cert, good_hello, verified_target
@@ -20,6 +22,7 @@ from webposture.ownership.store import DomainStore
 from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_wire import CLASSIC_GROUPS, INVENTORY_GROUPS, PROBED_GROUPS
+from webposture.report.html import render_html
 from webposture.report.render import render_markdown
 from webposture.scan import ProbeSet, run_scan
 
@@ -28,6 +31,12 @@ SAMPLE_PATHS: dict[Language, Path] = {
     "en": DOCS / "sample-report.md",
     "ko": DOCS / "sample-report.ko.md",
 }
+HTML_SAMPLE_PATHS: dict[Language, Path] = {
+    "en": DOCS / "sample-report.html",
+    "ko": DOCS / "sample-report.ko.html",
+}
+SCANNED_AT = datetime(2027, 1, 4, 1, 45, tzinfo=UTC)
+EARLIER_SCAN_AT = datetime(2026, 12, 21, 1, 30, tzinfo=UTC)
 
 
 def notice() -> str:
@@ -59,11 +68,35 @@ def _site(request: httpx.Request) -> httpx.Response:
     )
 
 
+def _site_before(request: httpx.Request) -> httpx.Response:
+    """The same site two weeks earlier: no redirect to HTTPS and fewer headers."""
+    if request.url.scheme == "http":
+        return httpx.Response(200)
+    return httpx.Response(
+        200,
+        headers=[
+            ("server", "nginx/1.24.0"),
+            ("x-xss-protection", "1; mode=block"),
+            ("set-cookie", "sessionid=0123456789abcdef; Path=/"),
+            ("set-cookie", "lang=ko; Path=/; SameSite=Lax"),
+        ],
+    )
+
+
 def sample_report(store: DomainStore) -> Report:
     """A server with tidy TLS but no hybrid key exchange, and a few header gaps.
 
     The report comes out in the current language (see ``SAMPLE_PATHS``).
     """
+    return _sample(store, _site, SCANNED_AT)
+
+
+def sample_baseline(store: DomainStore) -> Report:
+    """An earlier scan of the same server, for the comparison in the HTML sample."""
+    return _sample(store, _site_before, EARLIER_SCAN_AT)
+
+
+def _sample(store: DomainStore, site: Any, now: datetime) -> Report:
     host = "www.example.com"
     hello = good_hello(
         host=host,
@@ -131,13 +164,11 @@ def sample_report(store: DomainStore) -> Report:
         ],
     )
     probes = ProbeSet(
-        http=HttpProbe(budget=RequestBudget(min_interval=0), transport=httpx.MockTransport(_site)),
+        http=HttpProbe(budget=RequestBudget(min_interval=0), transport=httpx.MockTransport(site)),
         tls_hello=StaticProbe("tls_hello", hello),
         tls_cert=StaticProbe("tls_cert", cert),
     )
-    report = run_scan(
-        verified_target(store, host), probes=probes, now=datetime(2027, 1, 4, 1, 45, tzinfo=UTC)
-    )
+    report = run_scan(verified_target(store, host), probes=probes, now=now)
     assert report.language == get_language()
     return report
 
@@ -145,3 +176,8 @@ def sample_report(store: DomainStore) -> Report:
 def build_sample(store: DomainStore) -> str:
     """The sample report as Markdown, with the notice that says what it is."""
     return notice() + render_markdown(sample_report(store))
+
+
+def build_sample_html(store: DomainStore) -> str:
+    """The sample as an HTML report, compared with the earlier scan."""
+    return render_html(sample_report(store), sample_baseline(store))
