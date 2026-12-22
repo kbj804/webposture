@@ -2,7 +2,7 @@
 
 English | [한국어](mcp.ko.md)
 
-`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server. An MCP client such as Claude Code or Claude Desktop starts the command and calls webposture's checks as tools, so a request such as "check the security settings of example.com" can be answered inside the conversation. The server is available from webposture 0.4.0.
+`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server. An MCP client such as Claude Code or Claude Desktop starts the command and calls webposture's checks as tools, so a request such as "check the security settings of example.com" can be answered inside the conversation. The server is part of webposture 0.4.0, which has not been released yet.
 
 The server adds no new way to scan. Every tool goes through the same ownership gate, request limits and scan log as the command line.
 

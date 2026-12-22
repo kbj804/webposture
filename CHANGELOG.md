@@ -4,7 +4,7 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
-## [0.4.0] - 2026-12-22
+## [0.4.0] - 미공개 (unreleased)
 
 MCP 서버를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다.
 

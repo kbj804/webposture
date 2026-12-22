@@ -248,7 +248,7 @@ The skill also refuses unverified domains. It includes a rule against scanning t
 
 ## MCP server
 
-`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is available from 0.4.0 and needs the `mcp` extra.
+`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is part of 0.4.0, which has not been released yet, and needs the `mcp` extra.
 
 ```bash
 # Claude Code
@@ -313,8 +313,8 @@ Not verified or not supported as of v0.3:
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
-| v0.4 | MCP server (`webposture mcp`) with six tools | Released |
-| v0.5 | HTML report, exposure checks, DNS checks | Planned |
+| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report | Planned |
+| v0.5 | Exposure checks, DNS checks | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

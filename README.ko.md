@@ -248,7 +248,7 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 
 ## MCP 서버
 
-`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 점검을 도구로 호출할 수 있습니다. 0.4.0부터 제공하며 `mcp` 추가 의존성이 필요합니다.
+`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 점검을 도구로 호출할 수 있습니다. 0.4.0에 포함되며, 0.4.0은 아직 배포하지 않았습니다. `mcp` 추가 의존성이 필요합니다.
 
 ```bash
 # Claude Code
@@ -313,8 +313,8 @@ v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
 | v0.2 | 영어 리포트와 명령 출력(`--lang`), JSON의 언어 중립 코드 | 공개 |
 | v0.3 | 키 교환 그룹 목록 확대(ML-KEM 단독, 초안 및 폐기 그룹), Permissions-Policy와 Cross-Origin-Opener-Policy 점검, HSTS preload 조건 안내, 제품 정보 헤더 확대 | 공개 |
-| v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`) | 공개 |
-| v0.5 | HTML 리포트, 노출 점검, DNS 점검 | 예정 |
+| v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트 | 예정 |
+| v0.5 | 노출 점검, DNS 점검 | 예정 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 
