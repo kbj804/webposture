@@ -1,7 +1,8 @@
 """Builds ``docs/sample-report.md`` (English) and ``docs/sample-report.ko.md`` (Korean)
 from a fixed, in-memory response.
 
-The sample is what a reader sees first, so a test keeps it in step with the code.
+The sample is what a reader sees first, so a test keeps it in step with the code. The
+picture at the top of the README (``sample_image.py``) is drawn from the same report.
 Refresh it with ``WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py``.
 """
 
@@ -14,7 +15,7 @@ import httpx
 from conftest import PUBLIC_ADDRESS, StaticProbe, good_cert, good_hello, verified_target
 
 from webposture.i18n import Language, get_language, tr
-from webposture.models import RequestRecord
+from webposture.models import Report, RequestRecord
 from webposture.ownership.store import DomainStore
 from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
@@ -58,7 +59,7 @@ def _site(request: httpx.Request) -> httpx.Response:
     )
 
 
-def build_sample(store: DomainStore) -> str:
+def sample_report(store: DomainStore) -> Report:
     """A server with tidy TLS but no hybrid key exchange, and a few header gaps.
 
     The report comes out in the current language (see ``SAMPLE_PATHS``).
@@ -138,4 +139,9 @@ def build_sample(store: DomainStore) -> str:
         verified_target(store, host), probes=probes, now=datetime(2027, 1, 4, 1, 45, tzinfo=UTC)
     )
     assert report.language == get_language()
-    return notice() + render_markdown(report)
+    return report
+
+
+def build_sample(store: DomainStore) -> str:
+    """The sample report as Markdown, with the notice that says what it is."""
+    return notice() + render_markdown(sample_report(store))

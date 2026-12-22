@@ -9,6 +9,76 @@
 
 webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 리포트를 한국어 또는 영어로 출력합니다.
 
+![webposture scan 실행 화면과 리포트 요약 예시](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.ko.svg)
+
+## 점검 결과물
+
+`webposture scan`은 한 줄 요약을 출력하고 Markdown 또는 JSON 형식의 리포트를 생성합니다. 위의 그림과 아래의 발췌는 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)([영어판](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md))에서 가져온 것입니다. 이 예시는 테스트용 모의 응답으로 생성한 것이며 실제 사이트의 점검 결과가 아닙니다.
+
+```text
+$ webposture scan www.example.com
+www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
+리포트: report.md
+```
+
+리포트는 다음 네 가지 질문에 답합니다.
+
+**무엇이 발견되었는가.** 점검 항목 20개 각각에 대해 판정, 관측한 값, 대응하는 KISA·ISMS-P 항목을 제시합니다. 다음은 20개 행 가운데 4개입니다.
+
+<!-- sample-report:begin -->
+
+| ID | 점검 | 판정 | 중요도 | 관측한 값 | KISA | ISMS-P |
+| --- | --- | --- | --- | --- | --- | --- |
+| TLS-02 | 프로토콜 버전 | 양호 | 상 | 허용 버전: TLS 1.2, TLS 1.3. | SN (관련) | 2.7.1 |
+| TLS-07 | HSTS | 취약 | 중 | max-age가 86400초(약 1일)라 6개월(180일)에 미치지 못합니다. | SN (관련) | 2.10.3 |
+| HDR-05 | 서버 정보 노출 | 취약 | 하 | 응답 헤더에 버전이 노출됩니다: `server: nginx/1.24.0`. | IL | 2.10.3 |
+| PQC-01 | 하이브리드 키 교환 | 취약 | 상 | 하이브리드 그룹을 하나도 지원하지 않습니다. 지원하는 기존 그룹: x25519, secp256r1, secp384r1. |  | 2.7.1 |
+
+<!-- sample-report:end -->
+
+**무엇을 먼저 조치해야 하는가.** 취약 항목 가운데 중요도가 높은 세 가지와 각각의 조치 방법을 제시합니다.
+
+<!-- sample-report:begin -->
+
+1. [PQC-01] 하이브리드 키 교환 (중요도 상): 하이브리드 그룹을 하나도 지원하지 않습니다. 지원하는 기존 그룹: x25519, secp256r1, secp384r1.
+   TLS 1.3 키 교환에 하이브리드 ML-KEM 그룹(X25519MLKEM768)을 켜십시오. nginx와 Apache는 OpenSSL 3.5 이상, Caddy는 2.10 이상이 필요합니다.
+2. [TLS-04] 전방향 안전성 (중요도 중): RSA 키 교환 스위트를 허용합니다: `TLS_RSA_WITH_AES_128_GCM_SHA256`.
+   RSA 키 교환 스위트를 끄고 ECDHE 키 교환 스위트만 남기십시오.
+3. [TLS-07] HSTS (중요도 중): max-age가 86400초(약 1일)라 6개월(180일)에 미치지 못합니다.
+   HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두십시오.
+
+<!-- sample-report:end -->
+
+**어떻게 조치하는가.** 서버 설정으로 조치하는 취약 항목에는 nginx, Apache, Caddy 설정 예시가 포함됩니다. 다음은 위 HSTS 항목의 nginx 예시입니다.
+
+<!-- sample-report:begin -->
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+<!-- sample-report:end -->
+
+**양자내성암호 전환에 어느 정도 준비되어 있는가.** 0에서 100 사이의 점수와 항목별 획득 점수를 제시하며, 리포트에는 서버가 허용하는 키 교환 그룹의 표가 이어집니다.
+
+<!-- sample-report:begin -->
+
+| 항목 | 배점 | 득점 |
+| --- | --- | --- |
+| TLS 1.3 지원 | 10 | 10 |
+| 하이브리드 키 교환 지원 (PQC-01) | 40 | 0 |
+| 하이브리드 우선 선택 (PQC-02) | 10 | 0 |
+| TLS 1.0, 1.1 꺼짐 (TLS-02) | 10 | 10 |
+| RSA 키 교환 꺼짐 (TLS-04) | 10 | 0 |
+| 약한 암호 스위트 꺼짐 (TLS-03) | 5 | 5 |
+| 인증서 키 길이 충족 (TLS-06) | 5 | 5 |
+| 인증서 유효기간 100일 이하 | 10 | 10 |
+| 합계 | 100 | 40 |
+
+<!-- sample-report:end -->
+
+리포트의 부록에는 전송한 모든 요청, 점검 방법과 한계, 판정에 적용한 기준이 포함됩니다. `--format json`은 같은 결과를 언어 중립 코드와 함께 출력하므로 스크립트에서 사용할 수 있습니다. 결과를 활용하는 방법은 [활용 사례](#활용-사례)에서 설명합니다.
+
 ## 배경
 
 Censys의 2026년 12월 조사에 따르면 한국에 있는 TLS 서비스 약 1,519만 개 가운데 양자내성 키 교환을 지원하는 비율은 2.3%입니다. 전 세계 기준으로는 20.1%입니다. ([Censys 블로그](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture는 운영 중인 서비스가 이 가운데 어디에 해당하는지 확인하는 용도로 만들었습니다.
@@ -23,15 +93,19 @@ uvx webposture verify check example.com   # 레코드 확인 후 소유 인증 �
 uvx webposture scan example.com           # 점검 후 report.md 생성
 ```
 
-```text
-$ webposture scan www.example.com
-www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
-리포트: report.md
-```
-
-리포트에는 항목별 판정과 관측한 값, 대응하는 KISA·ISMS-P 항목, 우선 조치 항목 세 가지, nginx·Apache·Caddy 설정 예시가 포함됩니다. 형식은 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)에서 확인할 수 있습니다([영어판](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)). 이 예시는 테스트용 모의 응답으로 생성한 것입니다.
+마지막 명령의 출력과 리포트의 내용은 [점검 결과물](#점검-결과물)에서 확인할 수 있습니다.
 
 v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확인했으나 실제 서비스를 점검한 사례는 아직 적습니다. 결과가 예상과 다르면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주십시오. 확인하지 못한 사항은 [알려진 한계](#알려진-한계)에 정리했습니다.
+
+## 활용 사례
+
+| 상황 | webposture가 제공하는 것 |
+| --- | --- |
+| ISMS-P 심사 증빙 | 판정에 KISA 항목 코드와 ISMS-P 인증기준 번호가 표기된 날짜별 리포트, 그리고 조치 후 발견 사항이 해소되었음을 보여 주는 두 번째 리포트 |
+| 배포 파이프라인 점검 | 준비도가 기준 등급에 미치지 못하거나 중요도 상인 항목이 취약이면 작업을 실패 처리할 수 있는 종료 코드와 JSON 출력 |
+| 양자내성암호 전환 현황 추적 | 준비도 점수, 항목별 점수, 지원하는 키 교환 그룹을 담은 JSON. 정기적으로 수집하여 추이를 확인합니다 |
+
+상황별 명령, GitHub Actions 워크플로, 한계는 [docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md)에 정리했습니다.
 
 ## 기능
 

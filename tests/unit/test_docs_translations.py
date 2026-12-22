@@ -13,6 +13,7 @@ PAIRED = [
     "docs/architecture",
     "docs/RELEASING",
     "docs/sample-report",
+    "docs/use-cases",
     "tests/lab/README",
 ]
 FENCE = re.compile(r"^\s*```")

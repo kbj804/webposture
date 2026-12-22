@@ -4,6 +4,17 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [Unreleased]
+
+### 문서
+
+- README 앞부분에 "점검 결과물" 절을 추가했습니다. 명령의 출력, 리포트 발췌(항목별 결과, 우선 조치 항목, 설정 예시, 양자내성 준비도 점수), 실행 화면과 리포트 요약을 담은 그림을 제시합니다. 그림과 발췌는 리포트 예시와 같은 모의 응답에서 생성하며, 테스트가 README와 리포트 예시의 일치 여부를 확인합니다.
+- 활용 사례 문서([docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md))를 추가했습니다. ISMS-P 심사 증빙, 배포 파이프라인 점검, 양자내성암호 전환 현황 추적의 세 가지 상황에 대해 명령, 결과 활용 방법, 한계를 정리했습니다. README에는 요약 표를 추가했습니다.
+
+### English summary
+
+Documentation only. The README now opens with a section, "What a scan produces", that shows the command's output, excerpts of the report (results by check, fix first, a configuration example, the readiness score) and a picture of a run with a summary of its report. The picture and the excerpts are generated from the same mock responses as the sample report, and tests check that the README matches it. A new document, [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md), describes three settings (evidence for an ISMS-P audit, a check in a delivery pipeline, tracking the migration to post-quantum cryptography) with the commands, how to use the result and the limits of each. The README has a summary table that links to it.
+
 ## [0.3.0] - 2026-12-22
 
 비슷한 목적의 해외 오픈소스 도구(testssl.sh, Internet.nl, MDN HTTP Observatory, OWASP Secure Headers Project 등)와 비교하여 부족한 부분을 보완한 버전입니다. 점검 항목이 18개에서 20개로 늘었습니다. 양자내성 준비도 점수의 산정 방식은 0.2.0과 같습니다.

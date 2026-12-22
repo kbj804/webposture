@@ -9,6 +9,76 @@ English | [한국어](https://github.com/kbj804/webposture/blob/main/README.ko.m
 
 webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a report, in English or Korean, that maps the results to KISA and ISMS-P criteria.
 
+![Example of the output of webposture scan and a summary of its report](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.svg)
+
+## What a scan produces
+
+`webposture scan` prints a one-line summary and writes a report in Markdown or JSON. The picture above and the excerpts below come from the [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) ([Korean version](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)). The sample is generated from mock responses used in tests and is not the result of scanning a real site.
+
+```text
+$ webposture scan www.example.com
+Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
+Report: report.md
+```
+
+The report answers four questions.
+
+**What was found?** Each of the twenty checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the twenty rows:
+
+<!-- sample-report:begin -->
+
+| ID | Check | Verdict | Severity | Observed | KISA | ISMS-P |
+| --- | --- | --- | --- | --- | --- | --- |
+| TLS-02 | Protocol versions | Pass | High | Accepted versions: TLS 1.2, TLS 1.3. | SN (related) | 2.7.1 |
+| TLS-07 | HSTS | Fail | Medium | max-age is 86400 seconds (about 1 day), which is less than six months (180 days). | SN (related) | 2.10.3 |
+| HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | IL | 2.10.3 |
+| PQC-01 | Hybrid key exchange | Fail | High | No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1. |  | 2.7.1 |
+
+<!-- sample-report:end -->
+
+**What should be fixed first?** The three failed checks of the highest severity, each with the action to take.
+
+<!-- sample-report:begin -->
+
+1. [PQC-01] Hybrid key exchange (severity High): No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1.
+   Enable a hybrid ML-KEM group (X25519MLKEM768) for TLS 1.3 key exchange. nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later.
+2. [TLS-04] Forward secrecy (severity Medium): RSA key exchange suites are accepted: `TLS_RSA_WITH_AES_128_GCM_SHA256`.
+   Disable RSA key exchange suites and keep only ECDHE key exchange suites.
+3. [TLS-07] HSTS (severity Medium): max-age is 86400 seconds (about 1 day), which is less than six months (180 days).
+   Add the Strict-Transport-Security header to HTTPS responses with a max-age of six months or more.
+
+<!-- sample-report:end -->
+
+**How is it fixed?** Each failed check that is fixed in the server configuration has examples for nginx, Apache and Caddy. The nginx example for the HSTS finding above:
+
+<!-- sample-report:begin -->
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+<!-- sample-report:end -->
+
+**How ready is the server for post-quantum cryptography?** A score from 0 to 100 with the points earned per item, followed in the report by a table of the key exchange groups the server accepts.
+
+<!-- sample-report:begin -->
+
+| Item | Points | Earned |
+| --- | --- | --- |
+| TLS 1.3 supported | 10 | 10 |
+| Hybrid key exchange supported (PQC-01) | 40 | 0 |
+| Hybrid preferred (PQC-02) | 10 | 0 |
+| TLS 1.0 and 1.1 disabled (TLS-02) | 10 | 10 |
+| RSA key exchange disabled (TLS-04) | 10 | 0 |
+| Weak cipher suites disabled (TLS-03) | 5 | 5 |
+| Certificate key length sufficient (TLS-06) | 5 | 5 |
+| Certificate lifetime of 100 days or less | 10 | 10 |
+| Total | 100 | 40 |
+
+<!-- sample-report:end -->
+
+The appendix of the report lists every request that was sent, the method with its limits, and the criteria behind the verdicts. `--format json` writes the same result with language-neutral codes, for use in scripts. What to do with the result is described under [Use cases](#use-cases).
+
 ## Background
 
 A December 2026 Censys survey found that 2.3% of the roughly 15.19 million TLS services in South Korea support post-quantum key exchange. Worldwide the figure is 20.1%. ([Censys blog](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture was written to check where a running service stands.
@@ -23,15 +93,19 @@ uvx webposture verify check example.com   # checks the record and records the ve
 uvx webposture scan example.com           # scans and writes report.md
 ```
 
-```text
-$ webposture scan www.example.com
-Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
-Report: report.md
-```
-
-The report lists each verdict with the observed value, the matching KISA and ISMS-P items, the three items to fix first, and configuration examples for nginx, Apache and Caddy. The [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) shows the format ([Korean version](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)). It was generated from mock responses used in tests.
+The output of the last command and the content of the report are shown under [What a scan produces](#what-a-scan-produces).
 
 v0.1 is the first public release. The verdict logic was checked against test servers, but few real services have been scanned so far. If a result is not what you expect, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified is listed under [Known limitations](#known-limitations).
+
+## Use cases
+
+| Setting | What webposture provides |
+| --- | --- |
+| Evidence for an ISMS-P audit | Dated reports whose verdicts carry KISA item codes and ISMS-P criterion numbers, and a second report after the fix that shows the finding closed |
+| A check in a delivery pipeline | Exit codes and JSON output that fail a job when readiness is below a grade or a check of high severity fails |
+| Tracking the migration to post-quantum cryptography | The readiness score, its breakdown and the supported key exchange groups as JSON, collected on a schedule |
+
+The commands, a GitHub Actions workflow and the limits of each case are in [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md).
 
 ## What it does
 
