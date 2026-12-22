@@ -152,6 +152,7 @@ webposture scan example.com --fail-under B       # exit code 1 when readiness is
 webposture domains                     # list verified domains
 webposture explain TLS-07              # describe a check and how to fix it
 webposture scan example.com --lang ko  # choose the output language (ko or en)
+webposture mcp                         # run the MCP server (needs the mcp extra)
 ```
 
 ### How a scan works
@@ -245,6 +246,17 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 
 The skill also refuses unverified domains. It includes a rule against scanning them with other tools instead.
 
+## MCP server
+
+`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is available from 0.4.0 and needs the `mcp` extra.
+
+```bash
+# Claude Code
+claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
+```
+
+The server offers six tools: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. They go through the same ownership gate, request limits and scan log as the command line, and no tool or argument skips verification. The server communicates over standard input and output only and opens no network port. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
+
 ## Checks
 
 Twenty checks are decided from TLS handshakes and requests for the first page only. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml).
@@ -301,7 +313,8 @@ Not verified or not supported as of v0.3:
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
-| v0.4 | MCP server, HTML report, exposure checks, DNS checks | Planned |
+| v0.4 | MCP server (`webposture mcp`) with six tools | Released |
+| v0.5 | HTML report, exposure checks, DNS checks | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

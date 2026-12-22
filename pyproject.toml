@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Loui (kbj804)" }]
-keywords = ["security", "tls", "pqc", "post-quantum", "ml-kem", "kisa", "isms-p", "scanner"]
+keywords = ["security", "tls", "pqc", "post-quantum", "ml-kem", "kisa", "isms-p", "scanner", "mcp"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
@@ -39,6 +39,10 @@ dependencies = [
     "certifi>=2024.2.2",
 ]
 
+[project.optional-dependencies]
+# The MCP server (`webposture mcp`). Kept out of the default install, which stays a CLI.
+mcp = ["mcp>=2.0,<3"]
+
 [project.urls]
 Homepage = "https://github.com/kbj804/webposture"
 Repository = "https://github.com/kbj804/webposture"
@@ -55,6 +59,8 @@ dev = [
     "mypy>=1.11",
     "types-PyYAML>=6",
     "trustme>=1.1",
+    # Same range as the `mcp` extra, so the MCP server is tested and type-checked.
+    "mcp>=2.0,<3",
 ]
 
 [tool.hatch.version]

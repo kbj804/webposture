@@ -12,6 +12,7 @@ PAIRED = [
     "SECURITY",
     "docs/architecture",
     "docs/RELEASING",
+    "docs/mcp",
     "docs/sample-report",
     "docs/use-cases",
     "tests/lab/README",

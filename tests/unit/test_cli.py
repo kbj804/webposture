@@ -16,7 +16,7 @@ runner = CliRunner()
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("verify", "scan", "domains", "explain"):
+    for command in ("verify", "scan", "domains", "explain", "mcp"):
         assert command in result.output
 
 

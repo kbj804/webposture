@@ -46,3 +46,10 @@ jobs:
           wheel="$(ls dist/*.whl)"
           uvx --from "$wheel" webposture --version
           uvx --from "$wheel" webposture explain TLS-07
+      - name: Run the MCP server command from the wheel
+        # Without the extra the command explains how to install it (exit code 3).
+        # With the extra the server module must import and build its tools.
+        run: |
+          wheel="$(realpath dist/*.whl)"
+          uvx --from "$wheel" webposture mcp < /dev/null && exit 1 || test "$?" -eq 3
+          uvx --from "webposture[mcp] @ file://$wheel" python -c "from webposture.mcp_server import build_server; build_server()"

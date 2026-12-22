@@ -125,6 +125,12 @@ def scan(
 # --- run_scan -------------------------------------------------------------------------
 
 
+def test_scan_names_each_probe_before_it_starts(store: DomainStore) -> None:
+    started: list[str] = []
+    run_scan(verified_target(store), probes=probe_set(good_site), on_probe=started.append)
+    assert started == ["http", "tls_hello", "tls_cert"]
+
+
 def test_scan_builds_a_report(store: DomainStore) -> None:
     report = scan(store, weak_site)
     assert report.schema_version == SCHEMA_VERSION

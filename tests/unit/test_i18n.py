@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import threading
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,15 @@ from typer.testing import CliRunner
 from webposture.checks import load_checks
 from webposture.cli import app
 from webposture.exit_codes import ExitCode
-from webposture.i18n import ENV_VAR, detect_language, localize, parse_language, set_language, tr
+from webposture.i18n import (
+    ENV_VAR,
+    detect_language,
+    localize,
+    parse_language,
+    set_language,
+    tr,
+    use_language,
+)
 from webposture.models import Severity, Status, severity_label, status_label
 from webposture.ownership.store import DomainStore
 from webposture.report.remediation import SERVERS, load_remediations
@@ -65,6 +74,33 @@ def test_language_names() -> None:
 def test_tr_follows_the_current_language(english: None) -> None:
     assert tr("취약", "Fail") == "Fail"
     set_language("ko")
+    assert tr("취약", "Fail") == "취약"
+
+
+def test_use_language_is_for_one_thread_only() -> None:
+    """The MCP server answers overlapping calls in different languages."""
+    seen: dict[str, str] = {}
+    entered = threading.Event()
+    release = threading.Event()
+
+    def english_call() -> None:
+        with use_language("en"):
+            entered.set()
+            release.wait(timeout=5)
+            seen["thread"] = tr("취약", "Fail")
+
+    worker = threading.Thread(target=english_call)
+    worker.start()
+    assert entered.wait(timeout=5)
+    seen["main"] = tr("취약", "Fail")
+    release.set()
+    worker.join(timeout=5)
+
+    assert seen == {"thread": "Fail", "main": "취약"}
+    with use_language("en"):
+        assert tr("취약", "Fail") == "Fail"
+        with use_language(None):
+            assert tr("취약", "Fail") == "Fail"
     assert tr("취약", "Fail") == "취약"
 
 

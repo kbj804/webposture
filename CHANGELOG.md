@@ -4,16 +4,35 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22
+
+MCP 서버를 추가한 버전입니다. 점검 항목, 판정 기준, JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다.
+
+### 추가
+
+- MCP 서버: `webposture mcp` 명령이 [Model Context Protocol](https://modelcontextprotocol.io/) 서버를 표준 입출력으로 실행합니다. Claude Code, Claude Desktop 등의 MCP 클라이언트가 점검을 도구로 호출할 수 있습니다. 도구는 `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks`, `explain_check`의 여섯 가지입니다. 설치, 클라이언트 설정, 도구별 인자는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
+- `scan` 도구는 명령줄과 같은 소유 인증 관문, 요청 제한, 점검 기록을 거칩니다. 인증을 건너뛰는 도구나 인자는 없으며, 인증하지 않은 도메인은 오류 결과로 거부합니다. 결과는 Markdown 리포트(기본값) 또는 `--format json`과 같은 JSON입니다. 서버는 점검을 한 번에 하나만 실행하고, 진행 알림을 요청한 클라이언트에 네 단계의 진행 상황을 전송합니다.
+- 서버는 표준 입출력으로만 통신하며 네트워크 포트를 열지 않습니다. 인증 토큰은 도구의 결과에 포함되지 않습니다.
+- 모든 도구는 결과 문장의 언어를 지정하는 `lang`(`ko` 또는 `en`) 인자를 받습니다. 동시에 처리되는 호출도 각각 지정한 언어로 응답합니다. 도구 이름, 도구 설명, 서버 안내문은 영어로 제공합니다.
+- 선택 설치 항목 `webposture[mcp]`를 추가했습니다. MCP 파이썬 SDK(2.0 이상)를 설치합니다. 기본 설치의 의존성은 이전과 같으며, 이 항목 없이 `webposture mcp`를 실행하면 설치 명령을 안내하고 종료 코드 3으로 종료합니다.
+- MCP 서버를 통한 점검은 점검 기록(`~/.webposture/audit.log`)에 `"via": "mcp"`와 함께 기록됩니다. 명령줄 점검의 기록 형식은 이전과 같습니다.
 
 ### 문서
+
+- 구조 문서에 MCP 서버 절을 추가했습니다.
 
 - README 앞부분에 "점검 결과물" 절을 추가했습니다. 명령의 출력, 리포트 발췌(항목별 결과, 우선 조치 항목, 설정 예시, 양자내성 준비도 점수), 실행 화면과 리포트 요약을 담은 그림을 제시합니다. 그림과 발췌는 리포트 예시와 같은 모의 응답에서 생성하며, 테스트가 README와 리포트 예시의 일치 여부를 확인합니다.
 - 활용 사례 문서([docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md))를 추가했습니다. ISMS-P 심사 증빙, 배포 파이프라인 점검, 양자내성암호 전환 현황 추적의 세 가지 상황에 대해 명령, 결과 활용 방법, 한계를 정리했습니다. README에는 요약 표를 추가했습니다.
 
+### 테스트
+
+- MCP 서버는 MCP 파이썬 SDK의 클라이언트를 사용하여 프로세스 내부와 표준 입출력 두 가지 방식으로 테스트했습니다. SDK 2.0.0과 2.4.0에서 확인했습니다. Claude Desktop과 Claude Code에서 끝까지 실행하는 확인은 수행하지 않았습니다.
+
 ### English summary
 
-Documentation only. The README now opens with a section, "What a scan produces", that shows the command's output, excerpts of the report (results by check, fix first, a configuration example, the readiness score) and a picture of a run with a summary of its report. The picture and the excerpts are generated from the same mock responses as the sample report, and tests check that the README matches it. A new document, [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md), describes three settings (evidence for an ISMS-P audit, a check in a delivery pipeline, tracking the migration to post-quantum cryptography) with the commands, how to use the result and the limits of each. The README has a summary table that links to it.
+This release adds an MCP server. The checks, the verdict rules and the JSON format (`schema_version` 0.6) are the same as in 0.3.0. `webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server on standard input and output, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. There are six tools: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. `scan` goes through the same ownership gate, request limits and scan log as the command line; no tool or argument skips verification, and an unverified domain is refused with an error result. It returns the Markdown report (the default) or the same JSON as `--format json`, runs one scan at a time and sends progress notifications in four steps to clients that ask for them. The server opens no network port, and a verification token never appears in a result. Every tool accepts `lang` (`ko` or `en`) for the sentences in its result, and calls that overlap are each answered in their own language; tool names, tool descriptions and the server instructions are in English. The server needs the new `webposture[mcp]` extra, which installs the MCP Python SDK (2.0 or later). The dependencies of the default installation are unchanged, and without the extra `webposture mcp` prints the installation command and exits with code 3. Scans made through the server are written to the scan log with `"via": "mcp"`. Installation, client configuration and the arguments of each tool are in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md), and the architecture document has a new section on the server. The server is tested with the client of the MCP Python SDK, in process and over standard input and output, on SDK 2.0.0 and 2.4.0. It has not been run end to end in Claude Desktop or Claude Code.
+
+Documentation: the README now opens with a section, "What a scan produces", that shows the command's output, excerpts of the report (results by check, fix first, a configuration example, the readiness score) and a picture of a run with a summary of its report. The picture and the excerpts are generated from the same mock responses as the sample report, and tests check that the README matches it. A new document, [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md), describes three settings (evidence for an ISMS-P audit, a check in a delivery pipeline, tracking the migration to post-quantum cryptography) with the commands, how to use the result and the limits of each. The README has a summary table that links to it.
 
 ## [0.3.0] - 2026-12-22
 
@@ -117,6 +136,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.4.0]: https://github.com/kbj804/webposture/releases/tag/v0.4.0
 [0.3.0]: https://github.com/kbj804/webposture/releases/tag/v0.3.0
 [0.2.0]: https://github.com/kbj804/webposture/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kbj804/webposture/releases/tag/v0.1.1

@@ -8,7 +8,7 @@ English | [한국어](sample-report.ko.md)
 - Scanned at: 2027-01-04 01:45 (UTC)
 - Ownership verification: DNS TXT confirmed (2027-01-04 01:30 UTC)
 - Post-quantum readiness: 40 points (grade D)
-- Tool: webposture 0.3.0 (check criteria 0.3)
+- Tool: webposture 0.4.0 (check criteria 0.3)
 
 > This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
 
@@ -385,7 +385,7 @@ Notes on applying the examples:
 
 ### Requests sent
 
-Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.3.0 (+https://github.com/kbj804/webposture)`.
+Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.4.0 (+https://github.com/kbj804/webposture)`.
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |

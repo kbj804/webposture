@@ -2,7 +2,7 @@
 
 English | [한국어](architecture.ko.md)
 
-Every entry point (the CLI, the Claude skill, a future MCP server) uses one core, and the core runs probes only against targets that have passed the ownership gate.
+Every entry point (the CLI, the Claude skill, the MCP server) uses one core, and the core runs probes only against targets that have passed the ownership gate.
 
 ```text
 CLI / skill / MCP
@@ -32,6 +32,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | Path | Role |
 | --- | --- |
 | `src/webposture/cli.py` | Typer commands |
+| `src/webposture/mcp_server.py` | MCP server: the tools of `webposture mcp` |
 | `src/webposture/scan.py` | Runs probes, decides, assembles the report (`run_scan`) |
 | `src/webposture/audit.py` | Scan log (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
@@ -90,7 +91,17 @@ Server configuration examples exist only for checks that can be fixed in server 
 - Data files hold both languages side by side: `title` and `title_en`, `action` and `action_en`. `i18n.localize()` picks one when the file is loaded. A configuration example has an `_en` twin only when it contains comments, and the two may differ in comments only.
 - The report has one template per language, with the same logic and layout.
 - Codes are not translated. In JSON, `status` and `severity` are the same in both languages, and labels such as 양호 or Pass are produced by `models.status_label()` and `models.severity_label()`.
+- The MCP server answers each call in the language the call names. It does not fix the language for the process: `i18n.use_language()` sets it for one thread or task, so calls that overlap do not affect each other. Tool names, tool descriptions and the server instructions are English only, like codes, because the model reads them.
 - `tests/unit/test_i18n.py` checks all of the above: no Korean sentence without an English one, the same values in both, matching data keys, matching templates, and an English report with no Korean in it.
+
+## MCP server
+
+- `mcp_server.py` is a second entry point beside `cli.py`, not a second core. `scan` calls `require_verified()`, writes the scan log and calls `run_scan()`, in the order the `scan` command does. The tool has no argument that changes the gate, the resolvers or the request limits.
+- The server uses standard input and output only. It has no network transport, because the verification record is on the user's machine.
+- Blocking work (DNS lookups, a scan) runs on a worker thread. One lock allows one scan at a time, and it is taken before the gate, so the addresses the gate confirms are still fresh when the probes start.
+- A verification token never appears in a result. Tools return the TXT record value, which is the digest of the token.
+- Failures the caller can act on (a refused scan, a broken store, an unknown check) are returned as tool errors with the same sentences as the command line. The `mcp` package is imported only by this module, so the command line works without it.
+- How the tools are used is described in [mcp.md](mcp.md).
 
 ## Adding a probe
 

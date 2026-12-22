@@ -1,6 +1,6 @@
 """Run the probes against a verified target and turn what they saw into a report.
 
-Every entry point (CLI, skill, later the MCP server) calls :func:`run_scan`. It only takes
+Every entry point (CLI, skill, MCP server) calls :func:`run_scan`. It only takes
 a :class:`~webposture.ownership.guard.VerifiedTarget`, so there is no way to scan a host
 that has not passed the ownership gate.
 """
@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from webposture import __version__
 from webposture.checks import cookies, headers, load_checks, pqc, quote, standards_version, tls
 from webposture.i18n import get_language, tr
-from webposture.models import Finding, Report, Status
+from webposture.models import Finding, Observation, Report, Status
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes import Probe, run_probe
 from webposture.probes.http import HttpObservation, HttpProbe
@@ -231,8 +231,12 @@ def run_scan(
     *,
     probes: ProbeSet | None = None,
     now: datetime | None = None,
+    on_probe: Callable[[str], None] | None = None,
 ) -> Report:
     """Scan ``target`` and return the report.
+
+    ``on_probe`` is called with the name of each probe just before it starts, so that a
+    caller can show how far the scan has come.
 
     Raises:
         ScanFailedError: nothing answered on port 80 or 443.
@@ -240,11 +244,16 @@ def run_scan(
     moment = now if now is not None else datetime.now(UTC)
     probe_set = probes or default_probes()
 
-    http_result = run_probe(probe_set.http, target)
+    def observe(probe: Probe) -> Observation:
+        if on_probe is not None:
+            on_probe(probe.name)
+        return run_probe(probe, target)
+
+    http_result = observe(probe_set.http)
     http = HttpObservation.from_observation(http_result)
-    hello_result = run_probe(probe_set.tls_hello, target)
+    hello_result = observe(probe_set.tls_hello)
     hello = TlsHelloObservation.from_observation(hello_result)
-    cert_result = run_probe(probe_set.tls_cert, target)
+    cert_result = observe(probe_set.tls_cert)
     cert = CertObservation.from_observation(cert_result)
 
     if http.plain is None and not http.secure and hello.error and cert.address is None:

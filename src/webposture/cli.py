@@ -1,6 +1,6 @@
 """Command line interface.
 
-Commands: ``verify start``, ``verify check``, ``scan``, ``domains`` and ``explain``.
+Commands: ``verify start``, ``verify check``, ``scan``, ``domains``, ``explain`` and ``mcp``.
 Exit codes are defined in :mod:`webposture.exit_codes`.
 
 Output is Korean or English (:mod:`webposture.i18n`). ``--lang`` is accepted before the
@@ -525,6 +525,49 @@ def scan(
     _say(_summary_line(report))
     _say(tr(f"리포트: {path}", f"Report: {path}"))
     _apply_threshold(report, fail_under)
+
+
+MCP_EXTRA = "webposture[mcp]"
+
+
+@app.command(
+    name="mcp",
+    help=tr(
+        "MCP 서버를 표준 입출력으로 실행합니다. Claude 같은 MCP 클라이언트가 실행하는 명령입니다.",
+        "Run the MCP server on standard input and output. An MCP client such as Claude "
+        "starts this command.",
+    ),
+)
+def mcp_server(lang: LangOption = None) -> None:
+    try:
+        from webposture.mcp_server import serve
+    except ModuleNotFoundError as exc:
+        # Only a missing (or pre-2.0) mcp package is expected here. Anything else is a bug.
+        if (exc.name or "").partition(".")[0] != "mcp":
+            raise
+        raise _fail(
+            tr(
+                "MCP 서버를 실행하려면 mcp 패키지(2.0 이상)가 필요합니다. "
+                f'`pip install "{MCP_EXTRA}"`로 설치하거나 '
+                f'`uvx --from "{MCP_EXTRA}" webposture mcp`로 실행하십시오.',
+                "The MCP server needs the mcp package (2.0 or later). "
+                f'Install it with `pip install "{MCP_EXTRA}"`, or run '
+                f'`uvx --from "{MCP_EXTRA}" webposture mcp`.',
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    if sys.stdin.isatty():
+        err.print(
+            tr(
+                "MCP 서버를 시작했습니다. 이 명령은 MCP 클라이언트가 실행하며, 표준 입력으로 "
+                "MCP 메시지를 기다립니다. 종료하려면 Ctrl+C를 누르십시오.",
+                "The MCP server has started. An MCP client starts this command; it waits "
+                "for MCP messages on standard input. Press Ctrl+C to stop.",
+            ),
+            markup=False,
+            soft_wrap=True,
+        )
+    serve()
 
 
 def run() -> None:

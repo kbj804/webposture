@@ -8,13 +8,18 @@ files carry the English text under a second key with an ``_en`` suffix (see
 The language is chosen, in this order, by ``--lang``, by the ``WEBPOSTURE_LANG``
 environment variable, and by the system locale: Korean for a Korean locale, English for
 anything else.
+
+The MCP server answers several callers from one process, so it does not fix the language
+for the process. Each call names its language with :func:`use_language`.
 """
 
 from __future__ import annotations
 
 import locale
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Final, Literal
 
 Language = Literal["ko", "en"]
@@ -25,6 +30,7 @@ ENGLISH_SUFFIX: Final = "_en"
 _LOCALE_VARIABLES: Final = ("LC_ALL", "LC_MESSAGES", "LANG")
 
 _current: Language | None = None
+_override: ContextVar[Language | None] = ContextVar("webposture_language", default=None)
 
 
 def parse_language(value: str) -> Language | None:
@@ -63,7 +69,27 @@ def set_language(language: Language | None) -> None:
     _current = language
 
 
+@contextmanager
+def use_language(language: Language | None) -> Iterator[None]:
+    """Use ``language`` inside the block, in the current thread or task only.
+
+    Unlike :func:`set_language`, the choice does not reach other threads or tasks, so two
+    calls that overlap can each be answered in their own language. ``None`` changes nothing.
+    """
+    if language is None:
+        yield
+        return
+    token = _override.set(language)
+    try:
+        yield
+    finally:
+        _override.reset(token)
+
+
 def get_language() -> Language:
+    override = _override.get()
+    if override is not None:
+        return override
     return _current if _current is not None else detect_language()
 
 
