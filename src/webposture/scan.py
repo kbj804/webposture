@@ -205,6 +205,7 @@ def run_scan(
         findings=findings,
         requests=[*http.requests, *hello.requests, *cert.requests],
         notes=notes,
+        cdn=http.cdn,
         pqc_score=readiness.points if readiness else None,
         pqc_grade=readiness.grade.value if readiness else None,
         pqc_breakdown=readiness.breakdown if readiness else {},

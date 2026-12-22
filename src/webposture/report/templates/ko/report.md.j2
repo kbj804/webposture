@@ -104,6 +104,10 @@
 
 {% if fixes %}
 취약으로 판정한 항목을 중요도 순서로 적었어요. 설정 예시는 nginx, Apache, Caddy 순서로 적었으니 쓰는 서버 것만 보면 돼요. 예시의 `example.com`과 파일 경로는 내 것으로 바꾸세요.
+{% if report.cdn %}
+
+> **응답이 CDN({{ report.cdn }})을 거쳐서 와요.** TLS와 양자내성 항목(TLS-02~06, PQC-01~02)은 내 서버가 아니라 CDN이 방문자와 맺는 연결을 본 결과예요. 이 항목들은 아래 서버 설정 예시가 아니라 CDN의 설정 화면에서 고치세요. 최소 TLS 버전 같은 이름으로 있어요. HSTS와 보안 헤더는 원본 서버에서 넣어도 되고 CDN에서 넣어도 돼요.
+{% endif %}
 
 {% for fix in fixes %}
 ### [{{ fix.finding.id }}] {{ fix.finding.title }}
@@ -164,7 +168,7 @@ HTTP는 읽기 전용 GET 요청만 보냈고 응답 본문은 읽지 않았어�
 
 ### 기준
 
-- 판정 기준과 기준 매핑은 webposture의 `checks.yaml` {{ report.standards_version }}이에요. KISA 항목 코드는 2026년 상세가이드 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했어요. 어느 점검을 어느 항목에 잇느냐는 webposture의 해석이에요. 제출 자료에 옮겨 적기 전에 원문의 판단 기준을 확인하세요.
+- 판정 기준과 기준 매핑은 webposture의 `checks.yaml` {{ report.standards_version }} 버전이에요. KISA 항목 코드는 2026년 상세가이드 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했어요. 어느 점검을 어느 항목에 잇느냐는 webposture의 해석이에요. 제출 자료에 옮겨 적기 전에 원문의 판단 기준을 확인하세요.
 - KISA 열은 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」의 웹 항목 코드예요. "(관련)"은 그 항목의 판정 기준은 아니지만 같은 위험을 줄이는 설정이라는 뜻이에요.{% if kisa_legend %} 이 리포트에 나온 코드: {{ kisa_legend | join(", ") }}.{% endif +%}
 - ISMS-P 열은 인증기준 번호예요. 이 연결은 webposture의 해석이고 심사 판단을 대신하지 않아요.{% if isms_legend %} 이 리포트에 나온 번호: {{ isms_legend | join(", ") }}.{% endif +%}
 - 중요도(상, 중, 하)는 webposture가 정한 값이에요.

@@ -176,7 +176,7 @@ The skill also refuses unverified domains, and tells the agent not to fall back 
 
 What has not been verified is not described as verified. Still open in v0.1:
 
-- **Few real services scanned.** Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. Behind a firewall or CDN, expect more "could not check" results.
+- **Few real services scanned.** Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy in several configurations. One real domain, behind a CDN, has been run from ownership verification through to the report. Behind a firewall or CDN, expect more "could not check" results.
 - **The hybrid key exchange examples** were verified on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or Caddy 2.10 and have not been tried on a running server yet.
 - **A comparison with testssl.sh** has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](tests/lab/README.md)).
 - **Only the first page is read.** Cookies set after a login and headers on other paths are not seen.

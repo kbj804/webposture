@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.3"
+SCHEMA_VERSION = "0.4"
 
 
 class Status(StrEnum):
@@ -109,6 +109,10 @@ class Report(BaseModel):
     notes: list[str] = Field(default_factory=list)
     """Things the reader should know before trusting the verdicts, e.g. a redirect to
     another host or a CDN in front of the server."""
+
+    cdn: str | None = None
+    """Name of the CDN the response came through, when one was recognised. The TLS
+    verdicts then describe the CDN's edge, and that is where they have to be fixed."""
 
     pqc_score: int | None = None
     """Post-quantum readiness, 0 to 100. ``None`` when an input could not be determined."""

@@ -181,6 +181,23 @@ def test_scan_notes_a_redirect_to_another_host_and_a_cdn(store: DomainStore) -> 
     report = scan(store, handler)
     assert any("www.example.com" in note for note in report.notes)
     assert any("Cloudflare" in note for note in report.notes)
+    assert report.cdn == "Cloudflare"
+
+
+def test_report_says_where_to_fix_tls_when_a_cdn_is_in_front(store: DomainStore) -> None:
+    """Seen on the first real scan: the site sat behind a CDN, and the nginx examples
+    for TLS findings would have sent its owner to the wrong place."""
+
+    def behind_cdn(request: httpx.Request) -> httpx.Response:
+        response = weak_site(request)
+        response.headers["cf-ray"] = "1-ICN"
+        return response
+
+    text = render_markdown(scan(store, behind_cdn))
+    assert "응답이 CDN(Cloudflare)을 거쳐서 와요." in text
+    assert "CDN의 설정 화면에서 고치세요" in text
+    # Without a CDN the paragraph is not there.
+    assert "CDN의 설정 화면" not in render_markdown(scan(store, weak_site))
 
 
 # --- Markdown -------------------------------------------------------------------------

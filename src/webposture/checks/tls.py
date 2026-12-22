@@ -296,9 +296,7 @@ def check_certificate_key(cert: CertObservation) -> Finding:
             check_id, Status.UNKNOWN, f"인증서 키를 확인하지 못했어요. 이유: {reason}.", seen
         )
     signature = (
-        f" 서명 알고리즘은 {quote(cert.signature_algorithm)}예요."
-        if cert.signature_algorithm
-        else ""
+        f" 서명 알고리즘: {quote(cert.signature_algorithm)}." if cert.signature_algorithm else ""
     )
     bits = cert.key_bits or 0
     if cert.key_type == "RSA":
