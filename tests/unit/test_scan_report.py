@@ -26,7 +26,7 @@ from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_cert import CertObservation
 from webposture.probes.tls_hello import TlsHelloObservation
-from webposture.report.render import cell, kst, render_json, render_markdown
+from webposture.report.render import cell, render_json, render_markdown, report_time
 from webposture.scan import ProbeSet, ScanFailedError, run_scan
 
 runner = CliRunner()
@@ -298,7 +298,7 @@ def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> No
 
 def test_cell_and_kst_helpers() -> None:
     assert cell("a|b\nc   d") == "a\\|b c d"
-    assert kst(datetime(2026, 12, 31, 15, 30, tzinfo=UTC)) == "2027-01-01 00:30"
+    assert report_time(datetime(2026, 12, 31, 15, 30, tzinfo=UTC)) == "2027-01-01 00:30"
 
 
 # --- JSON -----------------------------------------------------------------------------
@@ -309,8 +309,8 @@ def test_json_report_round_trips(store: DomainStore) -> None:
     data = json.loads(render_json(report))
     assert data["schema_version"] == SCHEMA_VERSION
     banner = next(item for item in data["findings"] if item["id"] == "HDR-05")
-    assert banner["status"] == "취약"
-    assert banner["severity"] == "하"
+    assert banner["status"] == "fail"
+    assert banner["severity"] == "low"
     assert banner["kisa_web"] == ["IL"]
     assert banner["isms_p"] == ["2.10.3"]
     assert banner["remediation"] == "server_banner"
@@ -492,8 +492,8 @@ def test_the_skill_s_flow_from_json_to_a_fix(verified_cli: list[httpx.Request]) 
     data = json.loads(scanned.stdout)
     assert data["pqc_score"] is not None and data["pqc_grade"] in {"A", "B", "C", "D"}
 
-    order = {"상": 0, "중": 1, "하": 2}
-    failed = [finding for finding in data["findings"] if finding["status"] == "취약"]
+    order = {"high": 0, "medium": 1, "low": 2}
+    failed = [finding for finding in data["findings"] if finding["status"] == "fail"]
     failed.sort(key=lambda finding: order[finding["severity"]])
     assert len(failed) >= 3
     for finding in failed[:3]:

@@ -11,6 +11,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from webposture.i18n import tr
+
 MAX_REQUESTS_PER_SCAN = 100
 MAX_REQUESTS_PER_SECOND = 5
 
@@ -32,7 +34,10 @@ class RequestBudget:
         """Account for one connection. Waits if the previous one was too recent."""
         if self.used >= self.max_requests:
             raise RequestBudgetExceededError(
-                f"점검 한 번에 보낼 수 있는 연결 {self.max_requests}회를 다 썼습니다."
+                tr(
+                    f"점검 한 번에 보낼 수 있는 연결 {self.max_requests}회를 다 썼습니다.",
+                    f"All {self.max_requests} connections that one scan may open have been used.",
+                )
             )
         if self._last is not None:
             wait = self.min_interval - (self.clock() - self._last)

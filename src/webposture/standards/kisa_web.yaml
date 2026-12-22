@@ -13,3 +13,9 @@ items:
   XS: 크로스사이트 스크립트
   SN: 데이터 평문 전송
   CC: 쿠키 변조
+# 영어 리포트에 쓰는 이름. 공식 번역이 아니라 webposture가 옮긴 것이다.
+items_en:
+  IL: Information leakage
+  XS: Cross-site scripting
+  SN: Plaintext data transmission
+  CC: Cookie tampering

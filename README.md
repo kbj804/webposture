@@ -7,7 +7,7 @@
 
 English | [한국어](https://github.com/kbj804/webposture/blob/main/README.ko.md)
 
-webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a Korean report that maps the results to KISA and ISMS-P criteria.
+webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a report, in English or Korean, that maps the results to KISA and ISMS-P criteria.
 
 ## Background
 
@@ -25,13 +25,11 @@ uvx webposture scan example.com           # scans and writes report.md
 
 ```text
 $ webposture scan www.example.com
-www.example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
-리포트: report.md
+Scan of www.example.com finished. Fail 9 (High 1, Medium 5, Low 3), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
+Report: report.md
 ```
 
-Command output and reports are in Korean. The output above says that the scan finished with 9 failed checks (1 high, 5 medium, 3 low), 8 passed, 0 that could not be checked and 1 not applicable, and a post-quantum readiness score of 40 (grade D).
-
-The report lists each verdict with the observed value, the matching KISA and ISMS-P items, the three items to fix first, and configuration examples for nginx, Apache and Caddy. The [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) shows the format. It was generated from mock responses used in tests.
+The report lists each verdict with the observed value, the matching KISA and ISMS-P items, the three items to fix first, and configuration examples for nginx, Apache and Caddy. The [sample report](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md) shows the format ([Korean version](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)). It was generated from mock responses used in tests.
 
 v0.1 is the first public release. The verdict logic was checked against test servers, but few real services have been scanned so far. If a result is not what you expect, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified is listed under [Known limitations](#known-limitations).
 
@@ -39,7 +37,7 @@ v0.1 is the first public release. The verdict logic was checked against test ser
 
 1. Ownership verification: confirms that the domain is yours with a DNS TXT record. Unverified domains are refused.
 2. Checks: TLS configuration, security headers, cookies and post-quantum readiness. Only TLS handshakes and read-only requests such as GET and HEAD are used.
-3. Report: a Korean report that maps the results to KISA check items and ISMS-P certification criteria.
+3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria.
 
 ## Principles
 
@@ -79,6 +77,7 @@ webposture scan example.com --format json -o -   # write JSON to standard output
 webposture scan example.com --fail-under B       # exit code 1 when readiness is below B (for CI)
 webposture domains                     # list verified domains
 webposture explain TLS-07              # describe a check and how to fix it
+webposture scan example.com --lang ko  # choose the output language (ko or en)
 ```
 
 ### How a scan works
@@ -103,11 +102,11 @@ During a scan the following rules apply.
 
 ### How ownership verification works
 
-1. `webposture verify start example.com` prints the TXT record to add. `이름` is the record name and `값` is its value.
+1. `webposture verify start example.com` prints the TXT record to add.
 
    ```text
-   이름: _webposture.example.com
-   값:   webposture-verify=<SHA-256 of the token>
+   Name:  _webposture.example.com
+   Value: webposture-verify=<SHA-256 of the token>
    ```
 
 2. Add the record at your DNS provider.
@@ -130,16 +129,22 @@ For each failed check the report gives what to do and configuration examples for
 $ webposture explain TLS-07
 [TLS-07] HSTS
   ...
-  조치 방법: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두십시오.
-  nginx 예시:
+  Fix: Add the Strict-Transport-Security header to HTTPS responses with a max-age of six months or more.
+  nginx example:
     add_header Strict-Transport-Security "max-age=31536000" always;
-  Apache 예시:
+  Apache example:
     Header always set Strict-Transport-Security "max-age=31536000"
-  Caddy 예시:
+  Caddy example:
     header Strict-Transport-Security "max-age=31536000"
 ```
 
 Checks that must be fixed in the application, such as cookie attributes and CORS, have no server configuration example. The examples follow each server's official documentation. `tests/lab/test_examples.py` applies them to nginx, Apache and Caddy and scans again to confirm that the verdicts change to pass (confirmed on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2). The hybrid key exchange example was confirmed on nginx 1.29 with OpenSSL 3.5.5 (`tests/lab/test_lab.py`). The Apache and Caddy examples for it have not been confirmed on a running server.
+
+### Output language
+
+Reports and command output are available in English and Korean. The language is chosen, in this order, by the `--lang ko` or `--lang en` option, by the `WEBPOSTURE_LANG` environment variable, and by the system locale: Korean for a Korean locale, English otherwise.
+
+In JSON output the codes are the same in both languages: `status` is `pass`, `fail`, `unknown` (could not check) or `not_applicable`, and `severity` is `high`, `medium` or `low`. Sentences such as `summary` follow the chosen language, which is recorded in `language`. English reports give times in UTC and Korean reports in KST.
 
 ### Exit codes
 
@@ -152,7 +157,7 @@ Checks that must be fixed in the application, such as cookie attributes and CORS
 
 ## Claude skill
 
-[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md) is a skill that describes how agents such as Claude Code use webposture. It is written in Korean. With the skill installed, a request such as "check my site" leads the agent to confirm ownership, scan, summarize the result and give the fix for your web server, in that order.
+[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md) is a skill that describes how agents such as Claude Code use webposture. It is written in Korean and tells the agent to answer in the user's language. With the skill installed, a request such as "check my site" leads the agent to confirm ownership, scan, summarize the result and give the fix for your web server, in that order.
 
 ```bash
 # install the webposture command
@@ -202,14 +207,14 @@ The method is verified by tests that start OpenSSL 3.5 servers in several config
 
 ## Known limitations
 
-Not verified or not supported as of v0.1:
+Not verified or not supported as of v0.2:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
 - A comparison with testssl.sh has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 - Only the first page is checked. Cookies set after a login and headers on other paths are not seen.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
-- Reports and command output are in Korean only.
+- The English names of KISA and ISMS-P items, and of Korean documents in the migration timeline, are webposture's translations, not official ones.
 - The official ISMS-P notice (on the Korean Law Information Center) has not been compared directly. Numbers and titles were confirmed in KISA's handbook.
 
 ## Roadmap
@@ -217,7 +222,8 @@ Not verified or not supported as of v0.1:
 | Version | Scope | Status |
 | --- | --- | --- |
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
-| v0.2 | MCP server, HTML report, exposure checks, DNS checks | Planned |
+| v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
+| v0.3 | MCP server, HTML report, exposure checks, DNS checks | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

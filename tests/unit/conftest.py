@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime, timedelta
@@ -9,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from webposture.i18n import ENV_VAR, set_language
 from webposture.models import Observation, RequestRecord
 from webposture.ownership.dns_verify import DnsLookupError
 from webposture.ownership.domain import parse_target
@@ -20,6 +22,10 @@ from webposture.probes.tls_cert import CertObservation
 from webposture.probes.tls_hello import TlsHelloObservation
 
 NOW = datetime(2027, 1, 4, 1, 30, tzinfo=UTC)
+
+# Help text is built when webposture.cli is imported, so the language has to be fixed
+# before any test module imports it. Tests that want English ask for it explicitly.
+os.environ[ENV_VAR] = "ko"
 
 
 class FakeResolver:
@@ -49,6 +55,21 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 @pytest.fixture
 def store(home: Path) -> DomainStore:
     return DomainStore()
+
+
+@pytest.fixture(autouse=True)
+def _korean_by_default() -> Iterator[None]:
+    """Each test starts in Korean, whatever the previous test chose."""
+    set_language("ko")
+    yield
+    set_language(None)
+
+
+@pytest.fixture
+def english() -> Iterator[None]:
+    set_language("en")
+    yield
+    set_language("ko")
 
 
 @pytest.fixture(autouse=True)

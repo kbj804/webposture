@@ -9,6 +9,8 @@ from importlib import resources
 import yaml
 from pydantic import BaseModel
 
+from webposture.i18n import Language, get_language, localize
+
 
 @dataclass(frozen=True)
 class Example:
@@ -45,10 +47,15 @@ class Remediation(BaseModel):
 
 
 @cache
-def load_remediations() -> dict[str, Remediation]:
+def _remediations(language: Language) -> dict[str, Remediation]:
     text = resources.files("webposture.standards").joinpath("remediation.yaml").read_text("utf-8")
-    items = yaml.safe_load(text)["items"]
+    items = localize(yaml.safe_load(text)["items"], language)
     return {key: Remediation.model_validate(value) for key, value in items.items()}
+
+
+def load_remediations() -> dict[str, Remediation]:
+    """Remediation texts in the current language."""
+    return _remediations(get_language())
 
 
 def get_remediation(key: str | None) -> Remediation | None:

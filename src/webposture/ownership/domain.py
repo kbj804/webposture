@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 import tldextract
 
+from webposture.i18n import tr
 from webposture.models import Target
 
 # Use the public suffix list snapshot bundled with tldextract: no network call, no cache
@@ -27,6 +28,13 @@ class InvalidDomainError(ValueError):
     """The input is not a host name whose ownership can be verified."""
 
 
+def _unreadable(raw: str) -> str:
+    return tr(
+        f"도메인 이름으로 읽을 수 없습니다: {raw!r}",
+        f"The input cannot be read as a domain name: {raw!r}",
+    )
+
+
 def parse_target(raw: str) -> Target:
     """Normalise ``raw`` and find its registrable domain.
 
@@ -37,27 +45,36 @@ def parse_target(raw: str) -> Target:
     host = (urlsplit(text).hostname or "") if "://" in text else text
     host = host.rstrip(".").lower()
     if not host:
-        raise InvalidDomainError("도메인이 비어 있습니다.")
+        raise InvalidDomainError(tr("도메인이 비어 있습니다.", "The domain is empty."))
 
     try:
         ipaddress.ip_address(host.strip("[]"))
     except ValueError:
         pass
     else:
-        raise InvalidDomainError("IP 주소는 점검할 수 없습니다. 도메인 이름을 넣어 주십시오.")
+        raise InvalidDomainError(
+            tr(
+                "IP 주소는 점검할 수 없습니다. 도메인 이름을 넣어 주십시오.",
+                "An IP address cannot be scanned. Enter a domain name.",
+            )
+        )
 
     try:
         host = host.encode("idna").decode("ascii")
     except UnicodeError as exc:
-        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없습니다: {raw!r}") from exc
+        raise InvalidDomainError(_unreadable(raw)) from exc
 
     if len(host) > 253 or not _HOSTNAME.match(host):
-        raise InvalidDomainError(f"도메인 이름으로 읽을 수 없습니다: {raw!r}")
+        raise InvalidDomainError(_unreadable(raw))
 
     parts = _extract(host)
     if not parts.suffix or not parts.domain:
         raise InvalidDomainError(
-            f"{host}은(는) 등록할 수 있는 도메인이 아닙니다. "
-            "co.kr 같은 공개 접미사 자체는 인증할 수 없습니다."
+            tr(
+                f"{host}은(는) 등록할 수 있는 도메인이 아닙니다. "
+                "co.kr 같은 공개 접미사 자체는 인증할 수 없습니다.",
+                f"{host} is not a registrable domain. "
+                "A public suffix by itself, such as co.kr, cannot be verified.",
+            )
         )
     return Target(host=host, domain=f"{parts.domain}.{parts.suffix}")

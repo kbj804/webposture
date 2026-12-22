@@ -30,6 +30,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from webposture import USER_AGENT
+from webposture.i18n import tr
 from webposture.models import Observation, RequestRecord
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
@@ -38,8 +39,6 @@ from webposture.probes.tls_cert import trusted_context
 MAX_REDIRECTS = 3
 MAX_ADDRESSES = 3
 MAX_HEADER_VALUE = 8000
-REDACTED = "(값 생략)"
-NAMELESS_COOKIE = "(이름 없음)"
 
 CORS_TEST_ORIGIN = "https://webposture-cors-probe.invalid"
 """``.invalid`` is reserved (RFC 2606), so this origin can never be a real site."""
@@ -81,6 +80,16 @@ _CDN_SERVERS = {
     "vercel": "Vercel",
     "netlify": "Netlify",
 }
+
+
+def redacted() -> str:
+    """What stands in for a cookie value."""
+    return tr("(값 생략)", "(value omitted)")
+
+
+def nameless_cookie() -> str:
+    """What stands in for the name of a cookie sent without one."""
+    return tr("(이름 없음)", "(no name)")
 
 
 class HttpExchange(BaseModel):
@@ -151,22 +160,28 @@ def _causes(exc: BaseException) -> Iterator[BaseException]:
 
 
 def describe_error(exc: BaseException) -> tuple[str, bool]:
-    """Turn a transport error into a short Korean reason. Second value: was it refused?"""
+    """Turn a transport error into a short reason. Second value: was it refused?"""
     chain = list(_causes(exc))
     if any(isinstance(item, ConnectionRefusedError) for item in chain):
-        return "연결을 거부했습니다", True
+        return tr("연결을 거부했습니다", "the connection was refused"), True
     for item in chain:
         if isinstance(item, ssl.SSLCertVerificationError):
-            return f"인증서를 검증하지 못했습니다 ({item.verify_message})", False
+            return tr(
+                f"인증서를 검증하지 못했습니다 ({item.verify_message})",
+                f"the certificate could not be verified ({item.verify_message})",
+            ), False
     if isinstance(exc, httpx.ConnectTimeout):
-        return "연결 시간이 초과되었습니다", False
+        return tr("연결 시간이 초과되었습니다", "the connection timed out"), False
     if isinstance(exc, httpx.TimeoutException):
-        return "응답 시간이 초과되었습니다", False
+        return tr("응답 시간이 초과되었습니다", "the response timed out"), False
     if any(isinstance(item, ssl.SSLError) for item in chain):
-        return "TLS 연결에 실패했습니다", False
+        return tr("TLS 연결에 실패했습니다", "the TLS connection failed"), False
     if isinstance(exc, httpx.ConnectError):
-        return "연결하지 못했습니다", False
-    return f"요청에 실패했습니다 ({type(exc).__name__})", False
+        return tr("연결하지 못했습니다", "could not connect"), False
+    return tr(
+        f"요청에 실패했습니다 ({type(exc).__name__})",
+        f"the request failed ({type(exc).__name__})",
+    ), False
 
 
 def _display_url(scheme: str, host: str, raw_path: str) -> str:
@@ -202,7 +217,7 @@ def redact_cookie(header: str) -> str:
     pair, _, rest = header.partition(";")
     name, separator, _ = pair.partition("=")
     shown = name.strip() if separator else ""
-    parts = [f"{shown or NAMELESS_COOKIE}={REDACTED}"]
+    parts = [f"{shown or nameless_cookie()}={redacted()}"]
     for attribute in rest.split(";"):
         key, has_value, value = attribute.strip().partition("=")
         lowered = key.strip().lower()
@@ -277,7 +292,9 @@ class _Session:
             return exchange, response
 
         if failure is None:  # VerifiedTarget always carries an address, so this is a bug guard
-            raise _RequestFailedError("접속할 주소가 없습니다")
+            raise _RequestFailedError(
+                tr("접속할 주소가 없습니다", "there is no address to connect to")
+            )
         failure.refused = refused == len(addresses)
         raise failure
 
@@ -364,7 +381,10 @@ class HttpProbe:
 
     def _cors(self, session: _Session, observed: HttpObservation) -> None:
         if observed.page is None:
-            observed.cors_error = "HTTPS로 접속하지 못해 확인하지 않았습니다"
+            observed.cors_error = tr(
+                "HTTPS로 접속하지 못해 확인하지 않았습니다",
+                "could not connect over HTTPS, so this was not checked",
+            )
             return
         try:
             observed.cors, _ = session.get(

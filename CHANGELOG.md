@@ -4,18 +4,31 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
+
+리포트와 명령 출력을 영어로도 제공하고, 문서를 영어와 한국어 두 가지로 정비한 버전입니다. 점검 항목과 판정 기준은 0.1.1과 같습니다.
+
+### 추가
+
+- 영어 출력: 리포트, 명령 출력, 도움말, 오류 메시지, 조치 방법을 한국어와 영어로 제공합니다. 언어는 `--lang ko|en` 옵션, `WEBPOSTURE_LANG` 환경 변수, 시스템 언어 순으로 정합니다. 시스템 언어가 한국어이면 한국어로, 그 밖의 경우에는 영어로 출력합니다.
+- JSON 출력에 문장의 언어를 나타내는 `language` 필드를 추가했습니다.
+- 영어 문서: 기여 안내, 보안 정책, 구조, 릴리스 절차, `tests/lab` 문서와 리포트 예시의 영어판을 추가했습니다.
 
 ### 변경
 
-- 문서를 영어와 한국어 두 가지로 제공합니다. 영어 문서는 `이름.md`, 한국어 문서는 `이름.ko.md`입니다. 기본 README(`README.md`)와 PyPI 페이지의 설명은 영어이며, 한국어 README는 `README.ko.md`로 옮겼습니다.
-- 기여 안내, 보안 정책, 구조, 릴리스 절차, `tests/lab` 문서의 영어판을 추가했습니다. 이슈와 풀 리퀘스트 양식은 두 언어를 함께 표기합니다.
-- 두 언어의 문서가 같은 제목 구조, 코드 블록 수, 표의 행 수를 유지하는지 테스트로 확인합니다.
-- 리포트와 명령 출력은 이전과 같이 한국어입니다.
+- JSON 형식이 바뀌었습니다(`schema_version` 0.5). `status`는 `pass`, `fail`, `unknown`, `not_applicable`로, `severity`는 `high`, `medium`, `low`로 표기합니다. 이전 버전의 `양호`, `취약`, `점검 불가`, `해당 없음`, `상`, `중`, `하`를 읽던 스크립트는 수정해야 합니다. 한국어 리포트의 표기는 이전과 같습니다.
+- 시스템 언어가 한국어가 아닌 환경에서는 기본 출력이 영어로 바뀝니다. 이전과 같은 한국어 출력이 필요하면 `--lang ko`를 지정하거나 `WEBPOSTURE_LANG=ko`를 설정하십시오.
+- 문서를 영어(`이름.md`)와 한국어(`이름.ko.md`) 두 가지로 제공합니다. 기본 README(`README.md`)와 PyPI 페이지의 설명은 영어이며, 한국어 README는 `README.ko.md`로 옮겼습니다. 이슈와 풀 리퀘스트 양식은 두 언어를 함께 표기합니다.
+- 인증서 키 종류를 식별하지 못한 경우 `observed.key_type`의 값을 `기타`에서 `other`로 변경했습니다.
+- Claude 스킬이 사용자의 언어에 맞춰 `--lang`을 지정하고 새 코드 값을 읽도록 수정했습니다.
+
+### 테스트
+
+- 두 언어가 어긋나지 않도록 테스트로 확인합니다. 코드의 모든 한국어 문장에 영어 문장이 있는지, 데이터 파일의 키가 짝을 이루는지, 두 리포트 템플릿과 두 언어의 문서가 같은 구성인지 검사합니다.
 
 ### English summary
 
-Documents now exist in English (`name.md`) and Korean (`name.ko.md`). The default README and the PyPI description are in English, and the Korean README moved to `README.ko.md`. English versions of the contributing guide, security policy, architecture, release procedure and `tests/lab` guide were added, and the issue and pull request forms carry both languages. A test checks that the two versions of each document keep the same heading structure, number of code blocks and number of table rows. Reports and command output remain in Korean.
+Reports, command output, help, error messages and fixes are now available in English as well as Korean. The language is chosen by `--lang ko|en`, then the `WEBPOSTURE_LANG` environment variable, then the system locale (Korean for a Korean locale, English otherwise). Breaking change in JSON (`schema_version` 0.5): `status` is now `pass`, `fail`, `unknown` or `not_applicable` and `severity` is `high`, `medium` or `low`, in both languages, and a `language` field names the language of the sentences. On a system whose locale is not Korean the default output is now English; use `--lang ko` or `WEBPOSTURE_LANG=ko` for Korean. Documents exist in English (`name.md`) and Korean (`name.ko.md`), with English as the default README and PyPI description. Tests keep the two languages in step. Checks and verdict criteria are the same as in 0.1.1.
 
 ## [0.1.1] - 2026-12-22
 

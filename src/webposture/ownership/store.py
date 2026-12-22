@@ -10,6 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from webposture.i18n import tr
 from webposture.ownership.token import new_token
 
 STORE_SCHEMA_VERSION = 1
@@ -82,8 +83,14 @@ class DomainStore:
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
             # ValueError covers both broken JSON and pydantic's ValidationError.
             raise StoreError(
-                f"인증 기록 파일({self.path})을 읽지 못했습니다. 파일이 손상됐을 수 있습니다. "
-                "파일을 지우고 `webposture verify start`부터 다시 하면 됩니다."
+                tr(
+                    f"인증 기록 파일({self.path})을 읽지 못했습니다. "
+                    "파일이 손상됐을 수 있습니다. "
+                    "파일을 지우고 `webposture verify start`부터 다시 하면 됩니다.",
+                    f"Could not read the verification record file ({self.path}). "
+                    "The file may be corrupted. "
+                    "Delete the file and start again from `webposture verify start`.",
+                )
             ) from exc
 
     def _save(self, records: dict[str, DomainRecord]) -> None:

@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
+from webposture.i18n import Language, get_language, localize, tr
 from webposture.models import Finding, Severity, Status
 
 MAX_QUOTED = 120
@@ -39,10 +40,15 @@ def _document() -> dict[str, Any]:
 
 
 @cache
-def load_checks() -> dict[str, CheckSpec]:
-    """Load every check definition, keyed by ID (``TLS-01`` ... ``PQC-02``)."""
-    specs = [CheckSpec.model_validate(item) for item in _document()["checks"]]
+def _checks(language: Language) -> dict[str, CheckSpec]:
+    items = localize(_document()["checks"], language)
+    specs = [CheckSpec.model_validate(item) for item in items]
     return {spec.id: spec for spec in specs}
+
+
+def load_checks() -> dict[str, CheckSpec]:
+    """Every check definition in the current language, keyed by ID (``TLS-01`` ... ``PQC-02``)."""
+    return _checks(get_language())
 
 
 def standards_version() -> str:
@@ -64,7 +70,7 @@ def quote(value: object) -> str:
     text = " ".join(text.replace("`", "'").split())
     if len(text) > MAX_QUOTED:
         text = text[: MAX_QUOTED - 1] + "…"
-    return f"`{text}`" if text else "(빈 값)"
+    return f"`{text}`" if text else tr("(빈 값)", "(empty)")
 
 
 def _trim(value: Any) -> Any:

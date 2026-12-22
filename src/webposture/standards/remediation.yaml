@@ -3,6 +3,8 @@
 # - action: 무엇을 해야 하는지 한두 문장.
 # - nginx, apache, caddy: 복사해서 쓸 수 있는 서버 설정 예시. 서버 설정으로 풀 수 없는 항목에는 없다.
 # - note: 적용하기 전에 알아 둘 점.
+# - 이름 뒤에 _en이 붙은 키는 같은 내용의 영어판이다. 한쪽을 고치면 다른 쪽도 함께 고친다.
+#   설정 예시의 _en은 주석만 다르고 지시어는 같아야 한다(tests/unit/test_i18n.py가 확인한다).
 #
 # 지시어 이름과 문법은 nginx, Apache httpd 2.4, Caddy 2 공식 문서를 따른다.
 # tests/lab/test_examples.py가 모든 예시를 실제 서버의 설정 검사에 넣어 보고, 예시를 적용한 서버를
@@ -31,6 +33,14 @@ items:
           reverse_proxy localhost:8080
       }
     note: example.com은 실제 도메인으로 바꾸십시오.
+    action_en: "Redirect every request that arrives on port 80 to HTTPS at the same address."
+    caddy_en: |
+      # When the site address is written as a domain, Caddy redirects HTTP requests to HTTPS automatically.
+      # If the address is written with http:// or auto_https is turned off, undo that setting.
+      example.com {
+          reverse_proxy localhost:8080
+      }
+    note_en: "Replace example.com with your actual domain."
   tls_protocols:
     action: TLS 1.0과 1.1을 끄고 TLS 1.2와 1.3만 받으십시오.
     nginx: |
@@ -45,6 +55,13 @@ items:
     note: >-
       TLS 1.3은 OpenSSL 1.1.1 이상으로 빌드한 서버에서 쓸 수 있습니다.
       CDN이나 로드밸런서를 쓰면 그쪽 설정에서 최소 TLS 버전을 올리십시오.
+    action_en: "Disable TLS 1.0 and 1.1 and accept only TLS 1.2 and 1.3."
+    caddy_en: |
+      # Caddy's defaults are TLS 1.2 and 1.3. If protocols was set lower by hand, remove it or change it as follows.
+      tls {
+          protocols tls1.2 tls1.3
+      }
+    note_en: "TLS 1.3 is available on servers built with OpenSSL 1.1.1 or later. If you use a CDN or load balancer, raise the minimum TLS version in its settings."
   tls_weak_suites:
     action: RC4, DES, 3DES, NULL, EXPORT 스위트를 끄고 AEAD 스위트만 남기십시오.
     nginx: |
@@ -56,6 +73,10 @@ items:
     caddy: |
       # Caddy는 기본으로 ECDHE AEAD 스위트만 켭니다. tls 블록에 ciphers를 직접 적었다면 그 줄을 지우십시오.
     note: 위 목록은 TLS 1.2 이하에만 적용됩니다. TLS 1.3 스위트는 모두 안전해서 따로 줄이지 않아도 됩니다.
+    action_en: "Disable RC4, DES, 3DES, NULL and EXPORT suites and keep only AEAD suites."
+    caddy_en: |
+      # Caddy enables only ECDHE AEAD suites by default. If ciphers was written in the tls block by hand, remove that line.
+    note_en: "The list above applies to TLS 1.2 and earlier only. All TLS 1.3 suites are safe and need no further restriction."
   tls_forward_secrecy:
     action: RSA 키 교환 스위트를 끄고 ECDHE 키 교환 스위트만 남기십시오.
     nginx: |
@@ -69,6 +90,10 @@ items:
     note: >-
       RSA 키 교환은 서버 개인키가 유출되면 과거에 주고받은 통신까지 복호화될 수 있습니다.
       아주 오래된 클라이언트를 지원해야 한다면 접속 기록에서 실제로 쓰이는지 먼저 확인하십시오.
+    action_en: "Disable RSA key exchange suites and keep only ECDHE key exchange suites."
+    caddy_en: |
+      # Caddy does not support RSA key exchange suites. Check whether another proxy or a CDN sits in front of Caddy.
+    note_en: "With RSA key exchange, a leaked server private key allows past traffic to be decrypted as well. If very old clients must be supported, first check the access log to see whether they are actually in use."
   cert_validity:
     action: 브라우저가 받아들이는 인증서로 바꾸십시오. 만료됐으면 갱신하고, 호스트 이름이 인증서에 들어 있는지와 중간 인증서까지 함께 보내는지 확인하십시오.
     nginx: |
@@ -83,9 +108,24 @@ items:
       # Caddy는 인증서를 자동으로 발급하고 갱신합니다. 직접 받은 인증서를 쓴다면 이렇게 지정합니다.
       tls /etc/ssl/example.com/fullchain.pem /etc/ssl/example.com/privkey.pem
     note: 만료를 막으려면 자동 갱신을 쓰십시오. 유효기간이 짧은 인증서를 자동으로 갱신하면 나중에 알고리즘을 바꾸기도 쉽습니다.
+    action_en: "Replace the certificate with one that browsers accept. Renew it if it has expired, and check that the host name is in the certificate and that the intermediate certificates are sent with it."
+    nginx_en: |
+      # Point to a file that holds the server certificate followed by the intermediate certificates.
+      ssl_certificate     /etc/ssl/example.com/fullchain.pem;
+      ssl_certificate_key /etc/ssl/example.com/privkey.pem;
+    apache_en: |
+      # httpd 2.4.8 and later accept a file with the intermediate certificates appended to the server certificate.
+      SSLCertificateFile    /etc/ssl/example.com/fullchain.pem
+      SSLCertificateKeyFile /etc/ssl/example.com/privkey.pem
+    caddy_en: |
+      # Caddy issues and renews certificates automatically. To use a certificate obtained separately, specify it as follows.
+      tls /etc/ssl/example.com/fullchain.pem /etc/ssl/example.com/privkey.pem
+    note_en: "Use automatic renewal to prevent expiry. Renewing short-lived certificates automatically also makes a later change of algorithm easier."
   cert_key:
     action: 인증서를 RSA 2048비트 이상이나 ECDSA P-256 이상의 키로 다시 발급받으십시오.
     note: 새 키를 만들어 인증서를 다시 발급받아야 합니다. 기존 인증서의 키 길이는 바꿀 수 없습니다.
+    action_en: "Have the certificate reissued with a key of RSA 2048 bits or more, or ECDSA P-256 or stronger."
+    note_en: "A new key has to be generated and the certificate reissued. The key length of an existing certificate cannot be changed."
   hsts:
     action: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두십시오.
     nginx: |
@@ -97,6 +137,8 @@ items:
     note: >-
       includeSubDomains는 모든 하위 도메인이 HTTPS로 서비스될 때만 붙이십시오.
       한 번 전송하면 브라우저가 max-age 동안 기억하므로, 짧은 값으로 먼저 시험하는 방법도 있습니다.
+    action_en: "Add the Strict-Transport-Security header to HTTPS responses with a max-age of six months or more."
+    note_en: "Add includeSubDomains only when every subdomain is served over HTTPS. Once the header is sent, browsers remember it for max-age, so testing with a short value first is an option."
   csp:
     action: >-
       Content-Security-Policy 헤더로 스크립트를 불러올 출처를 제한하십시오.
@@ -117,6 +159,23 @@ items:
       # 2단계: 정책을 다듬은 뒤 실제로 적용합니다.
       # header Content-Security-Policy "default-src 'self'"
     note: 사이트마다 필요한 출처가 다릅니다. 위 값은 출발점이고 그대로 적용하면 화면이 깨질 수 있습니다.
+    action_en: "Restrict the origins that scripts may be loaded from with the Content-Security-Policy header. Allow inline scripts with a nonce or hash and leave out 'unsafe-inline'."
+    nginx_en: |
+      # Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+      add_header Content-Security-Policy-Report-Only "default-src 'self'" always;
+      # Step 2: after refining the policy, enforce it.
+      # add_header Content-Security-Policy "default-src 'self'" always;
+    apache_en: |
+      # Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+      Header always set Content-Security-Policy-Report-Only "default-src 'self'"
+      # Step 2: after refining the policy, enforce it.
+      # Header always set Content-Security-Policy "default-src 'self'"
+    caddy_en: |
+      # Step 1: add the policy in report-only mode and check in the browser console what would be blocked.
+      header Content-Security-Policy-Report-Only "default-src 'self'"
+      # Step 2: after refining the policy, enforce it.
+      # header Content-Security-Policy "default-src 'self'"
+    note_en: "The origins needed differ from site to site. The value above is a starting point, and applying it unchanged can break pages."
   nosniff:
     action: 모든 응답에 X-Content-Type-Options 헤더를 nosniff로 넣으십시오.
     nginx: |
@@ -125,6 +184,7 @@ items:
       Header always set X-Content-Type-Options "nosniff"
     caddy: |
       header X-Content-Type-Options "nosniff"
+    action_en: "Add the X-Content-Type-Options header with the value nosniff to every response."
   frame_options:
     action: 다른 사이트가 이 페이지를 프레임에 넣지 못하게 X-Frame-Options나 CSP frame-ancestors를 넣으십시오.
     nginx: |
@@ -134,6 +194,8 @@ items:
     caddy: |
       header X-Frame-Options "SAMEORIGIN"
     note: 다른 사이트에 넣어서 써야 하는 페이지라면 CSP frame-ancestors에 그 사이트만 적으십시오.
+    action_en: "Add X-Frame-Options or CSP frame-ancestors so that other sites cannot put this page in a frame."
+    note_en: "If the page has to be embedded in another site, list only that site in CSP frame-ancestors."
   referrer_policy:
     action: Referrer-Policy 헤더를 넣어 다른 사이트로 나갈 때 전체 주소가 전달되지 않게 하십시오.
     nginx: |
@@ -142,6 +204,7 @@ items:
       Header always set Referrer-Policy "strict-origin-when-cross-origin"
     caddy: |
       header Referrer-Policy "strict-origin-when-cross-origin"
+    action_en: "Add a Referrer-Policy header so that the full address is not passed on when a visitor leaves for another site."
   server_banner:
     action: Server, X-Powered-By 같은 응답 헤더에서 제품 버전을 빼십시오.
     nginx: |
@@ -164,20 +227,47 @@ items:
     note: >-
       nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠집니다.
       X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실합니다. 예를 들어 PHP는 expose_php = Off입니다.
+    action_en: "Remove product versions from response headers such as Server and X-Powered-By."
+    nginx_en: |
+      server_tokens off;
+      # Headers added by the application behind the server are removed as follows.
+      proxy_hide_header X-Powered-By;
+    apache_en: |
+      # ServerTokens goes in the global configuration, not inside a virtual host.
+      ServerTokens Prod
+      ServerSignature Off
+      # Headers added by the application behind the server are removed as follows.
+      Header unset X-Powered-By
+      Header always unset X-Powered-By
+    caddy_en: |
+      header -Server
+      # Headers added by the application behind the server are removed as follows.
+      reverse_proxy localhost:8080 {
+          header_down -X-Powered-By
+      }
+    note_en: "With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off."
   cors:
     action: >-
       Access-Control-Allow-Credentials를 true로 줄 때는 Access-Control-Allow-Origin에
       허용할 출처를 목록으로 정해 두고, 요청의 Origin을 그대로 돌려주지 마십시오.
     note: CORS 헤더는 보통 애플리케이션이나 프레임워크 설정에서 정합니다. 허용 출처 목록을 코드에서 비교하는지 확인하십시오.
+    action_en: "When Access-Control-Allow-Credentials is true, keep a fixed list of allowed origins for Access-Control-Allow-Origin and do not return the request's Origin unchanged."
+    note_en: "CORS headers are usually set in the application or framework configuration. Check that the code compares the origin against the list of allowed origins."
   cookie_secure:
     action: 쿠키를 만들 때 Secure 속성을 넣어 HTTPS로만 전송되게 하십시오.
     note: 쿠키는 애플리케이션이나 프레임워크의 세션 설정에서 만듭니다. 그 설정에서 Secure를 켜십시오.
+    action_en: "Set the Secure attribute when creating cookies so that they are sent over HTTPS only."
+    note_en: "Cookies are created in the session settings of the application or framework. Turn on Secure there."
   cookie_httponly:
     action: 세션 쿠키에 HttpOnly 속성을 넣어 자바스크립트가 읽지 못하게 하십시오.
     note: 프레임워크의 세션 쿠키 설정에서 HttpOnly를 켜십시오.
+    action_en: "Set the HttpOnly attribute on session cookies so that JavaScript cannot read them."
+    note_en: "Turn on HttpOnly in the framework's session cookie settings."
   cookie_samesite:
     action: 쿠키에 SameSite=Lax나 SameSite=Strict를 넣으십시오.
     note: 다른 사이트에 넣어서 쓰는 기능 때문에 SameSite=None이 꼭 필요한 쿠키는 예외로 두고 이유를 기록하십시오.
+    action_en: "Set SameSite=Lax or SameSite=Strict on cookies."
+    note_en: "For a cookie that must have SameSite=None because of a feature embedded in other sites, make an exception and record the reason."
   pqc_hybrid_groups:
     action: >-
       TLS 1.3 키 교환에 하이브리드 ML-KEM 그룹(X25519MLKEM768)을 켜십시오.
@@ -199,6 +289,19 @@ items:
     note: >-
       nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하십시오. 3.5보다 낮으면
       위 설정에서 오류가 납니다. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보십시오.
+    action_en: "Enable a hybrid ML-KEM group (X25519MLKEM768) for TLS 1.3 key exchange. nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later."
+    nginx_en: |
+      # nginx built with OpenSSL 3.5 or later uses hybrid groups without this line.
+      # If ssl_ecdh_curve was written by hand, put the hybrid group first so that it is not left out.
+      ssl_protocols TLSv1.2 TLSv1.3;
+      ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+    caddy_en: |
+      # Caddy 2.10 and later put X25519MLKEM768 first by default.
+      # If curves was written in the tls block by hand, remove that line or put the hybrid group first as follows.
+      tls {
+          curves x25519mlkem768 x25519 secp256r1
+      }
+    note_en: "Check which OpenSSL the server was built with, using nginx -V or Apache's startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange."
   pqc_hybrid_preference:
     action: 키 교환 그룹 목록에서 하이브리드 그룹을 기존 그룹보다 앞에 두십시오.
     nginx: |
@@ -210,3 +313,5 @@ items:
           curves x25519mlkem768 x25519 secp256r1
       }
     note: 지금은 하이브리드 그룹을 지원하지만 기존 그룹을 먼저 선택합니다. 순서만 바꾸면 됩니다.
+    action_en: "Put the hybrid group ahead of the classical groups in the key exchange group list."
+    note_en: "The server supports a hybrid group now but selects a classical group first. Only the order needs to change."

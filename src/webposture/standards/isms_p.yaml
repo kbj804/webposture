@@ -13,3 +13,10 @@ items:
   "2.10.3": 공개서버 보안
   "2.10.5": 정보전송 보안
   "2.11.2": 취약점 점검 및 조치
+# 영어 리포트에 쓰는 이름. 공식 번역이 아니라 webposture가 옮긴 것이다.
+items_en:
+  "2.7.1": Application of cryptographic policy
+  "2.7.2": Cryptographic key management
+  "2.10.3": Public server security
+  "2.10.5": Security of information transmission
+  "2.11.2": Vulnerability inspection and remediation

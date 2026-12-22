@@ -7,7 +7,7 @@
 
 [English](https://github.com/kbj804/webposture/blob/main/README.md) | 한국어
 
-webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 한국어 리포트로 출력합니다.
+webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 리포트를 한국어 또는 영어로 출력합니다.
 
 ## 배경
 
@@ -29,7 +29,7 @@ www.example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), �
 리포트: report.md
 ```
 
-리포트에는 항목별 판정과 관측한 값, 대응하는 KISA·ISMS-P 항목, 우선 조치 항목 세 가지, nginx·Apache·Caddy 설정 예시가 포함됩니다. 형식은 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)에서 확인할 수 있습니다. 이 예시는 테스트용 모의 응답으로 생성한 것입니다.
+리포트에는 항목별 판정과 관측한 값, 대응하는 KISA·ISMS-P 항목, 우선 조치 항목 세 가지, nginx·Apache·Caddy 설정 예시가 포함됩니다. 형식은 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.ko.md)에서 확인할 수 있습니다([영어판](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)). 이 예시는 테스트용 모의 응답으로 생성한 것입니다.
 
 v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확인했으나 실제 서비스를 점검한 사례는 아직 적습니다. 결과가 예상과 다르면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주십시오. 확인하지 못한 사항은 [알려진 한계](#알려진-한계)에 정리했습니다.
 
@@ -37,7 +37,7 @@ v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확�
 
 1. 소유 인증: DNS TXT 레코드로 도메인 소유를 확인합니다. 인증하지 않은 도메인은 점검을 거부합니다.
 2. 점검: TLS 설정, 보안 헤더, 쿠키, 양자내성 준비도를 확인합니다. TLS 핸드셰이크와 GET, HEAD 같은 읽기 전용 요청만 사용합니다.
-3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 한국어 보고서로 출력합니다.
+3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 보고서를 한국어 또는 영어로 출력합니다.
 
 ## 원칙
 
@@ -77,6 +77,7 @@ webposture scan example.com --format json -o -   # JSON을 표준 출력으로 �
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
 webposture domains                     # 인증한 도메인 목록
 webposture explain TLS-07              # 점검 항목 설명과 조치 방법
+webposture scan example.com --lang en  # 출력 언어 지정 (ko 또는 en)
 ```
 
 ### 점검 방식
@@ -139,6 +140,12 @@ $ webposture explain TLS-07
 
 쿠키 속성이나 CORS처럼 애플리케이션에서 조치해야 하는 항목에는 서버 설정 예시가 없습니다. 설정 예시는 각 서버의 공식 문서를 따랐습니다. `tests/lab/test_examples.py`는 예시를 nginx, Apache, Caddy에 적용한 뒤 다시 점검하여 판정이 양호로 바뀌는지 확인합니다(nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 확인). 하이브리드 키 교환 예시는 nginx 1.29(OpenSSL 3.5.5)에서 확인했으며(`tests/lab/test_lab.py`), Apache와 Caddy 예시는 실제 서버에서 확인하지 못했습니다.
 
+### 출력 언어
+
+리포트와 명령 출력은 한국어와 영어로 제공합니다. 언어는 `--lang ko` 또는 `--lang en` 옵션, `WEBPOSTURE_LANG` 환경 변수, 시스템 언어 순으로 정합니다. 시스템 언어가 한국어이면 한국어로, 그 밖의 경우에는 영어로 출력합니다.
+
+JSON 출력의 코드 값은 언어와 관계없이 같습니다. `status`는 `pass`(양호), `fail`(취약), `unknown`(점검 불가), `not_applicable`(해당 없음) 가운데 하나이고, `severity`는 `high`(상), `medium`(중), `low`(하)입니다. `summary` 같은 문장은 선택한 언어로 작성되며, 그 언어는 `language`에 기록됩니다. 시각은 한국어 리포트에서 KST로, 영어 리포트에서 UTC로 표기합니다.
+
 ### 종료 코드
 
 | 코드 | 의미 |
@@ -150,7 +157,7 @@ $ webposture explain TLS-07
 
 ## Claude 스킬
 
-[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md)는 Claude Code 등의 에이전트가 webposture를 사용하는 절차를 기술한 스킬입니다. 스킬을 설치하면 "내 사이트 점검해줘"와 같은 요청에 대해 소유 인증 확인, 점검, 결과 요약, 서버별 조치 방법 안내를 차례로 수행합니다.
+[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md)는 Claude Code 등의 에이전트가 webposture를 사용하는 절차를 기술한 스킬입니다. 스킬은 한국어로 작성되어 있으며 사용자의 언어로 답하도록 안내합니다. 스킬을 설치하면 "내 사이트 점검해줘"와 같은 요청에 대해 소유 인증 확인, 점검, 결과 요약, 서버별 조치 방법 안내를 차례로 수행합니다.
 
 ```bash
 # webposture 명령 설치
@@ -200,14 +207,14 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 
 ## 알려진 한계
 
-v0.1 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.2 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
 - testssl.sh와의 비교는 수행하지 못했습니다. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 대조했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
 - 첫 페이지만 점검합니다. 로그인 이후에 설정되는 쿠키나 다른 경로의 헤더는 확인하지 못합니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
-- 리포트는 한국어로만 제공합니다.
+- 영어 리포트에 표기하는 KISA·ISMS-P 항목과 전환 일정의 국내 문서 이름은 공식 번역이 아니라 webposture가 옮긴 것입니다.
 - ISMS-P 고시 원문(국가법령정보센터)과는 직접 대조하지 못했습니다. 번호와 명칭은 KISA 안내서로 확인했습니다.
 
 ## 로드맵
@@ -215,7 +222,8 @@ v0.1 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | 버전 | 내용 | 상태 |
 | --- | --- | --- |
 | v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
-| v0.2 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 예정 |
+| v0.2 | 영어 리포트와 명령 출력(`--lang`), JSON의 언어 중립 코드 | 공개 |
+| v0.3 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 예정 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

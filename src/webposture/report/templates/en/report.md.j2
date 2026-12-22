@@ -1,0 +1,179 @@
+{#- English Markdown report. Same sections, in the same order, as ko/report.md.j2:
+    cover, summary, results by check, post-quantum readiness, fixes, appendix.
+    When one template changes, change the other too (tests/unit/test_i18n.py compares them).
+    Text that came from the scanned server reaches this template already wrapped in a
+    code span (webposture.checks.quote). Table cells go through the `cell` filter. -#}
+# Security check results for {{ report.host }}
+
+- Target: {{ target_line }}
+- Scanned at: {{ scanned_at }} (UTC)
+- Ownership verification: DNS TXT confirmed ({{ ownership_at }} UTC)
+- Post-quantum readiness: {{ pqc_line }}
+- Tool: webposture {{ report.tool_version }} (check criteria {{ report.standards_version }})
+
+> This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
+
+## Summary
+
+| Verdict | Checks |
+| --- | --- |
+| Fail | {{ counts.fail }}{{ fail_breakdown }} |
+| Pass | {{ counts.pass }} |
+| Could not check | {{ counts.unknown }} |
+| Not applicable | {{ counts.not_applicable }} |
+{% if report.skipped %}
+| Not run | {{ report.skipped | length }} |
+{% endif %}
+
+{% for note in report.notes %}
+- {{ note }}
+{% endfor %}
+
+### Fix first
+
+{% if top %}
+{% for fix in top %}
+{{ loop.index }}. [{{ fix.finding.id }}] {{ fix.finding.title }} (severity {{ fix.finding.severity | severity }}): {{ fix.finding.summary }}
+{% if fix.action %}
+   {{ fix.action }}
+{% endif %}
+{% endfor %}
+{% else %}
+No check failed.
+{% endif %}
+
+## Results by check
+
+| ID | Check | Verdict | Severity | Observed | KISA | ISMS-P |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for finding in report.findings %}
+| {{ finding.id }} | {{ finding.title }} | {{ finding.status | status }} | {{ finding.severity | severity }} | {{ finding.summary | cell }} | {{ kisa(finding) }} | {{ finding.isms_p | join(", ") }} |
+{% endfor %}
+
+{% if report.skipped %}
+### Checks not run
+
+The checks below were not decided. This does not mean they passed.
+
+| ID | Check | Reason |
+| --- | --- | --- |
+{% for item in report.skipped %}
+| {{ item.id }} | {{ item.title }} | {{ item.reason | cell }} |
+{% endfor %}
+{% endif %}
+
+## Post-quantum readiness
+
+{% if report.pqc_score is none %}
+Some TLS checks could not be checked, so no score was calculated. The score is never calculated from estimates.
+{% else %}
+**{{ report.pqc_score }} points, grade {{ report.pqc_grade }}.** A is 85 or more, B is 70 or more, C is 50 or more and D is below 50.
+
+| Item | Points | Earned |
+| --- | --- | --- |
+{% for label, weight, earned in score_rows %}
+| {{ label }} | {{ weight }} | {{ earned }} |
+{% endfor %}
+| Total | 100 | {{ report.pqc_score }} |
+{% endif %}
+
+- Supported hybrid groups: {{ groups.hybrid }}
+- Supported classical groups: {{ groups.classic }}
+{% if report.tls_preferred_group %}
+- Group the server selected when hybrid and classical groups were offered together: {{ report.tls_preferred_group | code }}
+{% endif %}
+{% if report.certificate_signature %}
+- Certificate signature algorithm: {{ report.certificate_signature | code }}. It is shown for reference and does not affect the score.
+{% endif %}
+{% if report.certificate_lifetime_days is not none %}
+- Certificate lifetime: {{ report.certificate_lifetime_days }} days
+{% endif %}
+
+Key exchange carries 60 points, because attacks that collect ciphertext now and decrypt it later with a quantum computer target key exchange. Without hybrid key exchange the highest possible score is 50, so the grade cannot exceed C. Certificate lifetime is an indirect indicator of whether renewal is automated.
+
+### Migration timeline
+
+The timeline is as of {{ timeline.as_of }}. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
+
+| Source | Published | Content | Confirmed |
+| --- | --- | --- | --- |
+{% for item in timeline.milestones %}
+| {{ item.source }} | {{ item.published }} | {{ item.summary }} | {{ item.basis }} |
+{% endfor %}
+
+## Fixes
+
+{% if fixes %}
+Failed checks are listed by severity. Configuration examples are given for nginx, Apache and Caddy, in that order, and only the one for your server is needed. Replace `example.com` and the file paths in the examples with your actual values.
+{% if report.cdn %}
+
+> Responses are delivered through a CDN ({{ report.cdn }}). The TLS and post-quantum checks (TLS-02 through TLS-06, PQC-01 and PQC-02) measure the connection that the CDN makes with visitors, not the origin server. Fix these in the CDN settings, not with the server configuration examples below. The setting usually has a name such as "minimum TLS version". HSTS and the security headers can be set on either the origin server or the CDN.
+{% endif %}
+
+{% for fix in fixes %}
+### [{{ fix.finding.id }}] {{ fix.finding.title }}
+
+{% if fix.action %}
+{{ fix.action }}
+{% else %}
+No fix has been written for this check yet.
+{% endif %}
+
+{% for example in fix.examples %}
+{{ example.label }}:
+
+```{{ example.language }}
+{{ example.code }}
+```
+
+{% endfor %}
+{% if fix.note %}
+{{ fix.note }}
+
+{% endif %}
+{% endfor %}
+Notes on applying the examples:
+
+- In nginx, if a lower block (such as `location`) has any `add_header` of its own, the `add_header` settings of the enclosing block do not apply. With nginx 1.29.3 or later, `add_header_inherit merge;` makes the lower block inherit them.
+- Apache's `Header` directive needs the `mod_headers` module, and directives that begin with `SSL` need `mod_ssl`.
+- The Caddy examples go inside the site block of the Caddyfile.
+- After changing the configuration, reload the server configuration and scan again to confirm the result.
+{% else %}
+No check failed, so there is nothing to fix.
+{% endif %}
+
+## Appendix
+
+### Requests sent
+
+Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.
+
+| No. | Request | Address | Result |
+| --- | --- | --- | --- |
+{% for request in report.requests %}
+| {{ loop.index }} | {{ request.method }} {{ request.url | code | cell }} | `{{ request.address }}` | {{ (request.status or request.result or request.error or "-") | cell }} |
+{% endfor %}
+
+### Method and limits
+
+- Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
+- Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
+- For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
+- For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.
+- Policies set with an HTML `meta` tag are not checked.
+- For the TLS checks, ClientHellos that each change one condition were sent, to see whether the server answers with a ServerHello or refuses with an alert. The result is for the one address contacted, and may differ if addresses are configured differently.
+- A hybrid group is judged by whether the server selects it in a HelloRetryRequest when sent a TLS 1.3 ClientHello with an empty key share. What a real browser negotiates can differ, depending on the key shares the browser sends.
+- The certificate was verified against the Mozilla root certificate list. Only the one certificate the server presented was examined. A server that uses both RSA and ECDSA certificates may have another.
+- SSL 3.0 and earlier are not checked separately.
+- When the basis for a verdict is uncertain, the check is marked "Could not check", not "Fail".
+
+### Criteria
+
+- The verdict criteria and the mapping to standards are version {{ report.standards_version }} of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
+- The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk.{% if kisa_legend %} Codes used in this report: {{ kisa_legend | join(", ") }}.{% endif +%}
+- The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment.{% if isms_legend %} Numbers used in this report: {{ isms_legend | join(", ") }}.{% endif +%}
+- Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.
+
+### Raw data
+
+For the same results as JSON, run `webposture scan {{ report.host }} --format json`.

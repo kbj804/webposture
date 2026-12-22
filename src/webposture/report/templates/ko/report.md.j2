@@ -1,5 +1,7 @@
 {#- Korean Markdown report.
     Sections: 표지, 요약, 항목별 결과, 양자내성 준비도, 조치 방법, 부록.
+    When this template changes, change en/report.md.j2 too (tests/unit/test_i18n.py
+    compares them).
     Text that came from the scanned server reaches this template already wrapped in a
     code span (webposture.checks.quote). Table cells go through the `cell` filter. -#}
 # {{ report.host }} 보안 점검 결과
@@ -32,7 +34,7 @@
 
 {% if top %}
 {% for fix in top %}
-{{ loop.index }}. [{{ fix.finding.id }}] {{ fix.finding.title }} (중요도 {{ fix.finding.severity.value }}): {{ fix.finding.summary }}
+{{ loop.index }}. [{{ fix.finding.id }}] {{ fix.finding.title }} (중요도 {{ fix.finding.severity | severity }}): {{ fix.finding.summary }}
 {% if fix.action %}
    {{ fix.action }}
 {% endif %}
@@ -46,7 +48,7 @@
 | ID | 점검 | 판정 | 중요도 | 관측한 값 | KISA | ISMS-P |
 | --- | --- | --- | --- | --- | --- | --- |
 {% for finding in report.findings %}
-| {{ finding.id }} | {{ finding.title }} | {{ finding.status.value }} | {{ finding.severity.value }} | {{ finding.summary | cell }} | {{ kisa(finding) }} | {{ finding.isms_p | join(", ") }} |
+| {{ finding.id }} | {{ finding.title }} | {{ finding.status | status }} | {{ finding.severity | severity }} | {{ finding.summary | cell }} | {{ kisa(finding) }} | {{ finding.isms_p | join(", ") }} |
 {% endfor %}
 
 {% if report.skipped %}

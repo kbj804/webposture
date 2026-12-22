@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from webposture.i18n import tr
 from webposture.ownership.dns_verify import DEFAULT_RESOLVERS, TxtResolver, check_txt
 from webposture.ownership.domain import parse_target
 from webposture.ownership.store import DomainStore
@@ -66,7 +67,12 @@ def system_lookup(host: str) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise VerificationUnavailableError(f"{host} 주소를 찾지 못했습니다: {exc}") from exc
+        raise VerificationUnavailableError(
+            tr(
+                f"{host} 주소를 찾지 못했습니다: {exc}",
+                f"Could not find an address for {host}: {exc}",
+            )
+        ) from exc
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
@@ -116,26 +122,50 @@ def require_verified(
 
     record = store.get(target.domain)
     if record is None or not record.verified:
-        raise NotVerifiedError(target.domain, "소유 인증을 하지 않은 도메인입니다.")
+        raise NotVerifiedError(
+            target.domain,
+            tr(
+                "소유 인증을 하지 않은 도메인입니다.",
+                "Ownership verification has not been completed for this domain.",
+            ),
+        )
 
     check = check_txt(target.domain, record.token, resolvers=resolvers)
     if check.mismatch:
         raise NotVerifiedError(
-            target.domain, f"TXT 레코드({check.record})가 더 이상 확인되지 않습니다."
+            target.domain,
+            tr(
+                f"TXT 레코드({check.record})가 더 이상 확인되지 않습니다.",
+                f"The TXT record ({check.record}) can no longer be confirmed.",
+            ),
         )
     if not check.ok:
         raise VerificationUnavailableError(
-            f"{target.domain}의 TXT 레코드를 지금 확인할 수 없습니다. 잠시 뒤에 다시 시도하십시오."
+            tr(
+                f"{target.domain}의 TXT 레코드를 지금 확인할 수 없습니다. "
+                "잠시 뒤에 다시 시도하십시오.",
+                f"The TXT record of {target.domain} cannot be checked right now. "
+                "Try again shortly.",
+            )
         )
 
     addresses = tuple(lookup(target.host))
     if not addresses:
-        raise VerificationUnavailableError(f"{target.host} 주소를 찾지 못했습니다.")
+        raise VerificationUnavailableError(
+            tr(
+                f"{target.host} 주소를 찾지 못했습니다.",
+                f"Could not find an address for {target.host}.",
+            )
+        )
     for address in addresses:
         if not is_public_address(address):
             raise TargetAddressError(
-                f"{target.host}이(가) 공개 주소가 아닌 {address}을(를) 가리킵니다. "
-                "사설, 루프백, 링크 로컬 주소는 점검하지 않습니다."
+                tr(
+                    f"{target.host}이(가) 공개 주소가 아닌 {address}을(를) 가리킵니다. "
+                    "사설, 루프백, 링크 로컬 주소는 점검하지 않습니다.",
+                    f"{target.host} points to {address}, which is not a public address. "
+                    "Private, loopback and link-local addresses are not scanned.",
+                )
             )
 
     return VerifiedTarget(

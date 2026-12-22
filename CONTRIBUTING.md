@@ -48,7 +48,8 @@ Changes that alter the rules below are not accepted.
 ## Pull requests
 
 - One pull request carries one change.
-- The tool's output and the Korean documents use formal Korean endings (합니다체), with "~하십시오" for instructions. Code comments and docstrings are in English.
+- Every sentence the tool prints or writes into a report exists in Korean and English: `tr("한국어", "English")` in code, and an `_en` key beside the Korean one in the data files. `tests/unit/test_i18n.py` fails when one language is missing. If you can write only one language, say so in the pull request.
+- Korean output and the Korean documents use formal Korean endings (합니다체), with "~하십시오" for instructions. Code comments and docstrings are in English.
 - Documents are kept in English (`name.md`) and Korean (`name.ko.md`). When you change one, change the other in the same pull request. If you can write only one language, say so in the pull request and a maintainer will bring the other in line. `tests/unit/test_docs_translations.py` checks that the two versions have the same heading structure, number of code blocks and number of table rows.
 - Contributed code is distributed under [Apache-2.0](LICENSE).
 

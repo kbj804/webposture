@@ -135,7 +135,7 @@ def test_certificate_unknown_when_no_handshake_completed() -> None:
         ("ECDSA", 224, FAIL),
         ("Ed25519", 256, PASS),
         ("DSA", 2048, FAIL),
-        ("기타", None, UNKNOWN),
+        ("other", None, UNKNOWN),
     ],
 )
 def test_certificate_key(key_type: str, bits: int | None, expected: Status) -> None:
@@ -317,6 +317,6 @@ def test_certificate_with_a_key_type_the_library_cannot_load(
     observed = tls_cert.CertObservation(host="example.com")
     tls_cert.describe_certificate(b"", observed)
 
-    assert observed.key_type == "기타"
+    assert observed.key_type == "other"
     assert observed.names == ["example.com"]
     assert tls.check_certificate_key(observed).status is UNKNOWN

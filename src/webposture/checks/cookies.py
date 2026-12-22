@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from webposture.checks import make_finding, quote
 from webposture.checks.page import no_https_summary
+from webposture.i18n import tr
 from webposture.models import Finding, Status
 from webposture.probes.http import HttpObservation
 
@@ -18,10 +19,14 @@ _SESSION_NAME = re.compile(r"sess|sid\b|^sid|auth|token|jwt|login|remember", re.
 # Double-submit CSRF tokens are read by JavaScript on purpose, so HttpOnly does not apply.
 _CSRF_NAME = re.compile(r"csrf|xsrf", re.IGNORECASE)
 
-NO_COOKIES = (
-    "첫 페이지가 쿠키를 설정하지 않습니다. "
-    "로그인 이후에 설정되는 쿠키는 이 점검으로 확인할 수 없습니다."
-)
+
+def no_cookies() -> str:
+    return tr(
+        "첫 페이지가 쿠키를 설정하지 않습니다. "
+        "로그인 이후에 설정되는 쿠키는 이 점검으로 확인할 수 없습니다.",
+        "The first page does not set any cookies. "
+        "Cookies that are set after login cannot be checked by this check.",
+    )
 
 
 @dataclass(frozen=True)
@@ -73,7 +78,7 @@ def _names(cookies: list[Cookie]) -> str:
 
 def _same_site_text(cookie: Cookie) -> str:
     if cookie.same_site is None:
-        return "SameSite 없음"
+        return tr("SameSite 없음", "no SameSite")
     return quote(f"SameSite={cookie.same_site}")
 
 
@@ -97,18 +102,27 @@ def check_secure(observed: HttpObservation) -> Finding:
         return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
     cookies = cookies_of(observed)
     if not cookies:
-        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+        return make_finding(check_id, Status.NOT_APPLICABLE, no_cookies())
 
     bad = [cookie for cookie in cookies if not cookie.secure]
     if bad:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"Secure 속성이 없는 쿠키가 있습니다: {_names(bad)}.",
+            tr(
+                f"Secure 속성이 없는 쿠키가 있습니다: {_names(bad)}.",
+                f"There are cookies without the Secure attribute: {_names(bad)}.",
+            ),
             _seen(cookies),
         )
     return make_finding(
-        check_id, Status.PASS, f"쿠키 {len(cookies)}개 모두 Secure 속성이 있습니다.", _seen(cookies)
+        check_id,
+        Status.PASS,
+        tr(
+            f"쿠키 {len(cookies)}개 모두 Secure 속성이 있습니다.",
+            f"All cookies ({len(cookies)}) have the Secure attribute.",
+        ),
+        _seen(cookies),
     )
 
 
@@ -118,14 +132,18 @@ def check_http_only(observed: HttpObservation) -> Finding:
         return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
     cookies = cookies_of(observed)
     if not cookies:
-        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+        return make_finding(check_id, Status.NOT_APPLICABLE, no_cookies())
 
     sessions = [cookie for cookie in cookies if cookie.looks_like_session]
     if not sessions:
         return make_finding(
             check_id,
             Status.NOT_APPLICABLE,
-            f"이름으로 볼 때 세션 쿠키로 보이는 쿠키가 없습니다. 받은 쿠키: {_names(cookies)}.",
+            tr(
+                f"이름으로 볼 때 세션 쿠키로 보이는 쿠키가 없습니다. 받은 쿠키: {_names(cookies)}.",
+                "Judging by name, no cookie looks like a session cookie. "
+                f"Cookies received: {_names(cookies)}.",
+            ),
             _seen(cookies),
         )
     bad = [cookie for cookie in sessions if not cookie.http_only]
@@ -133,13 +151,21 @@ def check_http_only(observed: HttpObservation) -> Finding:
         return make_finding(
             check_id,
             Status.FAIL,
-            f"세션 쿠키로 보이는 쿠키에 HttpOnly 속성이 없습니다: {_names(bad)}.",
+            tr(
+                f"세션 쿠키로 보이는 쿠키에 HttpOnly 속성이 없습니다: {_names(bad)}.",
+                "Cookies that look like session cookies have no HttpOnly attribute: "
+                f"{_names(bad)}.",
+            ),
             _seen(cookies),
         )
     return make_finding(
         check_id,
         Status.PASS,
-        f"세션 쿠키로 보이는 쿠키({_names(sessions)})에 HttpOnly 속성이 있습니다.",
+        tr(
+            f"세션 쿠키로 보이는 쿠키({_names(sessions)})에 HttpOnly 속성이 있습니다.",
+            f"The cookies that look like session cookies ({_names(sessions)}) "
+            "have the HttpOnly attribute.",
+        ),
         _seen(cookies),
     )
 
@@ -150,20 +176,32 @@ def check_same_site(observed: HttpObservation) -> Finding:
         return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
     cookies = cookies_of(observed)
     if not cookies:
-        return make_finding(check_id, Status.NOT_APPLICABLE, NO_COOKIES)
+        return make_finding(check_id, Status.NOT_APPLICABLE, no_cookies())
 
     bad = [cookie for cookie in cookies if cookie.same_site not in {"lax", "strict"}]
     if bad:
-        details = ", ".join(f"{quote(cookie.name)}({_same_site_text(cookie)})" for cookie in bad)
+        details = ", ".join(
+            tr(
+                f"{quote(cookie.name)}({_same_site_text(cookie)})",
+                f"{quote(cookie.name)} ({_same_site_text(cookie)})",
+            )
+            for cookie in bad
+        )
         return make_finding(
             check_id,
             Status.FAIL,
-            f"SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: {details}.",
+            tr(
+                f"SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: {details}.",
+                f"There are cookies whose SameSite is neither Lax nor Strict: {details}.",
+            ),
             _seen(cookies),
         )
     return make_finding(
         check_id,
         Status.PASS,
-        f"쿠키 {len(cookies)}개 모두 SameSite가 Lax나 Strict입니다.",
+        tr(
+            f"쿠키 {len(cookies)}개 모두 SameSite가 Lax나 Strict입니다.",
+            f"All cookies ({len(cookies)}) have SameSite set to Lax or Strict.",
+        ),
         _seen(cookies),
     )

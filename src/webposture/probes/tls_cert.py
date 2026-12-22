@@ -26,6 +26,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
 from pydantic import BaseModel, Field
 
+from webposture.i18n import tr
 from webposture.models import Observation, RequestRecord
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
@@ -33,19 +34,40 @@ from webposture.probes.tls_hello import Connect, describe_os_error, direct_conne
 
 MAX_ADDRESSES = 3
 
-# OpenSSL verification error codes (X509_V_ERR_*) with a Korean explanation.
-VERIFY_REASONS: dict[int, str] = {
-    9: "인증서의 유효기간이 아직 시작되지 않았습니다",
-    10: "인증서가 만료되었습니다",
-    18: "자체 서명 인증서입니다",
-    19: "인증서 체인에 신뢰할 수 없는 자체 서명 인증서가 있습니다",
-    20: "발급자 인증서를 찾을 수 없습니다(신뢰할 수 없는 발급자이거나 중간 인증서 누락)",
-    21: "체인을 검증할 수 없습니다(중간 인증서 누락)",
-    62: "인증서가 이 호스트 이름용이 아닙니다",
-    66: "인증서 키가 너무 약합니다",
-    67: "CA 인증서 키가 너무 약합니다",
-    68: "인증서 서명 알고리즘이 너무 약합니다",
-}
+
+def verify_reasons() -> dict[int, str]:
+    """OpenSSL verification error codes (X509_V_ERR_*) with an explanation."""
+    return {
+        9: tr(
+            "인증서의 유효기간이 아직 시작되지 않았습니다",
+            "the validity period of the certificate has not started yet",
+        ),
+        10: tr("인증서가 만료되었습니다", "the certificate has expired"),
+        18: tr("자체 서명 인증서입니다", "the certificate is self-signed"),
+        19: tr(
+            "인증서 체인에 신뢰할 수 없는 자체 서명 인증서가 있습니다",
+            "the certificate chain contains an untrusted self-signed certificate",
+        ),
+        20: tr(
+            "발급자 인증서를 찾을 수 없습니다(신뢰할 수 없는 발급자이거나 중간 인증서 누락)",
+            "the issuer certificate could not be found "
+            "(untrusted issuer or missing intermediate certificate)",
+        ),
+        21: tr(
+            "체인을 검증할 수 없습니다(중간 인증서 누락)",
+            "the chain could not be verified (missing intermediate certificate)",
+        ),
+        62: tr(
+            "인증서가 이 호스트 이름용이 아닙니다",
+            "the certificate is not for this host name",
+        ),
+        66: tr("인증서 키가 너무 약합니다", "the certificate key is too weak"),
+        67: tr("CA 인증서 키가 너무 약합니다", "the CA certificate key is too weak"),
+        68: tr(
+            "인증서 서명 알고리즘이 너무 약합니다",
+            "the certificate signature algorithm is too weak",
+        ),
+    }
 
 
 def trusted_context() -> ssl.SSLContext:
@@ -87,7 +109,7 @@ class CertObservation(BaseModel):
     not_before: datetime | None = None
     not_after: datetime | None = None
     key_type: str | None = None
-    """``RSA``, ``ECDSA``, ``Ed25519``, ``Ed448``, ``DSA`` or ``기타``."""
+    """``RSA``, ``ECDSA``, ``Ed25519``, ``Ed448``, ``DSA`` or ``other``."""
 
     key_bits: int | None = None
     curve: str | None = None
@@ -150,7 +172,7 @@ def describe_certificate(der: bytes, observed: CertObservation) -> None:
     elif _is_dsa(key):
         observed.key_type, observed.key_bits = "DSA", key.key_size  # type: ignore[union-attr]
     else:
-        observed.key_type = "기타"
+        observed.key_type = "other"
 
     algorithm = certificate.signature_algorithm_oid
     observed.signature_algorithm = getattr(algorithm, "_name", None) or algorithm.dotted_string
@@ -184,13 +206,20 @@ class TlsCertProbe:
             der = self._reading_handshake(target, observed)
         if der is None:
             if observed.verified is None and observed.error is None:
-                observed.error = "TLS 연결을 맺지 못해 인증서를 읽지 못했습니다"
+                observed.error = tr(
+                    "TLS 연결을 맺지 못해 인증서를 읽지 못했습니다",
+                    "the certificate could not be read because the TLS connection "
+                    "could not be established",
+                )
             return
         try:
             describe_certificate(der, observed)
         except Exception:
             # Whatever a server sends as a certificate must not crash the scan.
-            observed.error = "서버가 준 인증서를 해석하지 못했습니다"
+            observed.error = tr(
+                "서버가 준 인증서를 해석하지 못했습니다",
+                "the certificate sent by the server could not be parsed",
+            )
 
     def _open(self, target: VerifiedTarget, observed: CertObservation) -> socket.socket | None:
         last: OSError | None = None
@@ -212,7 +241,10 @@ class TlsCertProbe:
         observed.requests.append(
             RequestRecord(
                 method="TLS",
-                url=f"{target.host}:443 핸드셰이크 ({label})",
+                url=tr(
+                    f"{target.host}:443 핸드셰이크 ({label})",
+                    f"{target.host}:443 handshake ({label})",
+                ),
                 address=observed.address or "-",
                 result=result,
             )
@@ -221,36 +253,54 @@ class TlsCertProbe:
     def _verified_handshake(
         self, sock: socket.socket, target: VerifiedTarget, observed: CertObservation
     ) -> bytes | None:
-        label = "인증서 검증"
+        label = tr("인증서 검증", "certificate verification")
         try:
             with sock, self.context_factory().wrap_socket(sock, server_hostname=target.host) as tls:
                 observed.verified = True
                 observed.negotiated_version = tls.version()
-                self._log(target, observed, label, f"성공 ({tls.version()})")
+                self._log(
+                    target,
+                    observed,
+                    label,
+                    tr(f"성공 ({tls.version()})", f"success ({tls.version()})"),
+                )
                 return tls.getpeercert(binary_form=True)
         except ssl.SSLCertVerificationError as exc:
             observed.verified = False
             observed.verify_code = exc.verify_code
-            observed.verify_reason = VERIFY_REASONS.get(exc.verify_code, exc.verify_message)
-            self._log(target, observed, label, f"검증 실패 ({exc.verify_message})")
+            observed.verify_reason = verify_reasons().get(exc.verify_code, exc.verify_message)
+            self._log(
+                target,
+                observed,
+                label,
+                tr(
+                    f"검증 실패 ({exc.verify_message})",
+                    f"verification failed ({exc.verify_message})",
+                ),
+            )
         except (ssl.SSLError, OSError):
-            self._log(target, observed, label, "TLS 연결 실패")
+            self._log(target, observed, label, tr("TLS 연결 실패", "TLS connection failed"))
         return None
 
     def _reading_handshake(self, target: VerifiedTarget, observed: CertObservation) -> bytes | None:
-        label = "인증서 읽기, 검증 없음"
+        label = tr("인증서 읽기, 검증 없음", "certificate read, no verification")
         if observed.address is None:
             return None
         self.budget.spend()
         try:
             sock = self.connect(observed.address, 443, self.timeout)
         except OSError:
-            self._log(target, observed, label, "연결 실패")
+            self._log(target, observed, label, tr("연결 실패", "connection failed"))
             return None
         try:
             with sock, reading_context().wrap_socket(sock, server_hostname=target.host) as tls:
-                self._log(target, observed, label, f"성공 ({tls.version()})")
+                self._log(
+                    target,
+                    observed,
+                    label,
+                    tr(f"성공 ({tls.version()})", f"success ({tls.version()})"),
+                )
                 return tls.getpeercert(binary_form=True)
         except (ssl.SSLError, OSError):
-            self._log(target, observed, label, "TLS 연결 실패")
+            self._log(target, observed, label, tr("TLS 연결 실패", "TLS connection failed"))
             return None

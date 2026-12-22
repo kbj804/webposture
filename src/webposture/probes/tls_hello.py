@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
 
+from webposture.i18n import tr
 from webposture.models import Observation, RequestRecord
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
@@ -190,10 +191,10 @@ class _Run:
 
 def describe_os_error(exc: OSError | None) -> str:
     if isinstance(exc, ConnectionRefusedError):
-        return "연결을 거부했습니다"
+        return tr("연결을 거부했습니다", "the connection was refused")
     if isinstance(exc, TimeoutError):
-        return "연결 시간이 초과되었습니다"
-    return "연결하지 못했습니다"
+        return tr("연결 시간이 초과되었습니다", "the connection timed out")
+    return tr("연결하지 못했습니다", "could not connect")
 
 
 def _verdict(answer: Answer, accepted: bool) -> bool | None:
@@ -290,7 +291,10 @@ class TlsHelloProbe:
         for version in ask_at:
             remaining = [code for code in WEAK_SUITES if suite_name(code) not in accepted]
             for _ in range(MAX_WEAK_ROUNDS):
-                label = f"약한 스위트만, {VERSION_NAMES[version]}"
+                label = tr(
+                    f"약한 스위트만, {VERSION_NAMES[version]}",
+                    f"weak suites only, {VERSION_NAMES[version]}",
+                )
                 answer = run.hello(label, version=version, suites=remaining)
                 if answer.accepted and answer.suite in remaining:
                     accepted.append(suite_name(answer.suite))
@@ -309,7 +313,11 @@ class TlsHelloProbe:
         if highest is None:
             run.observed.rsa_key_exchange = [] if certain else None
             return
-        answer = run.hello("RSA 키 교환 스위트만", version=highest, suites=tuple(RSA_KEX_SUITES))
+        answer = run.hello(
+            tr("RSA 키 교환 스위트만", "RSA key exchange suites only"),
+            version=highest,
+            suites=tuple(RSA_KEX_SUITES),
+        )
         if answer.accepted and answer.suite is not None:
             run.observed.rsa_key_exchange = [suite_name(answer.suite)]
         elif answer.refused:
@@ -332,7 +340,10 @@ class TlsHelloProbe:
             return
         for name, code in every.items():
             answer = run.hello(
-                f"그룹 {name}만", version=TLS13, suites=tuple(TLS13_SUITES), groups=[code]
+                tr(f"그룹 {name}만", f"group {name} only"),
+                version=TLS13,
+                suites=tuple(TLS13_SUITES),
+                groups=[code],
             )
             supported = answer.kind is AnswerKind.HELLO_RETRY and answer.group == code
             self._set(run, groups, name, answer, supported)
@@ -345,7 +356,7 @@ class TlsHelloProbe:
         offered = [*hybrids, *CLASSIC_GROUPS]
         every = {**CLASSIC_GROUPS, **HYBRID_GROUPS}
         answer = run.hello(
-            "하이브리드와 기존 그룹 함께",
+            tr("하이브리드와 기존 그룹 함께", "hybrid and classic groups together"),
             version=TLS13,
             suites=tuple(TLS13_SUITES),
             groups=[every[name] for name in offered],
@@ -367,13 +378,18 @@ class TlsHelloProbe:
             return
         if run.observed.versions.get("TLS 1.3"):
             answer = run.hello(
-                "대조 확인", version=TLS13, suites=tuple(TLS13_SUITES), groups=DETECTION_GROUPS
+                tr("대조 확인", "control check"),
+                version=TLS13,
+                suites=tuple(TLS13_SUITES),
+                groups=DETECTION_GROUPS,
             )
         else:
             highest, _ = self._highest_legacy(run)
             if highest is None:
                 return
-            answer = run.hello("대조 확인", version=highest, suites=ANY_LEGACY_SUITE)
+            answer = run.hello(
+                tr("대조 확인", "control check"), version=highest, suites=ANY_LEGACY_SUITE
+            )
         if not answer.accepted:
             run.observed.control_failed = True
             for withdraw in run.closed_evidence:

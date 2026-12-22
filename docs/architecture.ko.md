@@ -17,13 +17,14 @@ probes  (관측: TLS 핸드셰이크, GET/HEAD)
 checks  (판정: 양호 / 취약 / 해당 없음 / 점검 불가)
       │  Finding
       ▼
-scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
+scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포트, JSON)
 ```
 
 ## 설계 원칙
 
 - 관문은 한 곳에 둡니다. 프로브는 `VerifiedTarget`만 받으며, `VerifiedTarget`은 `ownership.guard.require_verified()`만 생성할 수 있습니다. 이 함수는 호출될 때마다 TXT 레코드를 다시 확인하고, 호스트가 공개 IP를 가리키는지도 확인합니다. 프로브는 `probes.run_probe()`로만 실행합니다.
 - 관측과 판정을 분리합니다. 프로브는 값을 수집하고, 체크가 양호와 취약을 판정합니다. 판정 로직은 네트워크 없이 테스트할 수 있습니다.
+- 모든 문장은 한국어와 영어로 함께 둡니다. 코드의 문장은 `tr("한국어", "English")`로 작성하고, 데이터 파일은 `_en`으로 끝나는 키에 영어 문장을 둡니다. [언어](#언어)를 참고하십시오.
 - 기준은 데이터로 관리합니다. KISA, ISMS-P 대응과 전환 일정은 `standards/`의 YAML 파일에 있습니다. 기준이 개정되면 데이터만 수정합니다.
 
 ## 디렉터리
@@ -34,12 +35,13 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 | `src/webposture/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
 | `src/webposture/audit.py` | 점검 기록 (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
+| `src/webposture/i18n.py` | 출력 언어: 감지, `tr()`, `localize()` |
 | `src/webposture/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
 | `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
-| `src/webposture/report/` | 한국어 리포트 템플릿과 렌더링 |
+| `src/webposture/report/` | 리포트 템플릿(`templates/ko`, `templates/en`)과 렌더링 |
 | `skills/webposture/` | Claude 스킬 |
 | `tests/unit/` | 네트워크 없이 실행하는 단위 테스트 |
 | `tests/lab/` | 실제 nginx, Apache, Caddy를 사용하는 검증 (수동 실행, CI에서는 실행하지 않음) |
@@ -80,9 +82,18 @@ scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
 
 서버 설정 예시는 서버 설정으로 조치할 수 있는 항목에만 있으며, 있는 경우 세 서버 모두에 대해 제공합니다(`tests/unit/test_standards.py`). 원문을 직접 확인하지 못한 값은 주석과 리포트 부록에 그 사실을 기록합니다.
 
+## 언어
+
+- 언어는 실행할 때 한 번 정합니다. `--lang`, `WEBPOSTURE_LANG` 환경 변수, 시스템 언어 순으로 확인합니다(`i18n.detect_language`). 시스템 언어가 한국어이면 한국어를, 그 밖의 경우에는 영어를 사용합니다.
+- 코드의 문장은 `tr(korean, english)` 호출이며, 임포트 시점이 아니라 필요한 시점에 평가합니다. 명령줄을 읽기 전에는 언어를 알 수 없기 때문입니다.
+- 데이터 파일은 두 언어를 나란히 둡니다. `title`과 `title_en`, `action`과 `action_en`입니다. 파일을 읽을 때 `i18n.localize()`가 하나를 선택합니다. 설정 예시는 주석이 있는 경우에만 `_en` 키를 두며, 두 예시는 주석만 다를 수 있습니다.
+- 리포트 템플릿은 언어마다 하나씩 있으며 로직과 구성이 같습니다.
+- 코드 값은 번역하지 않습니다. JSON의 `status`와 `severity`는 두 언어에서 같고, 양호나 Pass 같은 표시 문구는 `models.status_label()`과 `models.severity_label()`이 생성합니다.
+- `tests/unit/test_i18n.py`가 위 사항을 모두 확인합니다. 영어 문장이 없는 한국어 문장, 두 문장에 들어가는 값의 차이, 데이터 키의 짝, 템플릿의 일치, 영어 리포트에 남은 한국어를 검사합니다.
+
 ## 새 프로브 추가 절차
 
 1. `probes/`에 클래스를 만들고 `run(self, target: VerifiedTarget) -> Observation`을 구현합니다.
 2. 호스트 이름을 다시 조회하지 않고 `target.addresses`로 연결합니다. 인증 시 확인한 주소입니다.
-3. 읽기 전용 요청만 전송합니다. 요청에는 `webposture.USER_AGENT`를 넣습니다.
+3. 읽기 전용 요청만 전송합니다. 요청에는 `webposture.USER_AGENT`를 넣습니다. 사용자에게 보일 수 있는 문구는 모두 `tr()`로 작성합니다.
 4. `tests/unit/test_probes_gate.py`가 통과하는지 확인합니다.

@@ -17,13 +17,14 @@ probes  (observe: TLS handshakes, GET/HEAD)
 checks  (decide: pass / fail / not applicable / could not check)
       │  Finding
       ▼
-scoring, report  (post-quantum readiness score, Korean report, JSON)
+scoring, report  (post-quantum readiness score, report in Korean or English, JSON)
 ```
 
 ## Design rules
 
 - There is one gate. Probes accept only a `VerifiedTarget`, and only `ownership.guard.require_verified()` can create one. Each call to that function checks the TXT record again and confirms that the host points to public IP addresses. Probes are run only through `probes.run_probe()`.
 - Observation and decision are separate. Probes collect values, and checks decide pass or fail. The decision logic can be tested without a network.
+- Every sentence exists in Korean and English. A sentence in the code is written as `tr("한국어", "English")`, and data files carry the English text under a key with an `_en` suffix. See [Languages](#languages).
 - Standards are kept as data. The KISA and ISMS-P mappings and the migration timeline are in the YAML files under `standards/`. When a standard is revised, only the data changes.
 
 ## Directories
@@ -34,12 +35,13 @@ scoring, report  (post-quantum readiness score, Korean report, JSON)
 | `src/webposture/scan.py` | Runs probes, decides, assembles the report (`run_scan`) |
 | `src/webposture/audit.py` | Scan log (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
+| `src/webposture/i18n.py` | Output language: detection, `tr()`, `localize()` |
 | `src/webposture/ownership/` | Tokens, DNS checks, store, gate |
 | `src/webposture/probes/` | TLS ClientHello, certificate and HTTP probes, request limit |
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
-| `src/webposture/report/` | Korean report template and rendering |
+| `src/webposture/report/` | Report templates (`templates/ko`, `templates/en`) and rendering |
 | `skills/webposture/` | Claude skill |
 | `tests/unit/` | Unit tests that run without a network |
 | `tests/lab/` | Verification against real nginx, Apache and Caddy (run by hand, not in CI) |
@@ -80,9 +82,18 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 Server configuration examples exist only for checks that can be fixed in server configuration, and where they exist they are given for all three servers (`tests/unit/test_standards.py`). A value that was not confirmed in the original text is marked as such in comments and in the report appendix.
 
+## Languages
+
+- The language is chosen once per run: `--lang`, then the `WEBPOSTURE_LANG` environment variable, then the system locale (`i18n.detect_language`). Korean is used for a Korean locale and English otherwise.
+- Sentences in the code are `tr(korean, english)` calls evaluated when they are needed, never at import time, because the language is not known until the command line has been read.
+- Data files hold both languages side by side: `title` and `title_en`, `action` and `action_en`. `i18n.localize()` picks one when the file is loaded. A configuration example has an `_en` twin only when it contains comments, and the two may differ in comments only.
+- The report has one template per language, with the same logic and layout.
+- Codes are not translated. In JSON, `status` and `severity` are the same in both languages, and labels such as 양호 or Pass are produced by `models.status_label()` and `models.severity_label()`.
+- `tests/unit/test_i18n.py` checks all of the above: no Korean sentence without an English one, the same values in both, matching data keys, matching templates, and an English report with no Korean in it.
+
 ## Adding a probe
 
 1. Create a class in `probes/` and implement `run(self, target: VerifiedTarget) -> Observation`.
 2. Connect to `target.addresses` without resolving the host name again. These are the addresses confirmed during verification.
-3. Send only read-only requests. Put `webposture.USER_AGENT` in the request.
+3. Send only read-only requests. Put `webposture.USER_AGENT` in the request. Write every message a reader may see with `tr()`.
 4. Confirm that `tests/unit/test_probes_gate.py` passes.

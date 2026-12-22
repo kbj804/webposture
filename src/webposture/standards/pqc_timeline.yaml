@@ -3,25 +3,41 @@
 #
 # basis는 이 줄을 무엇으로 확인했는지다. "원문"은 발표한 기관의 문서를 직접 읽었다는 뜻이고,
 # "보도"는 그 발표를 다룬 기사로만 확인했다는 뜻이다.
+# _en이 붙은 키는 영어 리포트에 쓰는 같은 내용이다. 문서 이름의 영어 표기는 webposture가 옮긴 것이다.
 as_of: 2026-12-22
 milestones:
   - source: 국정원·과기정통부 범국가 양자내성암호 전환 마스터플랜
+    source_en: "National Intelligence Service and Ministry of Science and ICT, national master plan for the transition to post-quantum cryptography"
     published: "2023-07-12"
     summary: 2035년까지 국내 암호체계를 양자내성암호로 전환
+    summary_en: "Move Korea's cryptographic systems to post-quantum cryptography by 2035"
     basis: 보도
+    basis_en: press
   - source: 국정원·국가보안기술연구소 '암호 안전성 기준'과 '양자내성암호 전환 가이드북' 초안
+    source_en: "National Intelligence Service and National Security Research Institute, drafts of the 'Cryptographic Security Standards' and the 'Post-Quantum Cryptography Transition Guidebook'"
     published: "2026-11-16"
     summary: 초안 공개. 2027년 상반기 확정 예정
+    summary_en: "Drafts published. To be finalized in the first half of 2027"
     basis: 보도
+    basis_en: press
   - source: 국정원 '암호 안전성 기준' 초안의 전환 목표 조정
+    source_en: "National Intelligence Service, transition target adjusted in the draft 'Cryptographic Security Standards'"
     published: "2026-11-16"
     summary: 국가 기밀과 기반시설 같은 중요 시스템은 전환 목표를 2035년에서 2031년으로 앞당김(초안 기준, 2027년 상반기 확정 예정)
+    summary_en: "For critical systems such as state secrets and infrastructure, the transition target moves up from 2035 to 2031 (per the draft, to be finalized in the first half of 2027)"
     basis: 보도
+    basis_en: press
   - source: RFC 10024 (TLS 1.3 하이브리드 키 교환)
+    source_en: "RFC 10024 (hybrid key exchange in TLS 1.3)"
     published: "2026-08"
     summary: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 그룹을 표준으로 정함
+    summary_en: "Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024"
     basis: 원문
+    basis_en: original
   - source: NIST IR 8547 최종본
+    source_en: "NIST IR 8547, final"
     published: "2026-10"
     summary: RSA, ECDSA, EdDSA, DH·ECDH·MQV 같은 양자에 취약한 공개키 암호는 2030년 이후 사용 자제(deprecated), 2035년 이후 금지(disallowed)
+    summary_en: "Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035"
     basis: 원문
+    basis_en: original

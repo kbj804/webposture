@@ -1,6 +1,6 @@
 ---
 name: webposture
-description: 사용자가 소유를 인증한 도메인의 웹 보안(TLS, 보안 헤더, 쿠키)과 양자내성(PQC) 준비도를 webposture CLI로 점검하고, KISA·ISMS-P 기준에 연결한 한국어 리포트와 서버별 조치 방법을 만든다. "내 사이트 점검해줘", "우리 도메인 보안 상태 봐줘", "PQC 준비도 확인해줘", "HSTS 어떻게 켜?" 같은 요청에 쓴다. 사용자 소유가 아닌 사이트를 점검해 달라는 요청에는 쓰지 않는다.
+description: 사용자가 소유를 인증한 도메인의 웹 보안(TLS, 보안 헤더, 쿠키)과 양자내성(PQC) 준비도를 webposture CLI로 점검하고, KISA·ISMS-P 기준에 연결한 리포트(한국어 또는 영어)와 서버별 조치 방법을 만든다. "내 사이트 점검해줘", "우리 도메인 보안 상태 봐줘", "PQC 준비도 확인해줘", "HSTS 어떻게 켜?" 같은 요청에 쓴다. 사용자 소유가 아닌 사이트를 점검해 달라는 요청에는 쓰지 않는다.
 license: Apache-2.0
 compatibility: webposture CLI가 설치돼 있어야 한다(Python 3.11 이상). 점검할 도메인의 DNS에 TXT 레코드를 넣을 수 있어야 한다.
 allowed-tools: Bash(webposture *) Bash(uvx webposture *)
@@ -8,7 +8,11 @@ allowed-tools: Bash(webposture *) Bash(uvx webposture *)
 
 # webposture
 
-`webposture` CLI로 사용자가 소유한 도메인을 점검하고 결과를 한국어로 설명한다. 점검은 TLS 핸드셰이크와 첫 페이지에 대한 읽기 전용 요청 몇 번으로 끝나고, 공격성 요청은 보내지 않는다.
+`webposture` CLI로 사용자가 소유한 도메인을 점검하고 결과를 사용자가 쓰는 언어로 설명한다. 점검은 TLS 핸드셰이크와 첫 페이지에 대한 읽기 전용 요청 몇 번으로 끝나고, 공격성 요청은 보내지 않는다.
+
+## 언어
+
+출력은 한국어와 영어를 지원한다. 사용자가 한국어로 말하면 모든 명령에 `--lang ko`를, 영어로 말하면 `--lang en`을 붙인다. 붙이지 않으면 `WEBPOSTURE_LANG` 환경 변수와 시스템 언어에 따라 정해져서 사용자의 언어와 다를 수 있다. 아래 명령 예시에는 `--lang`을 생략했다. JSON의 `status`, `severity` 같은 코드 값은 언어와 관계없이 같다.
 
 ## 순서
 
@@ -21,13 +25,13 @@ allowed-tools: Bash(webposture *) Bash(uvx webposture *)
 
 ### 2. 소유 인증 확인
 
-`webposture domains`로 점검할 도메인이 "인증됨"인지 본다. 인증 단위는 `example.com` 같은 등록 도메인이고, 하위 도메인(`www`, `api`)은 따로 인증하지 않는다.
+`webposture domains`로 점검할 도메인이 "인증됨"(영어 출력에서는 "verified")인지 본다. 인증 단위는 `example.com` 같은 등록 도메인이고, 하위 도메인(`www`, `api`)은 따로 인증하지 않는다.
 
 인증이 없으면 이렇게 한다.
 
 1. `webposture verify start <도메인>`을 실행하고, 출력된 TXT 레코드의 이름과 값을 그대로 사용자에게 보여 준다.
 2. 사용자가 DNS 관리 화면에서 그 레코드를 추가하게 안내한다. DNS를 대신 고치지 않는다.
-3. 사용자가 추가했다고 하면 `webposture verify check <도메인>`을 실행한다. 공개 DNS 두 곳이 모두 값을 확인해야 통과한다. "아직 확인되지 않습니다"가 나오면 DNS 변경이 반영되는 데 몇 분 걸릴 수 있다고 알리고, 사용자가 다시 요청할 때 한 번 더 실행한다.
+3. 사용자가 추가했다고 하면 `webposture verify check <도메인>`을 실행한다. 공개 DNS 두 곳이 모두 값을 확인해야 통과한다. "아직 확인되지 않습니다"(영어 출력에서는 "is not confirmed yet")가 나오면 DNS 변경이 반영되는 데 몇 분 걸릴 수 있다고 알리고, 사용자가 다시 요청할 때 한 번 더 실행한다.
 
 ### 3. 점검
 
@@ -38,10 +42,11 @@ allowed-tools: Bash(webposture *) Bash(uvx webposture *)
 
 ### 4. 결과 설명
 
-JSON에서 아래 필드를 읽어 한국어로 요약한다.
+JSON에서 아래 필드를 읽어 사용자의 언어로 요약한다.
 
 - `pqc_score`, `pqc_grade`, `pqc_breakdown`: 양자내성 준비도 점수와 등급, 항목별 점수. `pqc_score`가 `null`이면 확인하지 못한 항목이 있어 점수를 내지 않은 것이다. 점수를 추측하지 않는다.
-- `findings`: 항목별 결과. `status`는 `양호`, `취약`, `점검 불가`, `해당 없음` 가운데 하나다. `severity`는 `상`, `중`, `하`다. `summary`가 판정 이유이고 `observed`가 근거로 본 값이다.
+- `language`: `summary`, `notes` 같은 문장이 쓰인 언어(`ko` 또는 `en`).
+- `findings`: 항목별 결과. `status`는 `pass`(양호), `fail`(취약), `unknown`(점검 불가), `not_applicable`(해당 없음) 가운데 하나다. `severity`는 `high`(상), `medium`(중), `low`(하)다. `summary`가 판정 이유이고 `observed`가 근거로 본 값이다.
 - `kisa_web`, `kisa_web_related`, `isms_p`: 연결된 KISA 웹 항목 코드와 ISMS-P 인증기준 번호.
 - `notes`: 점검하면서 알게 된 제약(CDN 뒤에 있음, 다른 호스트로 넘김 등).
 - `cdn`: 응답이 CDN을 거쳐 왔으면 그 이름, 아니면 `null`. 이름이 있으면 TLS와 양자내성 항목은 사용자의 서버가 아니라 CDN의 설정을 본 결과다. 그 항목의 조치는 서버 설정 예시가 아니라 CDN 설정 화면에서 하라고 알린다.
@@ -49,13 +54,13 @@ JSON에서 아래 필드를 읽어 한국어로 요약한다.
 설명은 이 순서로 한다.
 
 1. 양자내성 준비도 점수와 등급, 취약·양호·점검 불가 개수.
-2. 우선 조치 항목 세 가지. `취약`인 항목을 `severity`가 높은 순서(상, 중, 하)로 고른다.
+2. 우선 조치 항목 세 가지. `status`가 `fail`인 항목을 `severity`가 높은 순서(`high`, `medium`, `low`)로 고른다.
 3. 고치는 방법. 사용자가 쓰는 웹 서버를 모르면 nginx, Apache, Caddy 가운데 무엇인지 한 번 묻는다. `webposture explain <항목 ID>`가 서버별 설정 예시를 보여 주므로 그 출력에서 해당 서버 것만 전한다.
-4. `점검 불가` 항목은 취약이 아니라 확인하지 못한 것으로 전하고 `summary`에 적힌 이유를 함께 알린다.
+4. `status`가 `unknown`인 항목은 취약이 아니라 확인하지 못한 것으로 전하고 `summary`에 적힌 이유를 함께 알린다.
 
 ### 5. 고친 뒤
 
-사용자가 설정을 바꿨다고 하면 다시 점검해서 그 항목이 `양호`로 바뀌었는지 확인한다.
+사용자가 설정을 바꿨다고 하면 다시 점검해서 그 항목의 `status`가 `pass`로 바뀌었는지 확인한다.
 
 ## 종료 코드
 

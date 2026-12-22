@@ -14,11 +14,11 @@ from webposture.probes import run_probe
 from webposture.probes.http import (
     CORS_TEST_ORIGIN,
     MAX_REDIRECTS,
-    NAMELESS_COOKIE,
-    REDACTED,
     HttpObservation,
     HttpProbe,
+    nameless_cookie,
     redact_cookie,
+    redacted,
     same_host_path,
 )
 from webposture.probes.limits import RequestBudget
@@ -101,8 +101,8 @@ def test_cookie_values_and_unneeded_headers_are_not_kept(store: DomainStore) -> 
     observed, _ = run(store, simple_site)
     assert observed.page is not None
     assert observed.page.values("set-cookie") == [
-        f"sessionid={REDACTED}; Secure; HttpOnly; SameSite=Lax",
-        f"theme={REDACTED}",
+        f"sessionid={redacted()}; Secure; HttpOnly; SameSite=Lax",
+        f"theme={redacted()}",
     ]
     assert observed.page.first("x-request-id") is None
     assert "s3cr3t-value" not in observed.model_dump_json()
@@ -223,23 +223,23 @@ def test_cdn_is_detected_from_response_headers(store: DomainStore) -> None:
 
 
 def test_redact_cookie() -> None:
-    assert redact_cookie("sid=abc; Path=/; Secure") == f"sid={REDACTED}; Path=/; Secure"
-    assert redact_cookie("a=b=c") == f"a={REDACTED}"
+    assert redact_cookie("sid=abc; Path=/; Secure") == f"sid={redacted()}; Path=/; Secure"
+    assert redact_cookie("a=b=c") == f"a={redacted()}"
 
 
 def test_redact_cookie_keeps_nothing_that_could_be_a_value() -> None:
     # A cookie without a name is all value.
-    assert redact_cookie("SECRET; Secure") == f"{NAMELESS_COOKIE}={REDACTED}; Secure"
+    assert redact_cookie("SECRET; Secure") == f"{nameless_cookie()}={redacted()}; Secure"
     # Two cookies folded into one header line: the second one's value must not survive.
     folded = redact_cookie("a=1; Path=/, b=SECRET; HttpOnly")
     assert "SECRET" not in folded
-    assert folded == f"a={REDACTED}; Path=/; HttpOnly"
+    assert folded == f"a={redacted()}; Path=/; HttpOnly"
     # The date in Expires keeps its own comma. Unknown attributes are dropped.
     assert (
         redact_cookie("a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT, b=SECRET; X-Thing=SECRET")
-        == f"a={REDACTED}; Expires=Wed, 21 Oct 2026 07:28:00 GMT"
+        == f"a={redacted()}; Expires=Wed, 21 Oct 2026 07:28:00 GMT"
     )
-    assert redact_cookie("sid=1; SameSite=Lax; secure") == f"sid={REDACTED}; SameSite=Lax; secure"
+    assert redact_cookie("sid=1; SameSite=Lax; secure") == f"sid={redacted()}; SameSite=Lax; secure"
 
 
 @pytest.mark.parametrize(

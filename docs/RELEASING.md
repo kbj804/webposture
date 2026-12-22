@@ -34,8 +34,8 @@ This document is for maintainers. Pushing a tag makes GitHub Actions (`.github/w
 5. Create and push the tag.
 
    ```bash
-   git tag v0.1.1
-   git push origin v0.1.1
+   git tag v0.2.0
+   git push origin v0.2.0
    ```
 
 6. When the Release run in Actions has finished, check from a fresh environment.

@@ -13,22 +13,42 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.4"
+from webposture.i18n import tr
+
+SCHEMA_VERSION = "0.5"
 
 
 class Status(StrEnum):
-    """Verdict for one check. Wording follows the KISA guide (양호 / 취약)."""
+    """Verdict for one check. The values are the codes used in the JSON output."""
 
-    PASS = "양호"
-    FAIL = "취약"
-    NOT_APPLICABLE = "해당 없음"
-    UNKNOWN = "점검 불가"
+    PASS = "pass"
+    FAIL = "fail"
+    NOT_APPLICABLE = "not_applicable"
+    UNKNOWN = "unknown"
 
 
 class Severity(StrEnum):
-    HIGH = "상"
-    MEDIUM = "중"
-    LOW = "하"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+def status_label(status: Status) -> str:
+    """The verdict as shown to a reader. The Korean wording follows the KISA guide."""
+    return {
+        Status.PASS: tr("양호", "Pass"),
+        Status.FAIL: tr("취약", "Fail"),
+        Status.NOT_APPLICABLE: tr("해당 없음", "Not applicable"),
+        Status.UNKNOWN: tr("점검 불가", "Could not check"),
+    }[status]
+
+
+def severity_label(severity: Severity) -> str:
+    return {
+        Severity.HIGH: tr("상", "High"),
+        Severity.MEDIUM: tr("중", "Medium"),
+        Severity.LOW: tr("하", "Low"),
+    }[severity]
 
 
 class Target(BaseModel):
@@ -59,8 +79,9 @@ class Finding(BaseModel):
     status: Status
     severity: Severity
     summary: str = ""
-    """One Korean sentence saying what was seen. Values that came from the server are
-    wrapped in backticks by :func:`webposture.checks.quote`, so the text is safe in Markdown."""
+    """One sentence, in the language of the report, saying what was seen. Values that came
+    from the server are wrapped in backticks by :func:`webposture.checks.quote`, so the
+    text is safe in Markdown."""
 
     observed: dict[str, Any] = Field(default_factory=dict)
     kisa_web: list[str] = Field(default_factory=list)
@@ -97,6 +118,10 @@ class Report(BaseModel):
     """Result of one scan. ``schema_version`` pins the JSON format for the skill and MCP server."""
 
     schema_version: str = SCHEMA_VERSION
+    language: str = "ko"
+    """Language of the sentences in this report: ``ko`` or ``en``. Codes such as
+    ``status`` and ``severity`` are the same in both."""
+
     tool_version: str
     standards_version: str = ""
     host: str

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "webposture"
 dynamic = ["version"]
-description = "Web security and post-quantum readiness checks for domains you have verified you own, with a Korean report mapped to KISA and ISMS-P"
+description = "Web security and post-quantum readiness checks for domains you have verified you own, with a report in English or Korean mapped to KISA and ISMS-P"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

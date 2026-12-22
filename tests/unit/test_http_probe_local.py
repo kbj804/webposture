@@ -148,17 +148,17 @@ def test_probe_over_real_http_and_tls(store: DomainStore, servers: LocalServers)
 
     verdicts = {finding.id: finding.status.value for finding in evaluate_http(observed)}
     assert verdicts == {
-        "TLS-01": "양호",
-        "TLS-07": "양호",
-        "HDR-01": "취약",
-        "HDR-02": "양호",
-        "HDR-03": "취약",
-        "HDR-04": "취약",
-        "HDR-05": "취약",
-        "HDR-06": "취약",
-        "CKY-01": "취약",
-        "CKY-02": "양호",
-        "CKY-03": "취약",
+        "TLS-01": "pass",
+        "TLS-07": "pass",
+        "HDR-01": "fail",
+        "HDR-02": "pass",
+        "HDR-03": "fail",
+        "HDR-04": "fail",
+        "HDR-05": "fail",
+        "HDR-06": "fail",
+        "CKY-01": "fail",
+        "CKY-02": "pass",
+        "CKY-03": "fail",
     }
 
 

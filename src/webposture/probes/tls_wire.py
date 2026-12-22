@@ -14,6 +14,8 @@ import struct
 from dataclasses import dataclass
 from enum import StrEnum
 
+from webposture.i18n import tr
+
 # --- Protocol versions ---------------------------------------------------------------
 
 TLS10, TLS11, TLS12, TLS13 = 0x0301, 0x0302, 0x0303, 0x0304
@@ -315,9 +317,9 @@ class Answer:
                 parts.append(group_name(self.group))
             return f"{label} ({', '.join(parts)})"
         return {
-            AnswerKind.CLOSED: "연결을 끊음",
-            AnswerKind.TIMEOUT: "응답 없음(시간 초과)",
-            AnswerKind.GARBAGE: "TLS가 아닌 응답",
+            AnswerKind.CLOSED: tr("연결을 끊음", "connection closed"),
+            AnswerKind.TIMEOUT: tr("응답 없음(시간 초과)", "no response (timed out)"),
+            AnswerKind.GARBAGE: tr("TLS가 아닌 응답", "non-TLS response"),
         }[self.kind]
 
 
