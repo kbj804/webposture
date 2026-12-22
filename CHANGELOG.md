@@ -4,6 +4,40 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [0.3.0] - 2026-12-22
+
+비슷한 목적의 해외 오픈소스 도구(testssl.sh, Internet.nl, MDN HTTP Observatory, OWASP Secure Headers Project 등)와 비교하여 부족한 부분을 보완한 버전입니다. 점검 항목이 18개에서 20개로 늘었습니다. 양자내성 준비도 점수의 산정 방식은 0.2.0과 같습니다.
+
+### 추가
+
+- 키 교환 그룹 목록 확대: RFC 10024의 하이브리드 그룹 세 개 외에, 기존 방식과 결합하지 않은 ML-KEM 그룹(`MLKEM512`, `MLKEM768`, `MLKEM1024`), 개인 초안의 하이브리드 그룹(`SecP256r1MLKEM512`, `MLKEM512X25519`, `curveSM2MLKEM768`, `MLKEM1024X448`), IANA 등록부가 폐기로 표시한 Kyber 초안 그룹(`X25519Kyber768Draft00`, `SecP256r1Kyber768Draft00`)의 지원 여부를 확인합니다. 리포트의 "키 교환 그룹" 표에 그룹별 코드포인트, 종류, 지원 여부를 제시합니다. 이 그룹은 참고용이며 PQC-01, PQC-02의 판정과 점수에는 반영하지 않습니다.
+- 서버가 폐기된 초안 그룹을 아직 허용하면 리포트의 안내와 PQC-01의 관측 내용에 기재합니다.
+- HDR-07 브라우저 기능 권한 정책: `Permissions-Policy` 헤더가 있는지, 카메라·마이크·위치 같은 기능을 모든 출처(`*`)에 허용하지 않는지 확인합니다. `Feature-Policy`만 있는 경우와, 값이 형식에 맞지 않아 브라우저가 헤더 전체를 무시하는 경우(이전 문법을 그대로 쓴 경우 등)도 식별합니다. 중요도는 하입니다.
+- HDR-08 교차 출처 창 분리: `Cross-Origin-Opener-Policy` 헤더의 값이 `same-origin`, `same-origin-allow-popups`, `noopener-allow-popups` 가운데 하나인지 확인합니다. 중요도는 하입니다.
+- 두 항목의 nginx, Apache, Caddy 설정 예시를 추가했습니다. 예시는 nginx 1.24, Apache 2.4.58, Caddy 2.6.2에 적용한 뒤 다시 점검하여 양호로 바뀌는 것을 확인했습니다.
+- 폐기되었거나 다른 헤더로 대체된 응답 헤더(`X-XSS-Protection`, `Expect-CT`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Feature-Policy`)가 있으면 리포트의 안내에 기재합니다. 판정에는 반영하지 않습니다.
+- TLS-07(HSTS)의 관측 내용에 HSTS preload 목록이 헤더에 요구하는 조건(1년 이상의 `max-age`, `includeSubDomains`, `preload`)의 충족 여부를 기재합니다. `preload` 지시어만 있고 나머지 조건이 빠진 경우를 알립니다. 판정 기준은 이전과 같습니다.
+- README에 관련 도구와의 차이를 정리한 절을 추가했습니다.
+
+### 변경
+
+- HDR-05(서버 정보 노출)가 확인하는 헤더를 확대했습니다. `Server`, `X-Powered-By` 외에 `X-Generator`, `X-Powered-CMS`, `X-Php-Version`, `X-Joomla-Version` 등 제품이나 버전을 알리는 헤더를 함께 확인합니다. 헤더 이름은 OWASP Secure Headers Project의 제거 권장 목록에서 선별했습니다.
+- 점검 1회당 연결 횟수가 25회 안팎에서 30회 안팎으로 늘었습니다. 확인하는 키 교환 그룹이 6개에서 15개로 늘었기 때문입니다. 점검 1회당 100회, 초당 5회의 제한은 이전과 같습니다.
+- JSON 형식이 바뀌었습니다(`schema_version` 0.6). `findings`에 `HDR-07`, `HDR-08`이 추가되었고, `tls_groups`에 그룹 9개가 추가되었으며, `TLS-07`의 `observed`에 `preload_ready`가 추가되었습니다. 기존 필드는 이름과 형식이 그대로입니다.
+- 기존 사이트를 다시 점검하면 새 항목 두 개와 HDR-05의 확인 범위 확대로 인해 취약 개수가 늘어날 수 있습니다. TLS-07과 HDR-05의 관측 문구도 일부 바뀌었습니다.
+
+### 수정
+
+- 연결 종료로 얻은 "TLS 1.3 미지원" 판정이 대조 확인에서 철회될 때, 그 판정에서 유도한 양자내성 그룹의 "미지원"도 함께 "점검 불가"로 처리합니다. 이전 버전에서는 이 경우 PQC-01이 취약으로 남을 수 있었습니다.
+
+### 테스트
+
+- ML-KEM 단독 그룹의 프로브는 OpenSSL 3.5 서버로 확인했습니다. 폐기된 Kyber 초안 그룹과 개인 초안의 하이브리드 그룹은 OpenSSL이 제공하지 않아, 규격(RFC 8446 4.1.1절)대로 응답하는 테스트 서버로 코드포인트를 확인했습니다.
+
+### English summary
+
+This release fills gaps found by comparing webposture with similar open source tools (testssl.sh, Internet.nl, MDN HTTP Observatory, the OWASP Secure Headers Project and others). There are now 20 checks instead of 18. The post-quantum readiness score is calculated as in 0.2.0. The probe now asks about the other ML-KEM and Kyber key exchange groups in the IANA registry as of December 2026: besides the three RFC 10024 hybrids, ML-KEM on its own, hybrids from individual drafts and the two obsolete Kyber draft groups. The report lists them in a "Key exchange groups" table with code points; they are for reference and change no verdict and no score, and a note says when a server still accepts an obsolete draft group. New checks: HDR-07 (`Permissions-Policy` present, parseable and not open to every origin for features such as camera, microphone and geolocation) and HDR-08 (`Cross-Origin-Opener-Policy`), both of low severity, with configuration examples confirmed on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2. HDR-05 reads more headers that name a product or its version, selected from the OWASP Secure Headers Project's list of headers to remove. Headers that are deprecated or have been replaced (`X-XSS-Protection`, `Expect-CT`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Feature-Policy`) are mentioned in a note without a verdict. TLS-07 reports whether the header meets the conditions of the HSTS preload list; its verdict is unchanged. A scan makes about 30 connections instead of about 25. JSON `schema_version` is 0.6: two more findings, nine more entries in `tls_groups` and `preload_ready` in the observed data of TLS-07. Existing fields keep their names and formats. Because HDR-05 reads more headers and two checks are new, a site scanned before may show more failed checks. A fix: when "no TLS 1.3" was read from a dropped connection and is withdrawn by the control check, the "not supported" answers for post-quantum groups that followed from it are withdrawn too; before, PQC-01 could stay a fail in that case. The README has a new section on related tools.
+
 ## [0.2.0] - 2026-12-22
 
 리포트와 명령 출력을 영어로도 제공하고, 문서를 영어와 한국어 두 가지로 정비한 버전입니다. 점검 항목과 판정 기준은 0.1.1과 같습니다.
@@ -72,5 +106,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.3.0]: https://github.com/kbj804/webposture/releases/tag/v0.3.0
+[0.2.0]: https://github.com/kbj804/webposture/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kbj804/webposture/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kbj804/webposture/releases/tag/v0.1.0

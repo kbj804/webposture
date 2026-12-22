@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from webposture.i18n import tr
 
-SCHEMA_VERSION = "0.5"
+SCHEMA_VERSION = "0.6"
 
 
 class Status(StrEnum):

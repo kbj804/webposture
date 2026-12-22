@@ -57,6 +57,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 
 - `tls_hello` sends a hand-built ClientHello, reads only the server's first answer (ServerHello, HelloRetryRequest or an alert) and closes the connection. It does not complete the handshake, so it is not affected by what the OpenSSL on the user's machine supports. The code that builds and parses the bytes is in `probes/tls_wire.py`.
 - For a hybrid group it sends one group in `supported_groups` with an empty `key_share`, and decides by whether the HelloRetryRequest selects that group.
+- The same question is asked about every post-quantum group in `tls_wire.PROBED_GROUPS`. Only the three RFC 10024 groups (`HYBRID_GROUPS`) feed PQC-01, PQC-02 and the score. The others (`INVENTORY_GROUPS`: ML-KEM alone, hybrids from individual drafts, obsolete Kyber drafts) are listed in the report and decide nothing.
 - Answers fall into three classes: accepted, explicitly refused (an alert or a closed connection) and unknown (a timeout or an answer that is not TLS). Unknown becomes "could not check" in the decision.
 - If any "refused" came from a closed connection, a control check runs at the end. The ClientHello that was answered at the start is sent again, and if there is no answer the probe treats this as rate limiting and marks all of those results as unknown.
 - `tls_cert` verifies the certificate with an ordinary handshake. The trust store is the Mozilla root list from `certifi`. If verification fails, it reads the certificate with an unverified handshake.
@@ -75,7 +76,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 18 checks |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 20 checks |
 | `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |

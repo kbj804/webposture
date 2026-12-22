@@ -8,7 +8,7 @@ English | [한국어](sample-report.ko.md)
 - Scanned at: 2027-01-04 01:45 (UTC)
 - Ownership verification: DNS TXT confirmed (2027-01-04 01:30 UTC)
 - Post-quantum readiness: 40 points (grade D)
-- Tool: webposture 0.2.0 (check criteria 0.2)
+- Tool: webposture 0.3.0 (check criteria 0.3)
 
 > This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
 
@@ -16,10 +16,12 @@ English | [한국어](sample-report.ko.md)
 
 | Verdict | Checks |
 | --- | --- |
-| Fail | 9 (High 1, Medium 5, Low 3) |
+| Fail | 11 (High 1, Medium 5, Low 5) |
 | Pass | 8 |
 | Could not check | 0 |
 | Not applicable | 1 |
+
+- Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
 
 ### Fix first
 
@@ -47,6 +49,8 @@ English | [한국어](sample-report.ko.md)
 | HDR-04 | Referrer policy | Fail | Low | There is no Referrer-Policy header, so the policy is left to the browser default. | IL (related) | 2.10.3 |
 | HDR-05 | Server banner | Fail | Low | The response headers expose a version: `server: nginx/1.24.0`. | IL | 2.10.3 |
 | HDR-06 | CORS | Pass | Medium | Access-Control-Allow-Origin is not returned for a request from another origin. |  | 2.10.3 |
+| HDR-07 | Permissions policy | Fail | Low | There is no Permissions-Policy header. |  | 2.10.3 |
+| HDR-08 | Cross-origin opener policy | Fail | Low | There is no Cross-Origin-Opener-Policy header. |  | 2.10.3 |
 | CKY-01 | Cookie Secure | Fail | Medium | There are cookies without the Secure attribute: `lang`. | SN (related) | 2.10.3 |
 | CKY-02 | Cookie HttpOnly | Pass | Medium | The cookies that look like session cookies (`sessionid`) have the HttpOnly attribute. | CC (related) | 2.10.3 |
 | CKY-03 | Cookie SameSite | Fail | Low | There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite). | CC (related) | 2.10.3 |
@@ -75,6 +79,28 @@ English | [한국어](sample-report.ko.md)
 - Certificate lifetime: 90 days
 
 Key exchange carries 60 points, because attacks that collect ciphertext now and decrypt it later with a quantum computer target key exchange. Without hybrid key exchange the highest possible score is 50, so the grade cannot exceed C. Certificate lifetime is an indirect indicator of whether renewal is automated.
+
+### Key exchange groups
+
+Support for each group below is checked with one TLS 1.3 ClientHello per group. When the server does not accept TLS 1.3, no post-quantum group can be used and none is asked about. PQC-01 and the score count only the three hybrid groups of RFC 10024, which are the groups browsers offer. The other post-quantum groups are listed for reference and change no verdict. Code points are the decimal values in the IANA "TLS Supported Groups" registry.
+
+| Group | Code point | Kind | Supported |
+| --- | --- | --- | --- |
+| `X25519MLKEM768` | 4588 | Hybrid, RFC 10024 (IANA recommended) | No |
+| `SecP256r1MLKEM768` | 4587 | Hybrid, RFC 10024 | No |
+| `SecP384r1MLKEM1024` | 4589 | Hybrid, RFC 10024 | No |
+| `MLKEM512` | 512 | ML-KEM alone, IETF draft | No |
+| `MLKEM768` | 513 | ML-KEM alone, IETF draft | No |
+| `MLKEM1024` | 514 | ML-KEM alone, IETF draft | No |
+| `SecP256r1MLKEM512` | 4585 | Hybrid, individual draft | No |
+| `MLKEM512X25519` | 4586 | Hybrid, individual draft | No |
+| `curveSM2MLKEM768` | 4590 | Hybrid, individual draft | No |
+| `MLKEM1024X448` | 4591 | Hybrid, individual draft | No |
+| `X25519Kyber768Draft00` | 25497 | Obsolete draft | No |
+| `SecP256r1Kyber768Draft00` | 25498 | Obsolete draft | No |
+| `x25519` | 29 | Classical | Yes |
+| `secp256r1` | 23 | Classical | Yes |
+| `secp384r1` | 24 | Classical | Yes |
 
 ### Migration timeline
 
@@ -294,6 +320,54 @@ reverse_proxy localhost:8080 {
 
 With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off.
 
+### [HDR-07] Permissions policy
+
+Use the Permissions-Policy header to turn off the browser features the site does not use. For features it does use, list only the origins to allow.
+
+nginx:
+
+```nginx
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+```
+
+Apache:
+
+```apache
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+```
+
+Caddy:
+
+```caddyfile
+header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+```
+
+Empty parentheses () mean the feature cannot be used anywhere. For a feature the site itself uses, write it as geolocation=(self). The earlier name, Feature-Policy, has a different syntax, and browsers ignore a value copied over unchanged.
+
+### [HDR-08] Cross-origin opener policy
+
+Add the Cross-Origin-Opener-Policy header so that windows of other origins cannot hold a reference to this page's window.
+
+nginx:
+
+```nginx
+add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+```
+
+Apache:
+
+```apache
+Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+```
+
+Caddy:
+
+```caddyfile
+header Cross-Origin-Opener-Policy "same-origin-allow-popups"
+```
+
+same-origin-allow-popups keeps the connection to popups this page opens. If the site has no payment or sign-in window opened as a popup, same-origin is stricter. If, on the other hand, this page is opened as a popup by another site and returns a result through window.opener, test the behavior before applying it.
+
 ### [CKY-03] Cookie SameSite
 
 Set SameSite=Lax or SameSite=Strict on cookies.
@@ -311,7 +385,7 @@ Notes on applying the examples:
 
 ### Requests sent
 
-Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.2.0 (+https://github.com/kbj804/webposture)`.
+Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.3.0 (+https://github.com/kbj804/webposture)`.
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -325,8 +399,21 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 | 8 | TLS `www.example.com:443 ClientHello (weak suites only, TLS 1.2)` | `93.184.216.34` | alert handshake_failure |
 | 9 | TLS `www.example.com:443 ClientHello (RSA key exchange suites only)` | `93.184.216.34` | ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256) |
 | 10 | TLS `www.example.com:443 ClientHello (group x25519 only)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519) |
-| 11 | TLS `www.example.com:443 ClientHello (group X25519MLKEM768 only)` | `93.184.216.34` | alert handshake_failure |
-| 12 | TLS `www.example.com:443 handshake (certificate verification)` | `93.184.216.34` | success (TLSv1.3) |
+| 11 | TLS `www.example.com:443 ClientHello (group secp256r1 only)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp256r1) |
+| 12 | TLS `www.example.com:443 ClientHello (group secp384r1 only)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp384r1) |
+| 13 | TLS `www.example.com:443 ClientHello (group X25519MLKEM768 only)` | `93.184.216.34` | alert handshake_failure |
+| 14 | TLS `www.example.com:443 ClientHello (group SecP256r1MLKEM768 only)` | `93.184.216.34` | alert handshake_failure |
+| 15 | TLS `www.example.com:443 ClientHello (group SecP384r1MLKEM1024 only)` | `93.184.216.34` | alert handshake_failure |
+| 16 | TLS `www.example.com:443 ClientHello (group MLKEM512 only)` | `93.184.216.34` | alert handshake_failure |
+| 17 | TLS `www.example.com:443 ClientHello (group MLKEM768 only)` | `93.184.216.34` | alert handshake_failure |
+| 18 | TLS `www.example.com:443 ClientHello (group MLKEM1024 only)` | `93.184.216.34` | alert handshake_failure |
+| 19 | TLS `www.example.com:443 ClientHello (group SecP256r1MLKEM512 only)` | `93.184.216.34` | alert handshake_failure |
+| 20 | TLS `www.example.com:443 ClientHello (group MLKEM512X25519 only)` | `93.184.216.34` | alert handshake_failure |
+| 21 | TLS `www.example.com:443 ClientHello (group curveSM2MLKEM768 only)` | `93.184.216.34` | alert handshake_failure |
+| 22 | TLS `www.example.com:443 ClientHello (group MLKEM1024X448 only)` | `93.184.216.34` | alert handshake_failure |
+| 23 | TLS `www.example.com:443 ClientHello (group X25519Kyber768Draft00 only)` | `93.184.216.34` | alert handshake_failure |
+| 24 | TLS `www.example.com:443 ClientHello (group SecP256r1Kyber768Draft00 only)` | `93.184.216.34` | alert handshake_failure |
+| 25 | TLS `www.example.com:443 handshake (certificate verification)` | `93.184.216.34` | success (TLSv1.3) |
 
 ### Method and limits
 
@@ -343,7 +430,7 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 ### Criteria
 
-- The verdict criteria and the mapping to standards are version 0.2 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
+- The verdict criteria and the mapping to standards are version 0.3 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
 - The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk. Codes used in this report: SN Plaintext data transmission, XS Cross-site scripting, IL Information leakage, CC Cookie tampering.
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment. Numbers used in this report: 2.7.1 Application of cryptographic policy, 2.7.2 Cryptographic key management, 2.10.3 Public server security.
 - Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.

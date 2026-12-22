@@ -91,6 +91,16 @@ Some TLS checks could not be checked, so no score was calculated. The score is n
 
 Key exchange carries 60 points, because attacks that collect ciphertext now and decrypt it later with a quantum computer target key exchange. Without hybrid key exchange the highest possible score is 50, so the grade cannot exceed C. Certificate lifetime is an indirect indicator of whether renewal is automated.
 
+### Key exchange groups
+
+Support for each group below is checked with one TLS 1.3 ClientHello per group. When the server does not accept TLS 1.3, no post-quantum group can be used and none is asked about. PQC-01 and the score count only the three hybrid groups of RFC 10024, which are the groups browsers offer. The other post-quantum groups are listed for reference and change no verdict. Code points are the decimal values in the IANA "TLS Supported Groups" registry.
+
+| Group | Code point | Kind | Supported |
+| --- | --- | --- | --- |
+{% for name, code, kind, supported in group_rows %}
+| {{ name | code }} | {{ code }} | {{ kind }} | {{ supported }} |
+{% endfor %}
+
 ### Migration timeline
 
 The timeline is as of {{ timeline.as_of }}. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.

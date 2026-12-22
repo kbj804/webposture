@@ -1,6 +1,7 @@
-"""Checks HDR-01 to HDR-06.
+"""Checks HDR-01 to HDR-08.
 
-CSP, nosniff, clickjacking protection, referrer policy, server banner and CORS.
+CSP, nosniff, clickjacking protection, referrer policy, server banner, CORS,
+Permissions-Policy and Cross-Origin-Opener-Policy.
 Every check reads the HTTP probe's observation and nothing else.
 """
 
@@ -13,7 +14,12 @@ from webposture.checks import make_finding, quote
 from webposture.checks.page import Page, no_https_summary, page_of
 from webposture.i18n import tr
 from webposture.models import Finding, Status
-from webposture.probes.http import HttpObservation
+from webposture.probes.http import (
+    DEPRECATED_HEADERS,
+    PRODUCT_HEADERS,
+    VERSION_HEADERS,
+    HttpObservation,
+)
 
 CSP = "content-security-policy"
 CSP_REPORT_ONLY = "content-security-policy-report-only"
@@ -318,8 +324,6 @@ def check_referrer_policy(observed: HttpObservation) -> Finding:
 # --- HDR-05 server banner ------------------------------------------------------------
 
 _VERSION = re.compile(r"\d+\.\d+|/\d")
-_BANNER_HEADERS = ("server", "x-powered-by")
-_VERSION_ONLY_HEADERS = ("x-aspnet-version", "x-aspnetmvc-version")
 
 
 def check_server_banner(observed: HttpObservation) -> Finding:
@@ -330,15 +334,16 @@ def check_server_banner(observed: HttpObservation) -> Finding:
 
     seen: dict[str, Any] = {}
     leaks: list[str] = []
-    for name in _BANNER_HEADERS:
+    for name in PRODUCT_HEADERS:
         for value in page.values(name):
             seen.setdefault(name, []).append(value)
             if _VERSION.search(value):
                 leaks.append(f"{name}: {value}")
-    for name in _VERSION_ONLY_HEADERS:
+    for name in VERSION_HEADERS:
         for value in page.values(name):
             seen.setdefault(name, []).append(value)
-            leaks.append(f"{name}: {value}")
+            if value.strip():
+                leaks.append(f"{name}: {value}")
 
     if leaks:
         shown = ", ".join(quote(leak) for leak in leaks)
@@ -365,7 +370,10 @@ def check_server_banner(observed: HttpObservation) -> Finding:
     return make_finding(
         check_id,
         Status.PASS,
-        tr("Server, X-Powered-By 헤더가 없습니다.", "There is no Server or X-Powered-By header."),
+        tr(
+            "Server, X-Powered-By처럼 제품을 알리는 헤더가 없습니다.",
+            "There is no header that names a product, such as Server or X-Powered-By.",
+        ),
         seen,
     )
 
@@ -454,3 +462,340 @@ def check_cors(observed: HttpObservation) -> Finding:
         ),
         seen,
     )
+
+
+# --- HDR-07 Permissions-Policy -------------------------------------------------------
+
+PERMISSIONS_POLICY = "permissions-policy"
+FEATURE_POLICY = "feature-policy"
+
+# Features that reach a device or a payment. An allowlist of "*" grants one to every origin.
+_POWERFUL_FEATURES = (
+    "camera",
+    "microphone",
+    "geolocation",
+    "display-capture",
+    "payment",
+    "usb",
+    "serial",
+    "bluetooth",
+    "hid",
+    "midi",
+)
+
+_KEY = r"[a-z*][a-z0-9_\-.*]*"
+_BARE = (
+    r"\"(?:[^\"\\]|\\.)*\""  # a quoted string
+    r"|[A-Za-z*][!#$%&'*+\-.^_`|~0-9A-Za-z:/]*"  # a token such as self or *
+    r"|-?\d[\d.]*|\?[01]"  # a number or a boolean
+)
+_PARAMETERS = rf"(?:\s*;\s*{_KEY}(?:=(?:{_BARE}))?)*"
+_SF_KEY = re.compile(_KEY)
+_SF_BARE_ITEM = re.compile(_BARE)
+_SF_ITEM = re.compile(rf"(?:{_BARE}){_PARAMETERS}")
+_SF_PARAMETERS = re.compile(_PARAMETERS)
+
+
+def _split_outside(text: str, separator: str) -> list[str] | None:
+    """Split on ``separator`` outside quoted strings and parentheses.
+
+    ``None`` when a quote or a parenthesis is left open, or parentheses are nested.
+    """
+    parts: list[str] = []
+    current: list[str] = []
+    quoted = False
+    depth = 0
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quoted:
+            if char == "\\" and index + 1 < len(text):
+                current.append(text[index : index + 2])
+                index += 2
+                continue
+            if char == '"':
+                quoted = False
+        elif char == '"':
+            quoted = True
+        elif char == "(":
+            depth += 1
+            if depth > 1:
+                return None
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif char == separator and depth == 0:
+            parts.append("".join(current))
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    if quoted or depth:
+        return None
+    parts.append("".join(current))
+    return parts
+
+
+def _closing_parenthesis(value: str) -> int:
+    """Index of the ``)`` that closes the inner list opened by ``value[0]``, or ``-1``."""
+    quoted = False
+    index = 1
+    while index < len(value):
+        char = value[index]
+        if quoted:
+            if char == "\\":
+                index += 1
+            elif char == '"':
+                quoted = False
+        elif char == '"':
+            quoted = True
+        elif char == ")":
+            return index
+        index += 1
+    return -1
+
+
+def _allowlist(value: str) -> str | None:
+    """Normalise one member value: ``*``, ``()``, ``(self "https://a.example")``.
+
+    Parameters are dropped. ``None`` when the value is neither an item nor an inner list
+    of items, which makes the whole header invalid.
+    """
+    value = value.strip()
+    if not value.startswith("("):
+        match = _SF_BARE_ITEM.match(value)
+        if match is None or _SF_PARAMETERS.fullmatch(value[match.end() :]) is None:
+            return None
+        return match.group()
+    close = _closing_parenthesis(value)
+    if close < 0 or _SF_PARAMETERS.fullmatch(value[close + 1 :]) is None:
+        return None
+    items = [item for item in (_split_outside(value[1:close], " ") or []) if item]
+    if any(_SF_ITEM.fullmatch(item) is None for item in items):
+        return None
+    bare = [match.group() for item in items if (match := _SF_BARE_ITEM.match(item))]
+    return "*" if "*" in bare else f"({' '.join(bare)})"
+
+
+def parse_permissions_policy(values: list[str]) -> dict[str, str] | None:
+    """``camera=(), geolocation=(self)`` as ``{"camera": "()", "geolocation": "(self)"}``.
+
+    The header is a structured field dictionary (RFC 8941): ``feature=allowlist`` members
+    separated by commas, several header lines joined, the last occurrence of a feature
+    winning. A browser that cannot parse the dictionary ignores the whole header, so the
+    result is ``None`` then. That covers the older Feature-Policy syntax
+    (``camera 'none'; microphone 'none'``) sent under this name, upper-case feature names,
+    members joined with ``;`` and a trailing comma.
+
+    An allowlist that is ``*`` or contains ``*`` comes back as ``"*"``.
+    """
+    members = _split_outside(", ".join(values), ",")
+    if members is None:
+        return None
+    features: dict[str, str] = {}
+    for member in members:
+        member = member.strip()
+        key, separator, value = member.partition("=")
+        key_match = _SF_KEY.match(key)
+        if key_match is None:
+            return None
+        if not separator or key_match.end() != len(key):
+            # A bare key, with or without parameters, is a boolean and not an allowlist.
+            if _SF_PARAMETERS.fullmatch(member[key_match.end() :]) is None:
+                return None
+            features[key_match.group()] = "?1"
+            continue
+        allowlist = _allowlist(value)
+        if allowlist is None:
+            return None
+        features[key] = allowlist
+    return features
+
+
+def check_permissions_policy(observed: HttpObservation) -> Finding:
+    check_id = "HDR-07"
+    page = page_of(observed)
+    if page is None:
+        return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
+
+    values = page.values(PERMISSIONS_POLICY)
+    old_name = page.values(FEATURE_POLICY)
+    seen: dict[str, Any] = {"header": values or None, "feature_policy": old_name or None}
+    if not values:
+        if old_name:
+            return _missing(
+                check_id,
+                page,
+                tr(
+                    "Feature-Policy 헤더만 있습니다. 이 헤더는 Permissions-Policy로 대체되었고 "
+                    "문법도 다릅니다.",
+                    "Only the Feature-Policy header is present. It was replaced by "
+                    "Permissions-Policy, which has a different syntax.",
+                ),
+                seen,
+            )
+        return _missing(
+            check_id,
+            page,
+            tr(
+                "Permissions-Policy 헤더가 없습니다.",
+                "There is no Permissions-Policy header.",
+            ),
+            seen,
+        )
+
+    parsed = parse_permissions_policy(values)
+    # Only a member with an allowlist says anything about a feature.
+    features = {
+        name: allowlist
+        for name, allowlist in (parsed or {}).items()
+        if allowlist in {"*", "self"} or allowlist.startswith("(")
+    }
+    seen["features"] = len(features)
+    if not features:
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            tr(
+                f"Permissions-Policy 값 {quote(', '.join(values))}에서 정책을 읽을 수 없습니다. "
+                "기능=(허용 목록)을 쉼표로 구분한 형식이어야 하며, 형식에 맞지 않으면 "
+                "브라우저가 헤더 전체를 무시합니다.",
+                f"No policy can be read from the Permissions-Policy value "
+                f"{quote(', '.join(values))}. The format is feature=(allowlist), separated "
+                "by commas, and browsers ignore the whole header when it does not parse.",
+            ),
+            seen,
+        )
+    open_to_all = [name for name in _POWERFUL_FEATURES if features.get(name) == "*"]
+    seen["open_to_all"] = open_to_all
+    if open_to_all:
+        names = ", ".join(open_to_all)
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            tr(
+                f"Permissions-Policy가 {names} 기능을 모든 출처(*)에 허용합니다.",
+                f"Permissions-Policy allows {names} for every origin (*).",
+            ),
+            seen,
+        )
+    return make_finding(
+        check_id,
+        Status.PASS,
+        tr(
+            f"Permissions-Policy로 기능 {len(features)}개의 사용 범위를 정했습니다.",
+            f"Permissions-Policy sets the allowed use of {len(features)} "
+            f"{'feature' if len(features) == 1 else 'features'}.",
+        ),
+        seen,
+    )
+
+
+# --- HDR-08 Cross-Origin-Opener-Policy -----------------------------------------------
+
+COOP = "cross-origin-opener-policy"
+COOP_REPORT_ONLY = "cross-origin-opener-policy-report-only"
+_ISOLATING_COOP = {"same-origin", "same-origin-allow-popups", "noopener-allow-popups"}
+
+
+def coop_value(header: str) -> str:
+    """The policy token, without parameters such as ``; report-to="..."``.
+
+    The token is compared as written. Structured field tokens are case-sensitive, and a
+    browser that does not recognise the value falls back to unsafe-none.
+    """
+    return header.split(";", 1)[0].strip()
+
+
+def check_opener_policy(observed: HttpObservation) -> Finding:
+    check_id = "HDR-08"
+    page = page_of(observed)
+    if page is None:
+        return make_finding(check_id, Status.UNKNOWN, no_https_summary(observed))
+
+    values = page.values(COOP)
+    report_only = page.values(COOP_REPORT_ONLY)
+    seen: dict[str, Any] = {"header": values or None, "report_only": report_only or None}
+    if not values:
+        if report_only:
+            return _missing(
+                check_id,
+                page,
+                tr(
+                    "Cross-Origin-Opener-Policy-Report-Only만 있습니다. "
+                    "보고만 하고 창을 분리하지는 않습니다.",
+                    "Only Cross-Origin-Opener-Policy-Report-Only is present. "
+                    "It only reports and does not separate windows.",
+                ),
+                seen,
+            )
+        return _missing(
+            check_id,
+            page,
+            tr(
+                "Cross-Origin-Opener-Policy 헤더가 없습니다.",
+                "There is no Cross-Origin-Opener-Policy header.",
+            ),
+            seen,
+        )
+    # A response with several values, or with a value joined by commas, is not a valid
+    # policy, and the browser falls back to unsafe-none.
+    policy = coop_value(values[0]) if len(values) == 1 else None
+    seen["policy"] = policy
+    if policy in _ISOLATING_COOP:
+        return make_finding(
+            check_id,
+            Status.PASS,
+            tr(
+                f"Cross-Origin-Opener-Policy가 {policy}입니다.",
+                f"Cross-Origin-Opener-Policy is {policy}.",
+            ),
+            seen,
+        )
+    if policy == "unsafe-none":
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            tr(
+                "Cross-Origin-Opener-Policy가 unsafe-none이라 다른 출처의 창과 분리되지 않습니다.",
+                "Cross-Origin-Opener-Policy is unsafe-none, so the page is not separated "
+                "from windows of other origins.",
+            ),
+            seen,
+        )
+    return make_finding(
+        check_id,
+        Status.FAIL,
+        tr(
+            f"Cross-Origin-Opener-Policy 값 {quote(', '.join(values))}은 브라우저가 아는 "
+            "정책이 아닙니다.",
+            f"The Cross-Origin-Opener-Policy value {quote(', '.join(values))} "
+            "is not a policy that browsers recognize.",
+        ),
+        seen,
+    )
+
+
+# --- deprecated headers (mentioned in the report, not judged) --------------------------
+
+
+def deprecated_headers(observed: HttpObservation) -> list[str]:
+    """Names of headers on the first page that are deprecated or have been replaced.
+
+    ``X-XSS-Protection: 0`` is left out: it switches the old filter off, which is what
+    current guidance asks for.
+    """
+    exchange = observed.page
+    if exchange is None:
+        return []
+    found: list[str] = []
+    for name in DEPRECATED_HEADERS:
+        values = exchange.values(name)
+        if not values:
+            continue
+        if name == "x-xss-protection" and all(v.split(";", 1)[0].strip() == "0" for v in values):
+            continue
+        found.append(name)
+    return found

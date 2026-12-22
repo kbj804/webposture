@@ -34,16 +34,46 @@ CLASSIC_GROUPS: dict[str, int] = {
     "secp256r1": 0x0017,
     "secp384r1": 0x0018,
 }
-# Hybrid ECDHE-MLKEM groups for TLS 1.3.
+# Hybrid ECDHE-MLKEM groups for TLS 1.3, standardised in RFC 10024. The checks PQC-01 and
+# PQC-02 and the readiness score are about these three.
 HYBRID_GROUPS: dict[str, int] = {
-    "X25519MLKEM768": 0x11EC,  # 4588
+    "X25519MLKEM768": 0x11EC,  # 4588, IANA "Recommended: Y"
     "SecP256r1MLKEM768": 0x11EB,  # 4587
     "SecP384r1MLKEM1024": 0x11ED,  # 4589
 }
+# ML-KEM on its own, without a classical exchange next to it (draft-ietf-tls-mlkem).
+PURE_MLKEM_GROUPS: dict[str, int] = {
+    "MLKEM512": 0x0200,  # 512
+    "MLKEM768": 0x0201,  # 513
+    "MLKEM1024": 0x0202,  # 514
+}
+# Other hybrid groups in the IANA registry. Each comes from an individual draft.
+OTHER_HYBRID_GROUPS: dict[str, int] = {
+    "SecP256r1MLKEM512": 0x11E9,  # 4585
+    "MLKEM512X25519": 0x11EA,  # 4586
+    "curveSM2MLKEM768": 0x11EE,  # 4590
+    "MLKEM1024X448": 0x11EF,  # 4591
+}
+# Pre-standard Kyber hybrids. RFC 10024 obsoletes both, and the registry marks them
+# OBSOLETE ("Recommended: D").
+OBSOLETE_GROUPS: dict[str, int] = {
+    "X25519Kyber768Draft00": 0x6399,  # 25497
+    "SecP256r1Kyber768Draft00": 0x639A,  # 25498
+}
+# Groups that are only listed in the report. They change no verdict and no score.
+INVENTORY_GROUPS: dict[str, int] = {
+    **PURE_MLKEM_GROUPS,
+    **OTHER_HYBRID_GROUPS,
+    **OBSOLETE_GROUPS,
+}
+PROBED_GROUPS: dict[str, int] = {**CLASSIC_GROUPS, **HYBRID_GROUPS, **INVENTORY_GROUPS}
+"""Every group the probe asks about, one ClientHello each."""
+
 DEFAULT_GROUPS: tuple[int, ...] = tuple(CLASSIC_GROUPS.values())
-# Offered when the question is only "do you speak TLS 1.3 at all?": every group above plus
-# the remaining common ones, so that a server with an unusual group list still answers.
-# A server that only has hybrid groups would otherwise look like it has no TLS 1.3.
+# Offered when the question is only "do you speak TLS 1.3 at all?": the hybrid, ML-KEM
+# and classical groups above plus the remaining common ones, so that a server with an
+# unusual group list still answers. A server that only has hybrid groups would otherwise
+# look like it has no TLS 1.3.
 DETECTION_GROUPS: tuple[int, ...] = (
     *HYBRID_GROUPS.values(),
     *CLASSIC_GROUPS.values(),
@@ -51,10 +81,9 @@ DETECTION_GROUPS: tuple[int, ...] = (
     0x0019,  # secp521r1
     0x0100,  # ffdhe2048
     0x0101,  # ffdhe3072
+    *PURE_MLKEM_GROUPS.values(),
 )
-GROUP_NAMES: dict[int, str] = {
-    code: name for name, code in {**CLASSIC_GROUPS, **HYBRID_GROUPS}.items()
-}
+GROUP_NAMES: dict[int, str] = {code: name for name, code in PROBED_GROUPS.items()}
 
 # --- Cipher suites (IANA "TLS Cipher Suites") ----------------------------------------
 

@@ -48,6 +48,8 @@ class Site(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
         self.send_header("Set-Cookie", "sessionid=secret; Secure; HttpOnly; SameSite=Lax")
         self.end_headers()
         self.wfile.write(b"ok")
@@ -97,10 +99,10 @@ def test_full_scan_over_loopback(store: DomainStore, local_site: Authority) -> N
     report = run_scan(verified_target(store), probes=probes)
     status = {finding.id: finding.status for finding in report.findings}
 
-    assert len(report.findings) == 18
+    assert len(report.findings) == 20
     for check_id in ("TLS-01", "TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-07"):
         assert status[check_id] is Status.PASS, (check_id, report.findings)
-    for check_id in ("HDR-01", "HDR-02", "HDR-03", "HDR-04", "HDR-06"):
+    for check_id in ("HDR-01", "HDR-02", "HDR-03", "HDR-04", "HDR-06", "HDR-07", "HDR-08"):
         assert status[check_id] is Status.PASS, check_id
     # Python's http.server announces itself as "BaseHTTP/0.6 Python/3.x": a real finding.
     assert status["HDR-05"] is Status.FAIL

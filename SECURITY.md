@@ -39,7 +39,7 @@ Ownership verification confirms that the scan was started by someone who can edi
 
 ### What it does not block
 
-- It does not confirm who owns the server that the verified name points to. If the domain owner points an A record at someone else's IP address, TLS handshakes and first-page requests are sent to that server (at most 100 per scan, usually about 25). The requests are read-only and the User-Agent identifies webposture.
+- It does not confirm who owns the server that the verified name points to. If the domain owner points an A record at someone else's IP address, TLS handshakes and first-page requests are sent to that server (at most 100 per scan, usually about 30). The requests are read-only and the User-Agent identifies webposture.
 - Subdomains are covered by the verification of the registrable domain. Subdomains that point to external hosting or a CDN can also be scanned. Whether that service allows testing is for the user to confirm.
 - It cannot prevent changes to the code or the environment on the user's machine. With a changed operating system resolver (including `/etc/hosts`), the verified name can lead to a different server.
 - Permission to edit DNS and permission to test are separate. For a company domain, separate approval from the security team may be needed even if you can edit DNS.

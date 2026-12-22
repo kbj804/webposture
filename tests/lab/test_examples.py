@@ -60,6 +60,8 @@ FIXED_BY_EXAMPLES = (
     "HDR-03",
     "HDR-04",
     "HDR-05",
+    "HDR-07",
+    "HDR-08",
 )
 
 
@@ -249,6 +251,8 @@ def test_nginx_examples_fix_the_checks(
             found["nosniff"],
             found["frame_options"],
             found["referrer_policy"],
+            found["permissions_policy"],
+            found["opener_policy"],
             found["server_banner"],
         ]
     )
@@ -407,6 +411,8 @@ def test_apache_examples_fix_the_checks(
             found["nosniff"],
             found["frame_options"],
             found["referrer_policy"],
+            found["permissions_policy"],
+            found["opener_policy"],
             banner,
         ]
     )
@@ -489,6 +495,8 @@ def test_caddy_examples_fix_the_checks(
             found["nosniff"],
             found["frame_options"],
             found["referrer_policy"],
+            found["permissions_policy"],
+            found["opener_policy"],
             *banner,
             'respond "ok"',
         ]

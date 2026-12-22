@@ -43,6 +43,56 @@ MAX_HEADER_VALUE = 8000
 CORS_TEST_ORIGIN = "https://webposture-cors-probe.invalid"
 """``.invalid`` is reserved (RFC 2606), so this origin can never be a real site."""
 
+PRODUCT_HEADERS: tuple[str, ...] = (
+    "server",
+    "x-powered-by",
+    "powered-by",
+    "product",
+    "x-server-powered-by",
+    "x-powered-by-plesk",
+    "x-powered-cms",
+    "x-cf-powered-by",
+    "x-generator",
+    "x-generated-by",
+    "x-framework",
+    "x-cms",
+    "x-content-encoded-by",
+    "x-turbo-charged-by",
+    "liferay-portal",
+)
+"""Headers that name the software behind a site. A version in the value is a leak."""
+
+VERSION_HEADERS: tuple[str, ...] = (
+    "x-aspnet-version",
+    "x-aspnetmvc-version",
+    "x-php-version",
+    "x-joomla-version",
+    "x-umbraco-version",
+    "x-owa-version",
+    "x-cocoon-version",
+    "x-woodpecker-version",
+    "oraclecommercecloud-version",
+    "x-jitsi-release",
+    "x-mod-pagespeed",
+    "x-page-speed",
+)
+"""Headers whose whole value is a version. Being present is the leak.
+
+Both lists are the entries of the OWASP Secure Headers Project's list of headers to
+remove (``ci/headers_remove.json``, as of 2026-11-23) that name a product or carry its
+version. Tracing and cache headers on that list say nothing about versions and are left out.
+"""
+
+DEPRECATED_HEADERS: tuple[str, ...] = (
+    "x-xss-protection",
+    "expect-ct",
+    "public-key-pins",
+    "public-key-pins-report-only",
+    "feature-policy",
+)
+"""Headers that are deprecated or have been replaced. The report mentions them in a note;
+no check judges them."""
+
 KEPT_HEADERS = frozenset(
     {
         "strict-transport-security",
@@ -51,15 +101,17 @@ KEPT_HEADERS = frozenset(
         "x-content-type-options",
         "x-frame-options",
         "referrer-policy",
-        "server",
-        "x-powered-by",
-        "x-aspnet-version",
-        "x-aspnetmvc-version",
+        "permissions-policy",
+        "cross-origin-opener-policy",
+        "cross-origin-opener-policy-report-only",
         "location",
         "content-type",
         "access-control-allow-origin",
         "access-control-allow-credentials",
         "set-cookie",
+        *PRODUCT_HEADERS,
+        *VERSION_HEADERS,
+        *DEPRECATED_HEADERS,
     }
 )
 

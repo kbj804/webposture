@@ -10,7 +10,7 @@ Hybrid group support is found without implementing ML-KEM: offer one group in
 group answers with a HelloRetryRequest naming it; one that does not answers with an
 alert.
 
-A scan makes about twenty of these connections. They all go to one of the addresses the
+A scan makes between twenty and thirty of these connections. They all go to one of the addresses the
 ownership gate checked, and each one is counted against the request budget.
 """
 
@@ -34,6 +34,10 @@ from webposture.probes.tls_wire import (
     DEFAULT_GROUPS,
     DETECTION_GROUPS,
     HYBRID_GROUPS,
+    INVENTORY_GROUPS,
+    OBSOLETE_GROUPS,
+    PROBED_GROUPS,
+    PURE_MLKEM_GROUPS,
     RSA_KEX_SUITES,
     TLS10,
     TLS11,
@@ -96,6 +100,16 @@ class TlsHelloObservation(BaseModel):
     @property
     def hybrid_groups(self) -> dict[str, bool | None]:
         return {name: self.groups.get(name) for name in HYBRID_GROUPS}
+
+    @property
+    def pure_mlkem_supported(self) -> list[str]:
+        """ML-KEM groups without a classical exchange that the server accepts."""
+        return [name for name in PURE_MLKEM_GROUPS if self.groups.get(name)]
+
+    @property
+    def obsolete_supported(self) -> list[str]:
+        """Pre-standard Kyber groups that the server still accepts."""
+        return [name for name in OBSOLETE_GROUPS if self.groups.get(name)]
 
     @classmethod
     def from_observation(cls, observation: Observation) -> TlsHelloObservation:
@@ -329,16 +343,16 @@ class TlsHelloProbe:
 
     def _groups(self, run: _Run) -> None:
         groups = run.observed.groups
-        every = {**CLASSIC_GROUPS, **HYBRID_GROUPS}
         tls13 = run.observed.versions.get("TLS 1.3")
         if tls13 is False:
-            # Named groups for key shares, hybrid ones included, only exist in TLS 1.3.
+            # Named groups for key shares, post-quantum ones included, only exist in TLS 1.3.
             groups.update(dict.fromkeys(HYBRID_GROUPS, False))
+            groups.update(dict.fromkeys(INVENTORY_GROUPS, False))
             return
         if not (tls13 and run.observed.retry_works):
-            groups.update(dict.fromkeys(every, None))
+            groups.update(dict.fromkeys(PROBED_GROUPS, None))
             return
-        for name, code in every.items():
+        for name, code in PROBED_GROUPS.items():
             answer = run.hello(
                 tr(f"그룹 {name}만", f"group {name} only"),
                 version=TLS13,
@@ -354,7 +368,7 @@ class TlsHelloProbe:
             return
         # Hybrid first, then classic: the order current browsers send.
         offered = [*hybrids, *CLASSIC_GROUPS]
-        every = {**CLASSIC_GROUPS, **HYBRID_GROUPS}
+        every = PROBED_GROUPS
         answer = run.hello(
             tr("하이브리드와 기존 그룹 함께", "hybrid and classic groups together"),
             version=TLS13,
@@ -394,6 +408,13 @@ class TlsHelloProbe:
             run.observed.control_failed = True
             for withdraw in run.closed_evidence:
                 withdraw()
+            if run.observed.versions.get("TLS 1.3") is None:
+                # "No TLS 1.3" was read from a dropped connection and is now unknown, so
+                # "no group" that followed from it is unknown too.
+                groups = run.observed.groups
+                for name in PROBED_GROUPS:
+                    if groups.get(name) is not True:
+                        groups[name] = None
 
     @staticmethod
     def _set(

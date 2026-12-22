@@ -21,7 +21,13 @@ from webposture import USER_AGENT
 from webposture.checks import quote
 from webposture.i18n import Language, get_language, localize, tr
 from webposture.models import Finding, Report, Severity, Status, severity_label, status_label
-from webposture.probes.tls_wire import CLASSIC_GROUPS, HYBRID_GROUPS
+from webposture.probes.tls_wire import (
+    CLASSIC_GROUPS,
+    HYBRID_GROUPS,
+    OBSOLETE_GROUPS,
+    OTHER_HYBRID_GROUPS,
+    PURE_MLKEM_GROUPS,
+)
 from webposture.report.remediation import Example, get_remediation
 from webposture.scoring.pqc_score import MAX_CERT_LIFETIME_DAYS, WEIGHTS
 
@@ -157,6 +163,50 @@ def group_lines(report: Report) -> dict[str, str]:
     return {"hybrid": names(HYBRID_GROUPS), "classic": names(CLASSIC_GROUPS)}
 
 
+IANA_RECOMMENDED_GROUP = "X25519MLKEM768"
+"""The one post-quantum group the IANA registry marks "Recommended: Y" (RFC 10024)."""
+
+
+def group_kind(name: str) -> str:
+    """What family a key exchange group belongs to, as shown in the group table."""
+    if name == IANA_RECOMMENDED_GROUP:
+        return tr("하이브리드, RFC 10024 (IANA 권장)", "Hybrid, RFC 10024 (IANA recommended)")
+    if name in HYBRID_GROUPS:
+        return tr("하이브리드, RFC 10024", "Hybrid, RFC 10024")
+    if name in PURE_MLKEM_GROUPS:
+        return tr("ML-KEM 단독, IETF 초안", "ML-KEM alone, IETF draft")
+    if name in OTHER_HYBRID_GROUPS:
+        return tr("하이브리드, 개인 초안", "Hybrid, individual draft")
+    if name in OBSOLETE_GROUPS:
+        return tr("폐기된 초안", "Obsolete draft")
+    return tr("기존 방식", "Classical")
+
+
+def group_rows(report: Report) -> list[tuple[str, int, str, str]]:
+    """``(group, code point, kind, supported)`` for every group the probe asked about.
+
+    Post-quantum groups come first, in the order the readiness checks care about them.
+    A group that is missing from the report (an older probe, or no TLS answer) is shown
+    as not checked, never as unsupported.
+    """
+    answers = {
+        True: tr("지원", "Yes"),
+        False: tr("미지원", "No"),
+        None: tr("확인 불가", "Not checked"),
+    }
+    ordered = {
+        **HYBRID_GROUPS,
+        **PURE_MLKEM_GROUPS,
+        **OTHER_HYBRID_GROUPS,
+        **OBSOLETE_GROUPS,
+        **CLASSIC_GROUPS,
+    }
+    return [
+        (name, code, group_kind(name), answers[report.tls_groups.get(name)])
+        for name, code in ordered.items()
+    ]
+
+
 @cache
 def _timeline(language: Language) -> dict[str, Any]:
     text = resources.files("webposture.standards").joinpath("pqc_timeline.yaml").read_text("utf-8")
@@ -203,6 +253,7 @@ def render_markdown(report: Report) -> str:
         "pqc_line": pqc_line(report),
         "score_rows": score_rows(report),
         "groups": group_lines(report),
+        "group_rows": group_rows(report),
         "timeline": timeline(),
         "counts": summary_counts(report),
         "fail_breakdown": fail_breakdown(report),

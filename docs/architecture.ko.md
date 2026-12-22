@@ -57,6 +57,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 
 - `tls_hello`는 직접 구성한 ClientHello를 전송하고 서버의 첫 응답(ServerHello, HelloRetryRequest, alert)만 읽은 뒤 연결을 종료합니다. 핸드셰이크를 완료하지 않으므로 사용자 컴퓨터의 OpenSSL이 지원하는 기능에 영향을 받지 않습니다. 바이트를 구성하고 해석하는 코드는 `probes/tls_wire.py`에 있습니다.
 - 하이브리드 그룹은 `supported_groups`에 그룹 하나, 빈 `key_share`를 넣어 전송하고 HelloRetryRequest가 해당 그룹을 선택하는지로 판단합니다.
+- 같은 질문을 `tls_wire.PROBED_GROUPS`의 모든 양자내성 그룹에 대해 보냅니다. PQC-01, PQC-02와 점수에는 RFC 10024의 그룹 세 개(`HYBRID_GROUPS`)만 반영합니다. 나머지(`INVENTORY_GROUPS`: ML-KEM 단독, 개인 초안의 하이브리드, 폐기된 Kyber 초안)는 리포트에 표로 제시할 뿐 판정에 쓰지 않습니다.
 - 응답은 세 가지로 분류합니다. 허용, 명시적 거절(alert 또는 연결 종료), 알 수 없음(시간 초과, TLS가 아닌 응답)입니다. 알 수 없음은 판정에서 점검 불가가 됩니다.
 - 연결 종료로 얻은 "거절"이 하나라도 있으면 마지막에 대조 확인을 수행합니다. 처음에 응답을 받았던 ClientHello를 다시 전송하여 응답이 없으면 접속 제한이 적용된 것으로 보고, 해당 판정을 모두 알 수 없음으로 처리합니다.
 - `tls_cert`는 일반적인 핸드셰이크로 인증서를 검증합니다. 신뢰 목록은 `certifi`의 Mozilla 루트 목록입니다. 검증에 실패하면 검증 없는 핸드셰이크로 인증서만 읽습니다.
@@ -75,7 +76,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 
 | 파일 | 내용 |
 | --- | --- |
-| `checks.yaml` | 18개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
+| `checks.yaml` | 20개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
 | `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. 확인 근거를 주석에 기록 |
 | `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
 | `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |

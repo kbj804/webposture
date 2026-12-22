@@ -35,11 +35,38 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
     "HDR-04": headers.check_referrer_policy,
     "HDR-05": headers.check_server_banner,
     "HDR-06": headers.check_cors,
+    "HDR-07": headers.check_permissions_policy,
+    "HDR-08": headers.check_opener_policy,
     "CKY-01": cookies.check_secure,
     "CKY-02": cookies.check_http_only,
     "CKY-03": cookies.check_same_site,
 }
 TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "PQC-01", "PQC-02")
+
+
+_HEADER_DISPLAY = {
+    "x-xss-protection": "X-XSS-Protection",
+    "expect-ct": "Expect-CT",
+    "public-key-pins": "Public-Key-Pins",
+    "public-key-pins-report-only": "Public-Key-Pins-Report-Only",
+    "feature-policy": "Feature-Policy",
+}
+
+
+def _deprecated_advice(name: str) -> str:
+    """What to do about one deprecated header."""
+    shown = _HEADER_DISPLAY[name]
+    if name == "x-xss-protection":
+        return tr(
+            f"{shown}의 역할은 Content-Security-Policy가 대신합니다.",
+            f"Content-Security-Policy takes the place of {shown}.",
+        )
+    if name == "feature-policy":
+        return tr(
+            f"{shown}는 Permissions-Policy로 대체되었습니다.",
+            f"{shown} was replaced by Permissions-Policy.",
+        )
+    return tr(f"{shown}는 삭제해도 됩니다.", f"{shown} can be removed.")
 
 
 class ScanFailedError(Exception):
@@ -149,6 +176,18 @@ def notes_for(
                 "TLS settings may come from the CDN configuration, not the origin server.",
             )
         )
+    deprecated = headers.deprecated_headers(http)
+    if deprecated:
+        names = ", ".join(_HEADER_DISPLAY[name] for name in deprecated)
+        advice = " ".join(_deprecated_advice(name) for name in deprecated)
+        notes.append(
+            tr(
+                f"폐기되었거나 다른 헤더로 대체된 응답 헤더가 있습니다: {names}. "
+                f"판정에는 반영하지 않습니다. {advice}",
+                f"Some response headers are deprecated or have been replaced: {names}. "
+                f"They do not affect the verdicts. {advice}",
+            )
+        )
     if hello.control_failed:
         notes.append(
             tr(
@@ -158,6 +197,21 @@ def notes_for(
                 "During the scan the server stopped answering TLS requests. "
                 "A rate limit may have been reached. Verdicts that rested on a closed "
                 'connection cannot be trusted and were marked "Could not check".',
+            )
+        )
+    if hello.obsolete_supported:
+        names = ", ".join(hello.obsolete_supported)
+        notes.append(
+            tr(
+                f"서버가 폐기된 초안 키 교환 그룹({names})을 아직 허용합니다. "
+                "표준화 이전의 Kyber를 사용하는 그룹으로, RFC 10024가 이 그룹을 폐기했고 "
+                "IANA 등록부도 폐기(OBSOLETE)로 표시합니다. 판정과 점수에는 반영하지 않습니다. "
+                "TLS 라이브러리나 CDN의 그룹 설정에서 제거할 수 있는지 확인하십시오.",
+                f"The server still accepts obsolete draft key exchange groups ({names}). "
+                "They use Kyber as it was before standardization. RFC 10024 obsoletes them, "
+                "and the IANA registry marks them OBSOLETE. They do not affect the "
+                "verdicts or the score. Check whether they can be removed from the group "
+                "settings of the TLS library or the CDN.",
             )
         )
     if readiness is None:
@@ -239,7 +293,7 @@ def run_scan(
         pqc_score=readiness.points if readiness else None,
         pqc_grade=readiness.grade.value if readiness else None,
         pqc_breakdown=readiness.breakdown if readiness else {},
-        tls_groups=hello.groups,
+        tls_groups=pqc.reported_groups(hello, cert),
         tls_preferred_group=hello.preferred_group,
         certificate_signature=cert.signature_algorithm,
         certificate_lifetime_days=cert.lifetime_days,

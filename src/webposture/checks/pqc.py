@@ -1,4 +1,11 @@
-"""Checks PQC-01 and PQC-02: hybrid post-quantum key exchange, support and preference."""
+"""Checks PQC-01 and PQC-02: hybrid post-quantum key exchange, support and preference.
+
+"Hybrid" here means the three ECDHE-MLKEM groups of RFC 10024. The probe also asks about
+ML-KEM on its own, hybrids from individual drafts and the obsolete Kyber drafts. Those are
+listed in the report and mentioned in the summary, and they decide nothing: browsers
+offer the RFC 10024 groups, so a server without them gets no post-quantum key exchange
+with a browser.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +29,40 @@ def no_answer() -> str:
 def _classic_supported(hello: TlsHelloObservation) -> str:
     names = [name for name in CLASSIC_GROUPS if hello.groups.get(name)]
     return ", ".join(names) if names else tr("없음", "none")
+
+
+def inventory_remarks(hello: TlsHelloObservation) -> str:
+    """Sentences about groups outside RFC 10024. They explain, and change no verdict."""
+    remarks = ""
+    pure = hello.pure_mlkem_supported
+    if pure:
+        names = ", ".join(pure)
+        remarks += tr(
+            f" 기존 방식과 결합하지 않은 ML-KEM 그룹({names})도 허용합니다.",
+            f" ML-KEM groups without a classical exchange ({names}) are also accepted.",
+        )
+    obsolete = hello.obsolete_supported
+    if obsolete:
+        names = ", ".join(obsolete)
+        remarks += tr(
+            f" 폐기된 초안 그룹({names})을 아직 허용합니다.",
+            f" Obsolete draft groups ({names}) are still accepted.",
+        )
+    return remarks
+
+
+def reported_groups(
+    hello: TlsHelloObservation, cert: CertObservation | None = None
+) -> dict[str, bool | None]:
+    """Group answers as the report shows them.
+
+    When only the ordinary handshake saw TLS 1.3, the hello test never asked about groups.
+    Its "no" for the post-quantum groups then only repeats "no TLS 1.3", which the
+    handshake contradicts, so those answers are shown as unknown.
+    """
+    if hello.versions.get("TLS 1.3") is not True and supports_tls13(hello, cert):
+        return {name: (True if value else None) for name, value in hello.groups.items()}
+    return dict(hello.groups)
 
 
 def hybrid_supported(
@@ -52,7 +93,7 @@ def check_hybrid_support(
     if hello.error:
         return make_finding(check_id, Status.UNKNOWN, no_tls_summary(hello))
 
-    seen = {"groups": hello.groups, "tls13": supports_tls13(hello, cert)}
+    seen = {"groups": reported_groups(hello, cert), "tls13": supports_tls13(hello, cert)}
     supported = hybrid_supported(hello, cert)
     if supported:
         names = ", ".join(name for name, ok in hello.hybrid_groups.items() if ok)
@@ -62,7 +103,8 @@ def check_hybrid_support(
             tr(
                 f"하이브리드 그룹을 지원합니다: {names}.",
                 f"Hybrid groups are supported: {names}.",
-            ),
+            )
+            + inventory_remarks(hello),
             seen,
         )
     if supported is None:
@@ -85,7 +127,8 @@ def check_hybrid_support(
             f"지원하는 기존 그룹: {_classic_supported(hello)}.",
             "No hybrid group is supported. "
             f"Supported classical groups: {_classic_supported(hello)}.",
-        ),
+        )
+        + inventory_remarks(hello),
         seen,
     )
 

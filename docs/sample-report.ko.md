@@ -8,7 +8,7 @@
 - 점검 일시: 2027-01-04 10:45 (KST)
 - 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)
 - 양자내성 준비도: 40점 (D 등급)
-- 도구: webposture 0.2.0 (점검 기준 0.2)
+- 도구: webposture 0.3.0 (점검 기준 0.3)
 
 > 자동 점검 도구로 수행한 자가 점검 결과입니다. 인증 심사를 대체하지 않으며, 자동 점검으로 확인할 수 없는 문제가 있을 수 있습니다.
 
@@ -16,10 +16,12 @@
 
 | 판정 | 항목 수 |
 | --- | --- |
-| 취약 | 9 (상 1, 중 5, 하 3) |
+| 취약 | 11 (상 1, 중 5, 하 5) |
 | 양호 | 8 |
 | 점검 불가 | 0 |
 | 해당 없음 | 1 |
+
+- 폐기되었거나 다른 헤더로 대체된 응답 헤더가 있습니다: X-XSS-Protection. 판정에는 반영하지 않습니다. X-XSS-Protection의 역할은 Content-Security-Policy가 대신합니다.
 
 ### 우선 조치 항목
 
@@ -47,6 +49,8 @@
 | HDR-04 | 리퍼러 정책 | 취약 | 하 | Referrer-Policy 헤더가 없어서 브라우저 기본값에 맡겨져 있습니다. | IL (관련) | 2.10.3 |
 | HDR-05 | 서버 정보 노출 | 취약 | 하 | 응답 헤더에 버전이 노출됩니다: `server: nginx/1.24.0`. | IL | 2.10.3 |
 | HDR-06 | CORS | 양호 | 중 | 다른 출처의 요청에 Access-Control-Allow-Origin을 반환하지 않습니다. |  | 2.10.3 |
+| HDR-07 | 브라우저 기능 권한 정책 | 취약 | 하 | Permissions-Policy 헤더가 없습니다. |  | 2.10.3 |
+| HDR-08 | 교차 출처 창 분리 | 취약 | 하 | Cross-Origin-Opener-Policy 헤더가 없습니다. |  | 2.10.3 |
 | CKY-01 | 쿠키 Secure | 취약 | 중 | Secure 속성이 없는 쿠키가 있습니다: `lang`. | SN (관련) | 2.10.3 |
 | CKY-02 | 쿠키 HttpOnly | 양호 | 중 | 세션 쿠키로 보이는 쿠키(`sessionid`)에 HttpOnly 속성이 있습니다. | CC (관련) | 2.10.3 |
 | CKY-03 | 쿠키 SameSite | 취약 | 하 | SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: `sessionid`(SameSite 없음). | CC (관련) | 2.10.3 |
@@ -75,6 +79,28 @@
 - 인증서 유효기간: 90일
 
 키 교환에 60점을 배정합니다. 암호문을 수집해 두었다가 이후 양자컴퓨터로 해독하는 공격은 키 교환을 대상으로 하기 때문입니다. 하이브리드 키 교환을 지원하지 않으면 최고 50점이므로 C 등급을 넘지 못합니다. 인증서 유효기간은 자동 갱신 여부를 추정하는 간접 지표입니다.
+
+### 키 교환 그룹
+
+그룹마다 TLS 1.3 ClientHello를 한 번씩 전송하여 지원 여부를 확인합니다. 서버가 TLS 1.3을 허용하지 않으면 양자내성 그룹을 쓸 수 없으므로 그룹별 확인은 수행하지 않습니다. PQC-01과 점수에는 브라우저가 제안하는 RFC 10024의 하이브리드 그룹 세 개만 반영합니다. 나머지 양자내성 그룹은 참고용이며 판정을 바꾸지 않습니다. 코드포인트는 IANA "TLS Supported Groups" 등록부의 십진수 값입니다.
+
+| 그룹 | 코드포인트 | 종류 | 지원 여부 |
+| --- | --- | --- | --- |
+| `X25519MLKEM768` | 4588 | 하이브리드, RFC 10024 (IANA 권장) | 미지원 |
+| `SecP256r1MLKEM768` | 4587 | 하이브리드, RFC 10024 | 미지원 |
+| `SecP384r1MLKEM1024` | 4589 | 하이브리드, RFC 10024 | 미지원 |
+| `MLKEM512` | 512 | ML-KEM 단독, IETF 초안 | 미지원 |
+| `MLKEM768` | 513 | ML-KEM 단독, IETF 초안 | 미지원 |
+| `MLKEM1024` | 514 | ML-KEM 단독, IETF 초안 | 미지원 |
+| `SecP256r1MLKEM512` | 4585 | 하이브리드, 개인 초안 | 미지원 |
+| `MLKEM512X25519` | 4586 | 하이브리드, 개인 초안 | 미지원 |
+| `curveSM2MLKEM768` | 4590 | 하이브리드, 개인 초안 | 미지원 |
+| `MLKEM1024X448` | 4591 | 하이브리드, 개인 초안 | 미지원 |
+| `X25519Kyber768Draft00` | 25497 | 폐기된 초안 | 미지원 |
+| `SecP256r1Kyber768Draft00` | 25498 | 폐기된 초안 | 미지원 |
+| `x25519` | 29 | 기존 방식 | 지원 |
+| `secp256r1` | 23 | 기존 방식 | 지원 |
+| `secp384r1` | 24 | 기존 방식 | 지원 |
 
 ### 전환 일정
 
@@ -294,6 +320,54 @@ reverse_proxy localhost:8080 {
 
 nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠집니다. X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실합니다. 예를 들어 PHP는 expose_php = Off입니다.
 
+### [HDR-07] 브라우저 기능 권한 정책
+
+Permissions-Policy 헤더로 사이트가 쓰지 않는 브라우저 기능을 끄십시오. 쓰는 기능은 허용할 출처만 적으십시오.
+
+nginx:
+
+```nginx
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+```
+
+Apache:
+
+```apache
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+```
+
+Caddy:
+
+```caddyfile
+header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+```
+
+빈 괄호 ()는 그 기능을 어디에서도 쓰지 못하게 한다는 뜻입니다. 사이트가 직접 쓰는 기능은 geolocation=(self)처럼 적으십시오. 이전 이름인 Feature-Policy는 문법이 달라서 값을 그대로 옮기면 브라우저가 무시합니다.
+
+### [HDR-08] 교차 출처 창 분리
+
+Cross-Origin-Opener-Policy 헤더를 넣어 다른 출처의 창이 이 페이지의 창을 참조하지 못하게 하십시오.
+
+nginx:
+
+```nginx
+add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+```
+
+Apache:
+
+```apache
+Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+```
+
+Caddy:
+
+```caddyfile
+header Cross-Origin-Opener-Policy "same-origin-allow-popups"
+```
+
+same-origin-allow-popups는 이 페이지가 연 팝업과의 연결은 유지합니다. 팝업으로 여는 결제 창이나 로그인 창이 없다면 same-origin이 더 엄격합니다. 반대로 이 페이지가 다른 사이트의 팝업으로 열려서 window.opener로 결과를 돌려주는 페이지라면 적용 전에 동작을 확인하십시오.
+
 ### [CKY-03] 쿠키 SameSite
 
 쿠키에 SameSite=Lax나 SameSite=Strict를 넣으십시오.
@@ -311,7 +385,7 @@ nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버�
 
 ### 전송한 요청
 
-HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 User-Agent `webposture/0.2.0 (+https://github.com/kbj804/webposture)`로 찾을 수 있습니다.
+HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 User-Agent `webposture/0.3.0 (+https://github.com/kbj804/webposture)`로 찾을 수 있습니다.
 
 | 순서 | 요청 | 접속한 주소 | 결과 |
 | --- | --- | --- | --- |
@@ -325,8 +399,21 @@ HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않�
 | 8 | TLS `www.example.com:443 ClientHello (약한 스위트만, TLS 1.2)` | `93.184.216.34` | alert handshake_failure |
 | 9 | TLS `www.example.com:443 ClientHello (RSA 키 교환 스위트만)` | `93.184.216.34` | ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256) |
 | 10 | TLS `www.example.com:443 ClientHello (그룹 x25519만)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519) |
-| 11 | TLS `www.example.com:443 ClientHello (그룹 X25519MLKEM768만)` | `93.184.216.34` | alert handshake_failure |
-| 12 | TLS `www.example.com:443 핸드셰이크 (인증서 검증)` | `93.184.216.34` | 성공 (TLSv1.3) |
+| 11 | TLS `www.example.com:443 ClientHello (그룹 secp256r1만)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp256r1) |
+| 12 | TLS `www.example.com:443 ClientHello (그룹 secp384r1만)` | `93.184.216.34` | HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp384r1) |
+| 13 | TLS `www.example.com:443 ClientHello (그룹 X25519MLKEM768만)` | `93.184.216.34` | alert handshake_failure |
+| 14 | TLS `www.example.com:443 ClientHello (그룹 SecP256r1MLKEM768만)` | `93.184.216.34` | alert handshake_failure |
+| 15 | TLS `www.example.com:443 ClientHello (그룹 SecP384r1MLKEM1024만)` | `93.184.216.34` | alert handshake_failure |
+| 16 | TLS `www.example.com:443 ClientHello (그룹 MLKEM512만)` | `93.184.216.34` | alert handshake_failure |
+| 17 | TLS `www.example.com:443 ClientHello (그룹 MLKEM768만)` | `93.184.216.34` | alert handshake_failure |
+| 18 | TLS `www.example.com:443 ClientHello (그룹 MLKEM1024만)` | `93.184.216.34` | alert handshake_failure |
+| 19 | TLS `www.example.com:443 ClientHello (그룹 SecP256r1MLKEM512만)` | `93.184.216.34` | alert handshake_failure |
+| 20 | TLS `www.example.com:443 ClientHello (그룹 MLKEM512X25519만)` | `93.184.216.34` | alert handshake_failure |
+| 21 | TLS `www.example.com:443 ClientHello (그룹 curveSM2MLKEM768만)` | `93.184.216.34` | alert handshake_failure |
+| 22 | TLS `www.example.com:443 ClientHello (그룹 MLKEM1024X448만)` | `93.184.216.34` | alert handshake_failure |
+| 23 | TLS `www.example.com:443 ClientHello (그룹 X25519Kyber768Draft00만)` | `93.184.216.34` | alert handshake_failure |
+| 24 | TLS `www.example.com:443 ClientHello (그룹 SecP256r1Kyber768Draft00만)` | `93.184.216.34` | alert handshake_failure |
+| 25 | TLS `www.example.com:443 핸드셰이크 (인증서 검증)` | `93.184.216.34` | 성공 (TLSv1.3) |
 
 ### 점검 방법과 한계
 
@@ -343,7 +430,7 @@ HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않�
 
 ### 기준
 
-- 판정 기준과 기준 매핑은 webposture의 `checks.yaml` 0.2 버전입니다. KISA 항목 코드는 2026년 상세가이드 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했습니다. 점검 항목과 기준 항목의 대응은 webposture의 해석입니다. 제출 자료에 인용하기 전에 원문의 판단 기준을 확인하십시오.
+- 판정 기준과 기준 매핑은 webposture의 `checks.yaml` 0.3 버전입니다. KISA 항목 코드는 2026년 상세가이드 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했습니다. 점검 항목과 기준 항목의 대응은 webposture의 해석입니다. 제출 자료에 인용하기 전에 원문의 판단 기준을 확인하십시오.
 - KISA 열은 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」의 웹 항목 코드입니다. "(관련)"은 해당 항목의 판정 기준은 아니지만 같은 위험을 줄이는 설정임을 뜻합니다. 이 리포트에 사용된 코드: SN 데이터 평문 전송, XS 크로스사이트 스크립트, IL 정보 누출, CC 쿠키 변조.
 - ISMS-P 열은 인증기준 번호입니다. 이 대응은 webposture의 해석이며 심사 판단을 대체하지 않습니다. 이 리포트에 사용된 번호: 2.7.1 암호정책 적용, 2.7.2 암호키 관리, 2.10.3 공개서버 보안.
 - 중요도(상, 중, 하)는 webposture가 정한 값입니다.

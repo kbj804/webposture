@@ -9,8 +9,14 @@ from conftest import exchange, page
 
 from webposture.checks import cookies, headers, quote, tls
 from webposture.checks.cookies import parse_set_cookie
-from webposture.checks.headers import effective_referrer_policy, parse_csp, script_weakness
-from webposture.checks.tls import parse_hsts
+from webposture.checks.headers import (
+    deprecated_headers,
+    effective_referrer_policy,
+    parse_csp,
+    parse_permissions_policy,
+    script_weakness,
+)
+from webposture.checks.tls import parse_hsts, preload_ready
 from webposture.models import Status
 from webposture.probes.http import CORS_TEST_ORIGIN, HttpObservation
 from webposture.scan import HTTP_CHECKS, evaluate_http
@@ -80,6 +86,35 @@ def test_hsts_missing() -> None:
     # An error page proves nothing about the normal pages.
     assert tls.check_hsts(page(status=503)).status is UNKNOWN
     assert tls.check_hsts(HttpObservation(host="example.com", secure_error="x")).status is UNKNOWN
+
+
+def test_hsts_summary_says_where_the_header_stands_for_preloading() -> None:
+    def summary(value: str) -> tuple[str, bool]:
+        finding = tls.check_hsts(page([("strict-transport-security", value)]))
+        assert finding.status is PASS
+        return finding.summary, finding.observed["preload_ready"]
+
+    text, ready = summary("max-age=63072000; includeSubDomains; preload")
+    assert ready and "HSTS preload 목록이 헤더에 요구하는 조건을 갖추었습니다" in text
+    assert "등록되었는지는 확인하지 않았습니다" in text
+
+    # The directive alone does not make a domain eligible. The verdict stays a pass.
+    text, ready = summary("max-age=15552000; preload")
+    assert not ready
+    assert "다음이 빠져 있습니다: 1년 이상의 max-age, includeSubDomains." in text
+    text, ready = summary("max-age=31536000; preload")
+    assert not ready and "다음이 빠져 있습니다: includeSubDomains." in text
+
+    text, ready = summary("max-age=31536000; includeSubDomains")
+    assert not ready and text.endswith("includeSubDomains가 설정되어 있습니다.")
+    text, ready = summary("max-age=31536000")
+    assert not ready and "preload" not in text and "includeSubDomains" not in text
+
+
+def test_preload_ready_needs_all_three() -> None:
+    assert preload_ready(parse_hsts("max-age=31536000; includeSubDomains; preload"))
+    assert not preload_ready(parse_hsts("max-age=31535999; includeSubDomains; preload"))
+    assert not preload_ready(parse_hsts("includeSubDomains; preload"))
 
 
 def test_hsts_on_an_earlier_redirect_counts() -> None:
@@ -253,6 +288,161 @@ def test_server_banner(headers_: Headers, expected: Status) -> None:
 def test_server_banner_is_judged_even_on_an_error_page() -> None:
     finding = headers.check_server_banner(page([("server", "nginx/1.18.0")], status=404))
     assert finding.status is FAIL
+
+
+@pytest.mark.parametrize(
+    ("headers_", "expected"),
+    [
+        # Names from the OWASP Secure Headers Project's list of headers to remove.
+        ([("x-generator", "Drupal 10 (https://www.drupal.org)")], PASS),
+        ([("x-generator", "WordPress 6.4.2")], FAIL),
+        ([("x-powered-cms", "Bitrix Site Manager")], PASS),
+        ([("x-powered-by-plesk", "PleskLin")], PASS),
+        ([("liferay-portal", "Liferay Community Edition Portal 7.4.3")], FAIL),
+        ([("x-php-version", "8")], FAIL),
+        ([("x-joomla-version", "4.2.9")], FAIL),
+        ([("x-mod-pagespeed", "1.13.35.2-0")], FAIL),
+        ([("x-mod-pagespeed", "")], PASS),
+    ],
+)
+def test_server_banner_reads_other_product_headers(headers_: Headers, expected: Status) -> None:
+    assert headers.check_server_banner(page(headers_)).status is expected
+
+
+# --- HDR-07 ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("headers_", "expected"),
+    [
+        ([("permissions-policy", "camera=(), microphone=(), geolocation=()")], PASS),
+        ([("permissions-policy", "geolocation=(self), camera=()")], PASS),
+        ([("permissions-policy", 'geolocation=(self "https://maps.example.com")')], PASS),
+        ([("permissions-policy", "camera=()"), ("permissions-policy", "usb=()")], PASS),
+        ([("permissions-policy", 'camera=();report-to="main", usb=()')], PASS),
+        # A feature that reaches no device may be open to everyone.
+        ([("permissions-policy", "fullscreen=*, camera=()")], PASS),
+        # A comma or an equals sign inside a quoted origin is not a new member.
+        ([("permissions-policy", 'geolocation=(self "https://a.example/?x=1,camera=*")')], PASS),
+        ([], FAIL),
+        # The old header alone, or the old syntax under the new name: browsers apply neither.
+        ([("feature-policy", "camera 'none'; microphone 'none'")], FAIL),
+        ([("permissions-policy", "camera 'none'; microphone 'none'")], FAIL),
+        ([("permissions-policy", "")], FAIL),
+        # Not a valid dictionary, so a browser ignores the whole header.
+        ([("permissions-policy", "camera=();microphone=()")], FAIL),
+        ([("permissions-policy", "camera=(),")], FAIL),
+        ([("permissions-policy", "Camera=()")], FAIL),
+        ([("permissions-policy", "camera=(self")], FAIL),
+        ([("permissions-policy", "camera=<junk>")], FAIL),
+        # A bare name is a boolean, not an allowlist.
+        ([("permissions-policy", "camera")], FAIL),
+        # Open to every origin, however it is written.
+        ([("permissions-policy", "camera=*, microphone=()")], FAIL),
+        ([("permissions-policy", "geolocation=*")], FAIL),
+        ([("permissions-policy", "camera=(*)")], FAIL),
+        ([("permissions-policy", "camera=(self *)")], FAIL),
+        ([("permissions-policy", 'camera=*;report-to="main"')], FAIL),
+        # The last occurrence of a feature wins, across header lines too.
+        ([("permissions-policy", "camera=(), camera=*")], FAIL),
+        ([("permissions-policy", "camera=()"), ("permissions-policy", "camera=*")], FAIL),
+        ([("permissions-policy", "camera=*, camera=()")], PASS),
+    ],
+)
+def test_permissions_policy(headers_: Headers, expected: Status) -> None:
+    assert headers.check_permissions_policy(page(headers_)).status is expected
+
+
+def test_permissions_policy_summaries() -> None:
+    wide = headers.check_permissions_policy(
+        page([("permissions-policy", "camera=*, microphone=*, fullscreen=*")])
+    )
+    assert "camera, microphone 기능을 모든 출처(*)에 허용합니다" in wide.summary
+    assert wide.observed["open_to_all"] == ["camera", "microphone"]
+    old = headers.check_permissions_policy(page([("feature-policy", "camera 'none'")]))
+    assert "Feature-Policy 헤더만 있습니다" in old.summary
+    good = headers.check_permissions_policy(page([("permissions-policy", "camera=(), usb=()")]))
+    assert "기능 2개" in good.summary
+    broken = headers.check_permissions_policy(page([("permissions-policy", "camera 'none'")]))
+    assert "브라우저가 헤더 전체를 무시합니다" in broken.summary
+
+
+def test_parse_permissions_policy() -> None:
+    assert parse_permissions_policy(["camera=(), geolocation=(self)", "usb=()"]) == {
+        "camera": "()",
+        "geolocation": "(self)",
+        "usb": "()",
+    }
+    assert parse_permissions_policy(["camera=(), camera=*"]) == {"camera": "*"}
+    assert parse_permissions_policy(['a=(self "https://x.example/?q=1,b=*")']) == {
+        "a": '(self "https://x.example/?q=1,b=*")'
+    }
+    assert parse_permissions_policy(["camera=(self;x=1 *)"]) == {"camera": "*"}
+    for invalid in (
+        "camera 'none'; microphone 'none'",
+        "camera=() usb=()",
+        "camera=((self))",
+        "Camera=()",
+        "",
+    ):
+        assert parse_permissions_policy([invalid]) is None, invalid
+
+
+def test_missing_permissions_policy_on_an_error_page_is_unknown() -> None:
+    finding = headers.check_permissions_policy(page([], status=403))
+    assert finding.status is UNKNOWN
+
+
+# --- HDR-08 ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("headers_", "expected"),
+    [
+        ([("cross-origin-opener-policy", "same-origin")], PASS),
+        ([("cross-origin-opener-policy", "same-origin-allow-popups")], PASS),
+        # The token is case-sensitive, and a browser falls back to unsafe-none.
+        ([("cross-origin-opener-policy", "Same-Origin")], FAIL),
+        ([("cross-origin-opener-policy", "noopener-allow-popups")], PASS),
+        ([("cross-origin-opener-policy", 'same-origin; report-to="coop"')], PASS),
+        ([], FAIL),
+        ([("cross-origin-opener-policy", "unsafe-none")], FAIL),
+        ([("cross-origin-opener-policy", "same-site")], FAIL),
+        ([("cross-origin-opener-policy-report-only", "same-origin")], FAIL),
+        # Two header lines are not a valid policy.
+        (
+            [
+                ("cross-origin-opener-policy", "same-origin"),
+                ("cross-origin-opener-policy", "unsafe-none"),
+            ],
+            FAIL,
+        ),
+    ],
+)
+def test_opener_policy(headers_: Headers, expected: Status) -> None:
+    assert headers.check_opener_policy(page(headers_)).status is expected
+
+
+def test_missing_opener_policy_on_an_error_page_is_unknown() -> None:
+    assert headers.check_opener_policy(page([], status=500)).status is UNKNOWN
+
+
+# --- deprecated headers ---------------------------------------------------------------
+
+
+def test_deprecated_headers_are_listed_and_a_disabled_xss_filter_is_not() -> None:
+    seen = page(
+        [
+            ("x-xss-protection", "1; mode=block"),
+            ("expect-ct", "max-age=0"),
+            ("feature-policy", "camera 'none'"),
+        ]
+    )
+    assert deprecated_headers(seen) == ["x-xss-protection", "expect-ct", "feature-policy"]
+    assert deprecated_headers(page([("x-xss-protection", "0")])) == []
+    assert deprecated_headers(page([("x-xss-protection", "01")])) == ["x-xss-protection"]
+    assert deprecated_headers(page([])) == []
+    assert deprecated_headers(HttpObservation(host="example.com")) == []
 
 
 # --- HDR-06 ---------------------------------------------------------------------------

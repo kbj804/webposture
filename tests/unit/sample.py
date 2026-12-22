@@ -18,6 +18,7 @@ from webposture.models import RequestRecord
 from webposture.ownership.store import DomainStore
 from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
+from webposture.probes.tls_wire import CLASSIC_GROUPS, INVENTORY_GROUPS, PROBED_GROUPS
 from webposture.report.render import render_markdown
 from webposture.scan import ProbeSet, run_scan
 
@@ -49,6 +50,7 @@ def _site(request: httpx.Request) -> httpx.Response:
             ("server", "nginx/1.24.0"),
             ("strict-transport-security", "max-age=86400"),
             ("x-content-type-options", "nosniff"),
+            ("x-xss-protection", "1; mode=block"),
             ("content-security-policy", "default-src 'self' 'unsafe-inline'"),
             ("set-cookie", "sessionid=0123456789abcdef; Path=/; Secure; HttpOnly"),
             ("set-cookie", "lang=ko; Path=/; SameSite=Lax"),
@@ -71,6 +73,7 @@ def build_sample(store: DomainStore) -> str:
             "X25519MLKEM768": False,
             "SecP256r1MLKEM768": False,
             "SecP384r1MLKEM1024": False,
+            **dict.fromkeys(INVENTORY_GROUPS, False),
         },
         preferred_group=None,
         rsa_key_exchange=["TLS_RSA_WITH_AES_128_GCM_SHA256"],
@@ -94,13 +97,14 @@ def build_sample(store: DomainStore) -> str:
                     tr("RSA 키 교환 스위트만", "RSA key exchange suites only"),
                     "ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256)",
                 ),
-                (
-                    tr("그룹 x25519만", "group x25519 only"),
-                    "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)",
-                ),
-                (
-                    tr("그룹 X25519MLKEM768만", "group X25519MLKEM768 only"),
-                    "alert handshake_failure",
+                *(
+                    (
+                        tr(f"그룹 {name}만", f"group {name} only"),
+                        f"HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, {name})"
+                        if name in CLASSIC_GROUPS
+                        else "alert handshake_failure",
+                    )
+                    for name in PROBED_GROUPS
                 ),
             ]
         ],

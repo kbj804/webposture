@@ -156,6 +156,8 @@ def test_probe_over_real_http_and_tls(store: DomainStore, servers: LocalServers)
         "HDR-04": "fail",
         "HDR-05": "fail",
         "HDR-06": "fail",
+        "HDR-07": "fail",
+        "HDR-08": "fail",
         "CKY-01": "fail",
         "CKY-02": "pass",
         "CKY-03": "fail",

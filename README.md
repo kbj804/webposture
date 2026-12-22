@@ -25,7 +25,7 @@ uvx webposture scan example.com           # scans and writes report.md
 
 ```text
 $ webposture scan www.example.com
-Scan of www.example.com finished. Fail 9 (High 1, Medium 5, Low 3), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
+Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
 Report: report.md
 ```
 
@@ -82,12 +82,12 @@ webposture scan example.com --lang ko  # choose the output language (ko or en)
 
 ### How a scan works
 
-`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 25 connections.
+`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 30 connections.
 
 1. One request to `http://example.com/` to see whether it redirects to HTTPS.
 2. A request to `https://example.com/` to read the response headers and cookie attributes of the first page. It follows up to three redirects, on the same host only.
 3. One more request to the same address with an `Origin` header, to see the CORS response.
-4. About fifteen TLS ClientHellos, each changing one condition, to see which TLS versions, weak suites, RSA key exchange and key exchange groups the server accepts. It reads the server's first answer and closes the connection.
+4. About 25 TLS ClientHellos, each changing one condition, to see which TLS versions, weak suites, RSA key exchange and key exchange groups the server accepts. It reads the server's first answer and closes the connection.
 5. One ordinary TLS handshake to check the validity of the certificate and its key type.
 
 During a scan the following rules apply.
@@ -173,12 +173,12 @@ The skill also refuses unverified domains. It includes a rule against scanning t
 
 ## Checks
 
-Eighteen checks are decided from TLS handshakes and requests for the first page only. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml).
+Twenty checks are decided from TLS handshakes and requests for the first page only. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml).
 
 | Family | Checks |
 | --- | --- |
 | TLS (7) | HTTPS redirect, protocol versions, weak cipher suites, forward secrecy, certificate validity, certificate key, HSTS |
-| Headers (6) | CSP, MIME sniffing protection, clickjacking protection, referrer policy, server banner, CORS |
+| Headers (8) | CSP, MIME sniffing protection, clickjacking protection, referrer policy, server banner, CORS, permissions policy, cross-origin opener policy |
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 
@@ -201,16 +201,19 @@ The score runs from 0 to 100, with 60 points on key exchange, because attacks th
 
 Grades are A (85 or more), B (70 or more), C (50 or more) and D (below 50). If any item could not be checked, no score is calculated and no estimate is used in its place.
 
-Support for a hybrid group is checked with a hand-built TLS ClientHello. webposture sends a single group in `supported_groups` with an empty `key_share`, and a TLS 1.3 server that supports the group selects it in a HelloRetryRequest. This needs no implementation of the post-quantum arithmetic and does not depend on the OpenSSL version on your machine. The groups checked are `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`.
+Support for a hybrid group is checked with a hand-built TLS ClientHello. webposture sends a single group in `supported_groups` with an empty `key_share`, and a TLS 1.3 server that supports the group selects it in a HelloRetryRequest. This needs no implementation of the post-quantum arithmetic and does not depend on the OpenSSL version on your machine. The groups checked are `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`, the three groups of [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024). They are the groups that PQC-01, PQC-02 and the score count.
+
+The same probe also asks about the other ML-KEM and Kyber groups that were in the [IANA registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) in December 2026: ML-KEM on its own (`MLKEM512`, `MLKEM768`, `MLKEM1024`), hybrid groups from individual drafts (`SecP256r1MLKEM512`, `MLKEM512X25519`, `curveSM2MLKEM768`, `MLKEM1024X448`) and the two Kyber draft groups that the registry marks obsolete (`X25519Kyber768Draft00`, `SecP256r1Kyber768Draft00`). The report lists all of them with their code points. They are for reference and change no verdict and no score. When a server still accepts an obsolete draft group, the report says so in a note.
 
 The method is verified by tests that start OpenSSL 3.5 servers in several configurations and compare the results with each configuration (`tests/unit/test_tls_probes_local.py`). Five real nginx 1.29 servers gave the same results, which also matched an OpenSSL 3.5.5 client ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 
 ## Known limitations
 
-Not verified or not supported as of v0.2:
+Not verified or not supported as of v0.3:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
+- The probes for ML-KEM on its own were checked against OpenSSL 3.5 servers. The probes for the obsolete Kyber draft groups and for the hybrid groups from individual drafts were checked only against a test server that answers as the specification says, because OpenSSL does not serve those groups. No real server that offers them has been scanned.
 - A comparison with testssl.sh has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 - Only the first page is checked. Cookies set after a login and headers on other paths are not seen.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
@@ -223,9 +226,22 @@ Not verified or not supported as of v0.2:
 | --- | --- | --- |
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
-| v0.3 | MCP server, HTML report, exposure checks, DNS checks | Planned |
+| v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
+| v0.4 | MCP server, HTML report, exposure checks, DNS checks | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
+
+## Related tools
+
+webposture covers a narrow area on purpose. The open source tools below go further in theirs, and v0.3 was planned after comparing webposture with them. The descriptions are as of December 2026.
+
+| Tool | Where it goes further | What webposture adds |
+| --- | --- | --- |
+| [testssl.sh](https://github.com/testssl/testssl.sh) | A full TLS audit: every cipher suite, known TLS vulnerabilities, STARTTLS services, simulated client handshakes | Ownership verification before a scan, fix examples for header and cookie findings, KISA and ISMS-P mapping |
+| [Internet.nl](https://github.com/internetstandards/Internet.nl) | IPv6, DNSSEC, RPKI, security.txt and mail tests, run as a public service by the Dutch Internet Standards Platform. Since 1.12 it also tests hybrid ML-KEM key exchange | A command that runs on your own machine or in CI, a readiness score, fix examples for three web servers |
+| [MDN HTTP Observatory](https://github.com/mdn/mdn-http-observatory) | A graded score for HTTP headers, including Subresource Integrity | TLS and post-quantum checks, reports in Korean |
+
+None of the three verifies ownership of the domain before a scan. If you need what they cover, use them alongside webposture, on sites you are authorized to test.
 
 ## Contributing
 

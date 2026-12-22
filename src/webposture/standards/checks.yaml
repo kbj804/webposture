@@ -14,7 +14,7 @@
 # SN(데이터 평문 전송)의 판단 기준은 "중요 정보 전송 구간에 암호화 통신 적용"이다. 그래서
 # HTTPS 강제(TLS-01)만 kisa_web으로 잇고, 암호화 통신의 강도를 보는 TLS-02~05와 TLS-07은
 # kisa_web_related로 잇는다.
-version: "0.2"
+version: "0.3"
 checks:
   - id: TLS-01
     title: HTTPS 강제
@@ -115,8 +115,8 @@ checks:
   - id: HDR-05
     title: 서버 정보 노출
     title_en: "Server banner"
-    pass_criteria: Server, X-Powered-By 헤더에 버전이 없습니다.
-    pass_criteria_en: "The Server and X-Powered-By headers contain no version."
+    pass_criteria: Server, X-Powered-By처럼 제품을 알리는 헤더에 버전이 없습니다.
+    pass_criteria_en: "Headers that name a product, such as Server and X-Powered-By, contain no version."
     severity: low
     kisa_web: [IL]
     isms_p: ["2.10.3"]
@@ -129,6 +129,22 @@ checks:
     severity: medium
     isms_p: ["2.10.3"]
     remediation: cors
+  - id: HDR-07
+    title: 브라우저 기능 권한 정책
+    title_en: "Permissions policy"
+    pass_criteria: Permissions-Policy가 있고 카메라, 마이크, 위치 같은 기능을 모든 출처에 허용하지 않습니다.
+    pass_criteria_en: "Permissions-Policy is present and does not allow features such as camera, microphone and geolocation for every origin."
+    severity: low
+    isms_p: ["2.10.3"]
+    remediation: permissions_policy
+  - id: HDR-08
+    title: 교차 출처 창 분리
+    title_en: "Cross-origin opener policy"
+    pass_criteria: Cross-Origin-Opener-Policy가 same-origin, same-origin-allow-popups, noopener-allow-popups 가운데 하나입니다.
+    pass_criteria_en: "Cross-Origin-Opener-Policy is same-origin, same-origin-allow-popups or noopener-allow-popups."
+    severity: low
+    isms_p: ["2.10.3"]
+    remediation: opener_policy
   - id: CKY-01
     title: 쿠키 Secure
     title_en: "Cookie Secure"

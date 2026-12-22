@@ -38,7 +38,7 @@ allowed-tools: Bash(webposture *) Bash(uvx webposture *)
 - 대화로 결과를 설명할 때: `webposture scan <호스트> --format json -o -`를 실행하고 표준 출력의 JSON을 읽는다. 요약 한 줄은 표준 오류로 나온다.
 - 문서가 필요할 때: `webposture scan <호스트>`를 실행하면 현재 폴더에 `report.md`가 생긴다. 다른 이름은 `-o <파일>`로 정한다.
 
-점검 한 번에 연결을 25번쯤 쓴다. 같은 도메인을 연달아 여러 번 돌리지 않는다.
+점검 한 번에 연결을 30번쯤 쓴다. 같은 도메인을 연달아 여러 번 돌리지 않는다.
 
 ### 4. 결과 설명
 
@@ -48,7 +48,8 @@ JSON에서 아래 필드를 읽어 사용자의 언어로 요약한다.
 - `language`: `summary`, `notes` 같은 문장이 쓰인 언어(`ko` 또는 `en`).
 - `findings`: 항목별 결과. `status`는 `pass`(양호), `fail`(취약), `unknown`(점검 불가), `not_applicable`(해당 없음) 가운데 하나다. `severity`는 `high`(상), `medium`(중), `low`(하)다. `summary`가 판정 이유이고 `observed`가 근거로 본 값이다.
 - `kisa_web`, `kisa_web_related`, `isms_p`: 연결된 KISA 웹 항목 코드와 ISMS-P 인증기준 번호.
-- `notes`: 점검하면서 알게 된 제약(CDN 뒤에 있음, 다른 호스트로 넘김 등).
+- `notes`: 점검하면서 알게 된 제약과 참고 사항(CDN 뒤에 있음, 다른 호스트로 넘김, 브라우저가 더 이상 쓰지 않는 헤더, 폐기된 초안 키 교환 그룹 등). 판정에는 들어가지 않은 내용이므로 취약으로 전하지 않는다.
+- `tls_groups`: 키 교환 그룹별 지원 여부(`true`, `false`, 확인하지 못했으면 `null`). 점수에 들어가는 것은 RFC 10024의 하이브리드 그룹 세 개(`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`)뿐이고, 나머지 그룹은 참고용이다.
 - `cdn`: 응답이 CDN을 거쳐 왔으면 그 이름, 아니면 `null`. 이름이 있으면 TLS와 양자내성 항목은 사용자의 서버가 아니라 CDN의 설정을 본 결과다. 그 항목의 조치는 서버 설정 예시가 아니라 CDN 설정 화면에서 하라고 알린다.
 
 설명은 이 순서로 한다.

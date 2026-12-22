@@ -12,13 +12,13 @@ def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_v01_has_18_checks_in_four_families() -> None:
+def test_there_are_20_checks_in_four_families() -> None:
     checks = load_checks()
-    assert len(checks) == 18
+    assert len(checks) == 20
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
         "TLS": 7,
-        "HDR": 6,
+        "HDR": 8,
         "CKY": 3,
         "PQC": 2,
     }

@@ -23,6 +23,9 @@ KST = timezone(timedelta(hours=9), "KST")
 HSTS_MIN_MAX_AGE = 15_552_000
 """180 days in seconds ("six months")."""
 
+HSTS_PRELOAD_MIN_MAX_AGE = 31_536_000
+"""One year in seconds, the minimum max-age hstspreload.org accepts."""
+
 
 def _days(count: int) -> str:
     """``1 day``, ``2 days``: the English wording for a number of days."""
@@ -174,6 +177,7 @@ def check_hsts(observed: HttpObservation) -> Finding:
         "max_age": hsts.max_age,
         "include_subdomains": hsts.include_subdomains,
         "preload": hsts.preload,
+        "preload_ready": preload_ready(hsts),
     }
     if hsts.max_age is None:
         return make_finding(
@@ -197,20 +201,57 @@ def check_hsts(observed: HttpObservation) -> Finding:
             ),
             seen,
         )
-    extra = (
-        tr(" includeSubDomains가 설정되어 있습니다.", " includeSubDomains is set.")
-        if hsts.include_subdomains
-        else ""
-    )
     return make_finding(
         check_id,
         Status.PASS,
         tr(
-            f"max-age가 {hsts.max_age}초(약 {days}일)입니다.{extra}",
-            f"max-age is {hsts.max_age} seconds (about {_days(days)}).{extra}",
-        ),
+            f"max-age가 {hsts.max_age}초(약 {days}일)입니다.",
+            f"max-age is {hsts.max_age} seconds (about {_days(days)}).",
+        )
+        + _preload_remark(hsts),
         seen,
     )
+
+
+def preload_ready(hsts: Hsts) -> bool:
+    """Does the header meet what hstspreload.org asks of the header itself?
+
+    The list has further conditions (a valid certificate, the redirect on the same host,
+    HTTPS on every subdomain), and whether the domain is on the list is not looked up.
+    """
+    return (
+        hsts.max_age is not None
+        and hsts.max_age >= HSTS_PRELOAD_MIN_MAX_AGE
+        and hsts.include_subdomains
+        and hsts.preload
+    )
+
+
+def _preload_remark(hsts: Hsts) -> str:
+    """A sentence about includeSubDomains and preload. It explains and changes no verdict."""
+    if preload_ready(hsts):
+        return tr(
+            " includeSubDomains와 preload가 있어 HSTS preload 목록이 헤더에 요구하는 조건을 "
+            "갖추었습니다. 목록에 등록되었는지는 확인하지 않았습니다.",
+            " With includeSubDomains and preload, the header meets what the HSTS preload "
+            "list requires of it. Whether the domain is on the list was not checked.",
+        )
+    if hsts.preload:
+        missing: list[str] = []
+        if hsts.max_age is None or hsts.max_age < HSTS_PRELOAD_MIN_MAX_AGE:
+            missing.append(tr("1년 이상의 max-age", "a max-age of one year or more"))
+        if not hsts.include_subdomains:
+            missing.append("includeSubDomains")
+        joined = tr(", ", " and ").join(missing)
+        return tr(
+            " preload 지시어가 있지만 HSTS preload 목록이 헤더에 요구하는 조건 가운데 "
+            f"다음이 빠져 있습니다: {joined}.",
+            f" The preload directive is present, but the header lacks {joined}, "
+            "which the HSTS preload list requires.",
+        )
+    if hsts.include_subdomains:
+        return tr(" includeSubDomains가 설정되어 있습니다.", " includeSubDomains is set.")
+    return ""
 
 
 # --- checks that read the TLS probes ---------------------------------------------------

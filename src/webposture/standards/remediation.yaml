@@ -246,6 +246,36 @@ items:
           header_down -X-Powered-By
       }
     note_en: "With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off."
+  permissions_policy:
+    action: >-
+      Permissions-Policy 헤더로 사이트가 쓰지 않는 브라우저 기능을 끄십시오.
+      쓰는 기능은 허용할 출처만 적으십시오.
+    nginx: |
+      add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    apache: |
+      Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    caddy: |
+      header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    note: >-
+      빈 괄호 ()는 그 기능을 어디에서도 쓰지 못하게 한다는 뜻입니다. 사이트가 직접 쓰는 기능은
+      geolocation=(self)처럼 적으십시오. 이전 이름인 Feature-Policy는 문법이 달라서
+      값을 그대로 옮기면 브라우저가 무시합니다.
+    action_en: "Use the Permissions-Policy header to turn off the browser features the site does not use. For features it does use, list only the origins to allow."
+    note_en: "Empty parentheses () mean the feature cannot be used anywhere. For a feature the site itself uses, write it as geolocation=(self). The earlier name, Feature-Policy, has a different syntax, and browsers ignore a value copied over unchanged."
+  opener_policy:
+    action: Cross-Origin-Opener-Policy 헤더를 넣어 다른 출처의 창이 이 페이지의 창을 참조하지 못하게 하십시오.
+    nginx: |
+      add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+    apache: |
+      Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+    caddy: |
+      header Cross-Origin-Opener-Policy "same-origin-allow-popups"
+    note: >-
+      same-origin-allow-popups는 이 페이지가 연 팝업과의 연결은 유지합니다. 팝업으로 여는 결제 창이나
+      로그인 창이 없다면 same-origin이 더 엄격합니다. 반대로 이 페이지가 다른 사이트의 팝업으로
+      열려서 window.opener로 결과를 돌려주는 페이지라면 적용 전에 동작을 확인하십시오.
+    action_en: "Add the Cross-Origin-Opener-Policy header so that windows of other origins cannot hold a reference to this page's window."
+    note_en: "same-origin-allow-popups keeps the connection to popups this page opens. If the site has no payment or sign-in window opened as a popup, same-origin is stricter. If, on the other hand, this page is opened as a popup by another site and returns a result through window.opener, test the behavior before applying it."
   cors:
     action: >-
       Access-Control-Allow-Credentials를 true로 줄 때는 Access-Control-Allow-Origin에

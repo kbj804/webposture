@@ -20,6 +20,7 @@ from webposture.ownership.token import record_value
 from webposture.probes.http import HttpExchange, HttpObservation
 from webposture.probes.tls_cert import CertObservation
 from webposture.probes.tls_hello import TlsHelloObservation
+from webposture.probes.tls_wire import INVENTORY_GROUPS
 
 NOW = datetime(2027, 1, 4, 1, 30, tzinfo=UTC)
 
@@ -154,6 +155,7 @@ def good_hello(**overrides: Any) -> TlsHelloObservation:
             "X25519MLKEM768": True,
             "SecP256r1MLKEM768": False,
             "SecP384r1MLKEM1024": False,
+            **dict.fromkeys(INVENTORY_GROUPS, False),
         },
         "preferred_group": "X25519MLKEM768",
         "preference_offered": ["X25519MLKEM768", "x25519", "secp256r1", "secp384r1"],

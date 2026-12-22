@@ -72,7 +72,8 @@ def test_scan_options_in_the_skill_exist() -> None:
 def test_json_fields_in_the_skill_exist(model: type[Report] | type[Finding]) -> None:
     _, body = _parts()
     section = body.split("### 4. 결과 설명")[1].split("### 5.")[0]
-    codes = {member.value for member in (*Status, *Severity)} | {"null", "ko", "en"}
+    codes = {member.value for member in (*Status, *Severity)}
+    codes |= {"null", "true", "false", "ko", "en"}
     named = set(re.findall(r"`([a-z_]+)`", section)) - codes
     known = set(Report.model_fields) | set(Finding.model_fields)
     assert named <= known, named - known

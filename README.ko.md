@@ -25,7 +25,7 @@ uvx webposture scan example.com           # 점검 후 report.md 생성
 
 ```text
 $ webposture scan www.example.com
-www.example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
+www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
 리포트: report.md
 ```
 
@@ -82,12 +82,12 @@ webposture scan example.com --lang en  # 출력 언어 지정 (ko 또는 en)
 
 ### 점검 방식
 
-`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 전송하고 `report.md`를 생성합니다. 연결 횟수는 모두 합해 25회 안팎입니다.
+`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 전송하고 `report.md`를 생성합니다. 연결 횟수는 모두 합해 30회 안팎입니다.
 
 1. `http://example.com/`에 한 번 요청하여 HTTPS로 리다이렉트하는지 확인합니다.
 2. `https://example.com/`에 요청하여 첫 페이지의 응답 헤더와 쿠키 속성을 확인합니다. 같은 호스트 안의 리다이렉트만 3회까지 따라갑니다.
 3. 같은 주소에 `Origin` 헤더를 추가해 한 번 더 요청하여 CORS 응답을 확인합니다.
-4. 조건을 하나씩 바꾼 TLS ClientHello를 15회가량 전송하여 서버가 허용하는 TLS 버전, 약한 스위트, RSA 키 교환, 키 교환 그룹을 확인합니다. 서버의 첫 응답만 받고 연결을 종료합니다.
+4. 조건을 하나씩 바꾼 TLS ClientHello를 25회가량 전송하여 서버가 허용하는 TLS 버전, 약한 스위트, RSA 키 교환, 키 교환 그룹을 확인합니다. 서버의 첫 응답만 받고 연결을 종료합니다.
 5. 일반적인 TLS 핸드셰이크를 한 번 수행하여 인증서의 유효성과 키 종류를 확인합니다.
 
 점검 과정에서 다음 사항을 지킵니다.
@@ -173,12 +173,12 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 
 ## 점검 항목
 
-18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다.
+20개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다.
 
 | 분류 | 항목 |
 | --- | --- |
 | TLS (7) | HTTPS 강제, 프로토콜 버전, 약한 암호 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS |
-| 헤더 (6) | CSP, MIME 스니핑 방지, 클릭재킹 방지, 리퍼러 정책, 서버 정보 노출, CORS |
+| 헤더 (8) | CSP, MIME 스니핑 방지, 클릭재킹 방지, 리퍼러 정책, 서버 정보 노출, CORS, 브라우저 기능 권한 정책, 교차 출처 창 분리 |
 | 쿠키 (3) | Secure, HttpOnly, SameSite |
 | 양자내성 (2) | 하이브리드 ML-KEM 키 교환 지원, 하이브리드 우선 선택 |
 
@@ -201,16 +201,19 @@ KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립�
 
 등급은 A(85점 이상), B(70점 이상), C(50점 이상), D(50점 미만)입니다. 확인하지 못한 항목이 있으면 추정값을 사용하지 않고 점수를 산정하지 않습니다.
 
-하이브리드 그룹 지원 여부는 직접 구성한 TLS ClientHello로 확인합니다. `supported_groups`에 그룹 하나만 넣고 `key_share`를 비워 전송하면, 해당 그룹을 지원하는 TLS 1.3 서버는 HelloRetryRequest로 그 그룹을 선택합니다. 이 방식은 양자내성 연산을 구현할 필요가 없고 사용자 컴퓨터의 OpenSSL 버전에도 영향을 받지 않습니다. 확인하는 그룹은 `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`입니다.
+하이브리드 그룹 지원 여부는 직접 구성한 TLS ClientHello로 확인합니다. `supported_groups`에 그룹 하나만 넣고 `key_share`를 비워 전송하면, 해당 그룹을 지원하는 TLS 1.3 서버는 HelloRetryRequest로 그 그룹을 선택합니다. 이 방식은 양자내성 연산을 구현할 필요가 없고 사용자 컴퓨터의 OpenSSL 버전에도 영향을 받지 않습니다. 확인하는 그룹은 [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024)가 정한 `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` 세 개입니다. PQC-01, PQC-02와 점수에는 이 세 그룹만 반영합니다.
+
+같은 방식으로 [IANA 등록부](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8)에 2026년 12월 기준으로 등록된 나머지 ML-KEM 및 Kyber 그룹도 확인합니다. 기존 방식과 결합하지 않은 ML-KEM 그룹(`MLKEM512`, `MLKEM768`, `MLKEM1024`), 개인 초안의 하이브리드 그룹(`SecP256r1MLKEM512`, `MLKEM512X25519`, `curveSM2MLKEM768`, `MLKEM1024X448`), 등록부가 폐기로 표시한 Kyber 초안 그룹 두 개(`X25519Kyber768Draft00`, `SecP256r1Kyber768Draft00`)가 대상입니다. 리포트는 이 그룹을 코드포인트와 함께 모두 표로 제시합니다. 이 그룹은 참고용이며 판정과 점수를 바꾸지 않습니다. 서버가 폐기된 초안 그룹을 아직 허용하면 리포트의 안내에 그 사실을 기재합니다.
 
 이 방식은 OpenSSL 3.5 서버를 여러 설정으로 구동한 뒤 결과가 설정과 일치하는지 테스트로 검증합니다(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과를 얻었고, OpenSSL 3.5.5 클라이언트의 결과와도 일치했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
 
 ## 알려진 한계
 
-v0.2 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
+- ML-KEM 단독 그룹의 프로브는 OpenSSL 3.5 서버로 확인했습니다. 폐기된 Kyber 초안 그룹과 개인 초안의 하이브리드 그룹은 OpenSSL이 제공하지 않아, 규격대로 응답하는 테스트 서버로만 프로브를 확인했습니다. 이 그룹을 제공하는 실제 서버를 점검한 사례는 없습니다.
 - testssl.sh와의 비교는 수행하지 못했습니다. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 대조했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
 - 첫 페이지만 점검합니다. 로그인 이후에 설정되는 쿠키나 다른 경로의 헤더는 확인하지 못합니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
@@ -223,9 +226,22 @@ v0.2 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | --- | --- | --- |
 | v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
 | v0.2 | 영어 리포트와 명령 출력(`--lang`), JSON의 언어 중립 코드 | 공개 |
-| v0.3 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 예정 |
+| v0.3 | 키 교환 그룹 목록 확대(ML-KEM 단독, 초안 및 폐기 그룹), Permissions-Policy와 Cross-Origin-Opener-Policy 점검, HSTS preload 조건 안내, 제품 정보 헤더 확대 | 공개 |
+| v0.4 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 예정 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
+
+## 관련 도구
+
+webposture는 의도적으로 좁은 범위를 다룹니다. 아래 오픈소스 도구는 각자의 영역에서 더 넓은 범위를 다루며, v0.3은 이 도구들과 webposture를 비교한 결과를 바탕으로 계획했습니다. 설명은 2026년 12월 기준입니다.
+
+| 도구 | 더 넓게 다루는 범위 | webposture가 더하는 것 |
+| --- | --- | --- |
+| [testssl.sh](https://github.com/testssl/testssl.sh) | TLS 전체 점검: 모든 암호 스위트, 알려진 TLS 취약점, STARTTLS 서비스, 클라이언트 핸드셰이크 모의 | 점검 전 소유 인증, 헤더와 쿠키 항목의 조치 예시, KISA·ISMS-P 대응 |
+| [Internet.nl](https://github.com/internetstandards/Internet.nl) | IPv6, DNSSEC, RPKI, security.txt, 메일 테스트. 네덜란드 인터넷 표준 플랫폼이 공개 서비스로 운영합니다. 1.12부터 하이브리드 ML-KEM 키 교환도 테스트합니다 | 사용자 컴퓨터나 CI에서 실행하는 명령, 준비도 점수, 웹 서버 세 종의 조치 예시 |
+| [MDN HTTP Observatory](https://github.com/mdn/mdn-http-observatory) | HTTP 헤더의 등급 평가. 하위 리소스 무결성(SRI)을 포함합니다 | TLS와 양자내성 점검, 한국어 리포트 |
+
+세 도구 모두 점검 전에 도메인 소유를 인증하지 않습니다. 이 도구들이 다루는 범위가 필요하면 점검 권한이 있는 사이트에 한하여 webposture와 함께 사용하십시오.
 
 ## 기여
 

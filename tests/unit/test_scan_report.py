@@ -56,6 +56,8 @@ def good_site(request: httpx.Request) -> httpx.Response:
             ("content-security-policy", "default-src 'self'; frame-ancestors 'none'"),
             ("x-content-type-options", "nosniff"),
             ("referrer-policy", "no-referrer"),
+            ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
+            ("cross-origin-opener-policy", "same-origin"),
             ("set-cookie", "sessionid=x; Secure; HttpOnly; SameSite=Lax"),
         ],
     )
@@ -130,7 +132,7 @@ def test_scan_builds_a_report(store: DomainStore) -> None:
     assert (report.host, report.domain) == ("example.com", "example.com")
     assert report.ownership_checked_at == NOW
     assert [finding.id for finding in report.findings] == list(load_checks())
-    assert len(report.findings) == 18
+    assert len(report.findings) == 20
     assert report.skipped == []
     assert (report.pqc_score, report.pqc_grade) == (100, "A")
     assert report.pqc_breakdown["hybrid_supported"] == 40
@@ -200,6 +202,90 @@ def test_report_says_where_to_fix_tls_when_a_cdn_is_in_front(store: DomainStore)
     assert "CDN의 설정 화면" not in render_markdown(scan(store, weak_site))
 
 
+def test_report_lists_every_group_that_was_asked_about(store: DomainStore) -> None:
+    hello = good_hello()
+    hello.groups.update({"MLKEM768": True, "X25519Kyber768Draft00": True, "MLKEM1024": None})
+    report = scan(store, good_site, hello=hello)
+    text = render_markdown(report)
+    table = text.split("### 키 교환 그룹")[1].split("### 전환 일정")[0]
+    assert "| `X25519MLKEM768` | 4588 | 하이브리드, RFC 10024 (IANA 권장) | 지원 |" in table
+    assert "| `SecP256r1MLKEM768` | 4587 | 하이브리드, RFC 10024 | 미지원 |" in table
+    assert "| `MLKEM768` | 513 | ML-KEM 단독, IETF 초안 | 지원 |" in table
+    assert "| `MLKEM1024` | 514 | ML-KEM 단독, IETF 초안 | 확인 불가 |" in table
+    assert "| `curveSM2MLKEM768` | 4590 | 하이브리드, 개인 초안 | 미지원 |" in table
+    assert "| `X25519Kyber768Draft00` | 25497 | 폐기된 초안 | 지원 |" in table
+    assert "| `x25519` | 29 | 기존 방식 | 지원 |" in table
+    assert len([line for line in table.splitlines() if line.startswith("| `")]) == 15
+
+    # Extra groups are reported and explained, and they move neither verdict nor score.
+    status = {finding.id: finding for finding in report.findings}
+    assert status["PQC-01"].status is Status.PASS
+    assert "ML-KEM 그룹(MLKEM768)도 허용합니다" in status["PQC-01"].summary
+    assert "폐기된 초안 그룹(X25519Kyber768Draft00)을 아직 허용합니다" in status["PQC-01"].summary
+    assert report.pqc_score == 100
+    assert any("폐기된 초안 키 교환 그룹(X25519Kyber768Draft00)" in n for n in report.notes)
+    assert not any("폐기된 초안" in note for note in scan(store, good_site).notes)
+
+
+def test_ml_kem_alone_is_not_hybrid_support(store: DomainStore) -> None:
+    """Browsers offer the RFC 10024 hybrids, so ML-KEM on its own does not pass PQC-01."""
+    hello = good_hello(
+        groups={
+            "x25519": True,
+            "secp256r1": False,
+            "secp384r1": False,
+            "X25519MLKEM768": False,
+            "SecP256r1MLKEM768": False,
+            "SecP384r1MLKEM1024": False,
+            "MLKEM768": True,
+        },
+        preferred_group=None,
+    )
+    report = scan(store, good_site, hello=hello)
+    finding = next(f for f in report.findings if f.id == "PQC-01")
+    assert finding.status is Status.FAIL
+    assert "하이브리드 그룹을 하나도 지원하지 않습니다" in finding.summary
+    assert "ML-KEM 그룹(MLKEM768)도 허용합니다" in finding.summary
+    assert report.pqc_breakdown["hybrid_supported"] == 0
+
+
+def test_groups_are_unknown_when_only_the_handshake_saw_tls13(store: DomainStore) -> None:
+    """The hello test missed TLS 1.3, so it never asked about groups. The table must not
+    print a "no" that PQC-01 itself does not claim."""
+    hello = good_hello(
+        versions={"TLS 1.3": False, "TLS 1.2": True, "TLS 1.1": False, "TLS 1.0": False},
+        retry_works=False,
+        groups=dict.fromkeys(["X25519MLKEM768", "SecP256r1MLKEM768", "MLKEM768"], False),
+        preferred_group=None,
+    )
+    report = scan(store, good_site, hello=hello, cert=good_cert(negotiated_version="TLSv1.3"))
+    finding = next(f for f in report.findings if f.id == "PQC-01")
+    assert finding.status is Status.UNKNOWN
+    assert set(report.tls_groups.values()) == {None}
+    assert finding.observed["groups"] == report.tls_groups
+    table = render_markdown(report).split("### 키 교환 그룹")[1].split("### 전환 일정")[0]
+    assert "미지원" not in table and "| `X25519MLKEM768` | 4588 |" in table
+
+
+def test_scan_notes_headers_that_browsers_no_longer_use(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        response = good_site(request)
+        if request.url.scheme == "https":
+            response.headers["x-xss-protection"] = "1; mode=block"
+            response.headers["expect-ct"] = "max-age=86400"
+        return response
+
+    report = scan(store, handler)
+    note = next(note for note in report.notes if "대체된 응답 헤더" in note)
+    assert "X-XSS-Protection, Expect-CT." in note
+    assert "X-XSS-Protection의 역할은 Content-Security-Policy가 대신합니다." in note
+    assert "Expect-CT는 삭제해도 됩니다." in note
+    assert "Feature-Policy" not in note
+    # A note, not a verdict.
+    assert {finding.status for finding in report.findings} == {Status.PASS}
+    assert not any("대체된 응답 헤더" in note for note in scan(store, good_site).notes)
+
+
 # --- Markdown -------------------------------------------------------------------------
 
 
@@ -209,7 +295,7 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert text.startswith("# example.com 보안 점검 결과\n")
     assert "- 점검 일시: 2027-01-04 10:45 (KST)" in text
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
-    assert "| 취약 | 9 (상 1, 중 5, 하 3) |" in text
+    assert "| 취약 | 11 (상 1, 중 5, 하 5) |" in text
     assert "| 양호 | 9 |" in text
     assert "미점검" not in text
     assert "- 양자내성 준비도: 100점 (A 등급)" in text
@@ -285,7 +371,7 @@ def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> No
     text = render_markdown(scan(store, handler))
     table = text.split("## 항목별 결과")[1].split("## 양자내성 준비도")[0]
     rows = [line for line in table.splitlines() if line.startswith("| ") and "-0" in line[:9]]
-    assert len(rows) == 18
+    assert len(rows) == 20
     for row in rows:
         # Seven columns: every pipe that came from the server must be escaped.
         assert row.replace("\\|", "").count("|") == 8, row
@@ -345,7 +431,7 @@ def verified_cli(
 def test_cli_scan_writes_report_md(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), 양호 9개" in result.output
+    assert "example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 9개" in result.output
     assert "양자내성 준비도: 100점 (A 등급)." in result.output
     assert "리포트: report.md" in result.output
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
@@ -358,7 +444,7 @@ def test_cli_scan_json_to_stdout(verified_cli: list[httpx.Request], tmp_path: Pa
     assert result.exit_code == ExitCode.OK
     data = json.loads(result.stdout)
     assert data["host"] == "example.com"
-    assert len(data["findings"]) == 18
+    assert len(data["findings"]) == 20
     assert data["pqc_score"] == 100
     assert not (tmp_path / "report.json").exists()
 

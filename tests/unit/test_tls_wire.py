@@ -11,6 +11,11 @@ from webposture.probes.tls_wire import (
     ANY_LEGACY_SUITE,
     HELLO_RETRY_RANDOM,
     HYBRID_GROUPS,
+    INVENTORY_GROUPS,
+    OBSOLETE_GROUPS,
+    OTHER_HYBRID_GROUPS,
+    PROBED_GROUPS,
+    PURE_MLKEM_GROUPS,
     RSA_KEX_SUITES,
     SUITE_NAMES,
     TLS10,
@@ -101,6 +106,25 @@ def test_hybrid_group_code_points() -> None:
         "SecP256r1MLKEM768": 4587,
         "SecP384r1MLKEM1024": 4589,
     }
+
+
+def test_inventory_group_code_points() -> None:
+    """Decimal values as printed in the IANA "TLS Supported Groups" registry."""
+    assert PURE_MLKEM_GROUPS == {"MLKEM512": 512, "MLKEM768": 513, "MLKEM1024": 514}
+    assert OTHER_HYBRID_GROUPS == {
+        "SecP256r1MLKEM512": 4585,
+        "MLKEM512X25519": 4586,
+        "curveSM2MLKEM768": 4590,
+        "MLKEM1024X448": 4591,
+    }
+    assert OBSOLETE_GROUPS == {
+        "X25519Kyber768Draft00": 25497,
+        "SecP256r1Kyber768Draft00": 25498,
+    }
+    codes = list(PROBED_GROUPS.values())
+    assert len(codes) == len(set(codes))
+    # The readiness checks stay about the RFC 10024 groups.
+    assert not set(INVENTORY_GROUPS) & set(HYBRID_GROUPS)
 
 
 def test_suite_tables_do_not_overlap() -> None:
