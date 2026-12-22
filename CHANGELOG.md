@@ -27,7 +27,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 - 소유 인증: DNS TXT 레코드(`_webposture.<도메인>`)로 도메인 소유를 확인합니다. 공개 DNS 두 곳(Cloudflare, Google)에서 모두 값이 확인되어야 통과하며, 점검할 때마다 다시 확인합니다. 인증하지 않은 도메인은 종료 코드 2로 거부하고, 인증을 건너뛰는 옵션은 없습니다.
 - 점검 18개: TLS 7개(HTTPS 강제, 프로토콜 버전, 약한 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS), 보안 헤더 6개, 쿠키 3개, 양자내성 2개입니다. TLS 핸드셰이크와 첫 페이지에 대한 읽기 전용 요청만 사용합니다. 점검 1회당 연결은 25회 안팎입니다.
-- 양자내성 준비도 점수: 하이브리드 ML-KEM 키 교환 그룹(X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024)의 지원 여부와 우선 선택 여부를 직접 구성한 TLS ClientHello로 확인하고, 0~100점과 A~D 등급으로 표시합니다. 확인하지 못한 항목이 있으면 점수를 산정하지 않습니다.
+- 양자내성 준비도 점수: 하이브리드 ML-KEM 키 교환 그룹(X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024)의 지원 여부와 우선 선택 여부를 직접 구성한 TLS ClientHello로 확인하고, 0점에서 100점 사이의 점수와 A부터 D까지의 등급으로 표시합니다. 확인하지 못한 항목이 있으면 점수를 산정하지 않습니다.
 - 한국어 리포트: 항목별 판정과 근거, KISA 2026 상세가이드의 웹 항목 코드, ISMS-P 인증기준 번호, 우선 조치 항목, nginx·Apache·Caddy 설정 예시, 전송한 요청 목록을 포함합니다. Markdown과 JSON 형식을 지원합니다.
 - CI 연동: `--fail-under B`처럼 등급 기준을 지정하면 기준에 미달할 때 종료 코드 1로 종료합니다.
 - Claude 스킬: `skills/webposture`를 설치하면 Claude Code에서 "내 사이트 점검해줘"와 같은 요청으로 인증 확인부터 결과 설명까지 수행합니다.
