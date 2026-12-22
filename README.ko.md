@@ -266,7 +266,7 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 ## 점검 항목
 
-20개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다.
+20개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.
 
 | 분류 | 항목 |
 | --- | --- |

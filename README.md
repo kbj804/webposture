@@ -266,7 +266,7 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-Twenty checks are decided from TLS handshakes and requests for the first page only. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml).
+Twenty checks are decided from TLS handshakes and requests for the first page only. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |

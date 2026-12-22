@@ -1,0 +1,58 @@
+English | [한국어](pqc.ko.md)
+
+# Check guide: post-quantum
+
+The two checks PQC-01 and PQC-02 look at whether the server can make connections with encryption that is prepared for quantum computers. Post-quantum cryptography (PQC) means cryptographic methods designed to be hard to break even with a quantum computer. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
+
+## PQC-01 Hybrid key exchange
+
+Checks that the server can agree on a connection's encryption key using a classical method and a post-quantum method together.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| High | At least one TLS 1.3 hybrid ML-KEM key exchange group is supported. | None | 2.7.1 |
+
+**Concept.** Each time they connect, the browser and the server agree on an encryption key for that connection alone, in a step called key exchange. The key exchange methods in wide use today can be broken once a sufficiently large quantum computer exists. ML-KEM is the post-quantum method for key exchange that the US National Institute of Standards and Technology (NIST) standardized in August 2024 (FIPS 203). Hybrid key exchange uses a classical method and ML-KEM together, so that the connection stays protected as long as either one is secure. It is like fastening two locks at once. The three hybrid groups used in TLS 1.3 were standardized in RFC 10024 in August 2026.
+
+**Why it matters.** Even though quantum computers are not yet practical, the risk begins with today's traffic. An attacker can store the encrypted traffic exchanged today and decrypt it once a quantum computer is available. This is called a "harvest now, decrypt later" attack. The longer the information a service exchanges has to stay protected, the sooner the service needs to move. In its transition guidance of October 2026 (NIST IR 8547), NIST classifies public-key cryptography that is vulnerable to quantum computers as deprecated after 2030 and disallowed after 2035. In Korea a national master plan for the transition to post-quantum cryptography was announced in July 2023; according to press reports its target is to move the country's cryptographic systems by 2035, and a draft standard published in November 2026 brings the target for critical systems such as state secrets and infrastructure forward to 2031.
+
+**Example.** Information sent this year that has to be kept for a long time (contract terms, personal data and so on) is collected in encrypted form and decrypted ten years later. If the information still has to be protected in ten years, the time to reduce the risk is now, when it is sent, not when it is decrypted.
+
+**What is checked.** Whether the server supports at least one of the three hybrid groups defined in RFC 10024 (`X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`). The check covers key exchange only; the move of the digital signatures used in certificates to post-quantum algorithms is outside it. When the target is behind a CDN, the CDN's settings are measured, not the origin server's.
+
+**Fix and impact.** Enable a hybrid group in the server configuration. The server software may need to be updated (nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later). With a CDN or load balancer, enable it in that service's settings. A browser that does not support hybrid groups connects with a classical method, so existing visitors are not affected. On the browser side support has already begun. Firefox added it in version 132 (October 2024, desktop), Chrome announced the move to this method from version 131, and Apple states that it is supported from iOS 26 and macOS 26. Once the server enables the feature, connections with these browsers can use hybrid key exchange.
+
+**Wording for a report.**
+
+> The server does not support the key exchange method that is prepared for quantum computers (hybrid ML-KEM). Encrypted traffic sent today can be collected and decrypted later with a quantum computer, so services that handle information needing long-term protection should move first. The method was published as an Internet standards document (RFC 10024) in August 2026, and enabling it on the server does not affect users whose software does not support it.
+
+## PQC-02 Hybrid preferred
+
+Checks that the server chooses the hybrid method when a browser offers classical and hybrid methods together.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Medium | A hybrid group is selected when the client offers it together with classical groups. | None | 2.7.1 |
+
+**Concept.** At the start of a connection the browser offers the list of key exchange methods it supports, and the server chooses one of them. Depending on the order of preference in the server configuration, a server that supports a hybrid method can still choose a classical one first.
+
+**Why it matters.** A server may support a hybrid method, but if it does not choose it for actual connections, those connections are protected by a classical method. In that case the server meets PQC-01 while its real traffic remains unprepared for quantum computers.
+
+**Example.** It is like installing a new lock and continuing to use only the old one.
+
+**What is checked.** A connection that offers hybrid and classical groups together is attempted to see which group the server chooses. When the server supports no hybrid group (PQC-01 fails) there is nothing to check, and the verdict is "not applicable".
+
+**Fix and impact.** Put the hybrid group ahead of the classical groups in the server's list of key exchange groups. Only the order changes, and a browser that does not support hybrid groups connects with a classical method, so there is no impact.
+
+**Wording for a report.**
+
+> The server supports the key exchange method that is prepared for quantum computers, but chooses a classical method first for actual connections. Changing only the order of preference in the configuration applies the new method to connections with browsers that support it, and existing users are not affected.
+
+## References
+
+- [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024): hybrid key exchange groups for TLS 1.3 (August 2026)
+- [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final): the ML-KEM standard (13 August 2024)
+- [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final): Transition to Post-Quantum Cryptography Standards (final, October 2026)
+- [NIST, What Is Post-Quantum Cryptography?](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography): an explanation of post-quantum cryptography and the harvest-now, decrypt-later threat for general readers
+- [KISA, post-quantum cryptography page](https://seed.kisa.or.kr/kisa/ngc/pqc.do) (in Korean): the announcement of the national master plan (July 2023). The 2035 target and the draft standard of November 2026 were confirmed from press reports, not from this page
+- Browser support: [Firefox 132 release notes](https://www.firefox.com/en-US/firefox/132.0/releasenotes/), [Google Security Blog on the change in Chrome 131](https://security.googleblog.com/2024/09/a-new-path-for-kyber-on-web.html), [Apple support document](https://support.apple.com/en-us/122756). Chrome is described from its announced plan; a notice after the release was not confirmed
