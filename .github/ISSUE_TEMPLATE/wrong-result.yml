@@ -1,5 +1,5 @@
 name: 판정 오류 (Wrong verdict)
-description: 서버의 실제 설정과 리포트의 판정이 다른 경우
+description: 서버의 실제 설정과 리포트의 판정이 다른 경우 (A verdict in the report that disagrees with the server's actual configuration)
 labels: ["wrong-result"]
 body:
   - type: markdown
@@ -7,31 +7,34 @@ body:
       value: |
         본인이 소유한 도메인의 결과만 등록해 주십시오. 도메인 이름은 삭제하고 등록해도 됩니다.
         쿠키 값이나 내부 주소 같은 민감한 정보가 포함되지 않았는지 확인해 주십시오.
+
+        Please report results only for domains you own. You may remove the domain name.
+        Check that no sensitive information such as cookie values or internal addresses is included.
   - type: input
     id: check
     attributes:
-      label: 점검 항목 ID
+      label: 점검 항목 ID (Check ID)
       placeholder: "예: PQC-01"
     validations:
       required: true
   - type: textarea
     id: observed
     attributes:
-      label: 리포트의 판정과 관측한 값
-      description: 리포트의 해당 줄이나 `--format json`의 해당 finding을 붙여 주십시오.
+      label: 리포트의 판정과 관측한 값 (Verdict and observed value in the report)
+      description: 리포트의 해당 줄이나 `--format json`의 해당 finding을 붙여 주십시오. (Paste the line from the report, or the finding from `--format json`.)
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 실제 설정과 기대한 판정
-      description: 서버 종류와 버전(nginx, Apache, Caddy, CDN 등), 관련 설정 줄을 적어 주십시오.
+      label: 실제 설정과 기대한 판정 (Actual configuration and expected verdict)
+      description: 서버 종류와 버전(nginx, Apache, Caddy, CDN 등), 관련 설정 줄을 적어 주십시오. (Server type and version, and the relevant configuration lines.)
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: webposture 버전
+      label: webposture 버전 (webposture version)
       description: "`webposture --version`"
     validations:
       required: true

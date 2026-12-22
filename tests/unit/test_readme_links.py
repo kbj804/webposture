@@ -10,7 +10,7 @@ CODE_SPAN = re.compile(r"`[^`]*`")
 DOCUMENTS = [
     *ROOT.glob("*.md"),
     *(ROOT / "docs").glob("*.md"),
-    ROOT / "tests" / "lab" / "README.md",
+    *(ROOT / "tests" / "lab").glob("*.md"),
     ROOT / "src" / "webposture" / "report" / "templates" / "ko" / "report.md.j2",
 ]
 

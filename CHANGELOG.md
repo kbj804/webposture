@@ -1,6 +1,21 @@
-# 변경 내역
+# 변경 내역 (Changelog)
 
 이 프로젝트의 주요 변경 사항을 기록합니다. 버전은 [유의적 버전](https://semver.org/lang/ko/)을 따르며, 1.0 이전에는 마이너 버전에서 CLI 옵션과 JSON 형식이 바뀔 수 있습니다.
+
+Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
+
+## [Unreleased]
+
+### 변경
+
+- 문서를 영어와 한국어 두 가지로 제공합니다. 영어 문서는 `이름.md`, 한국어 문서는 `이름.ko.md`입니다. 기본 README(`README.md`)와 PyPI 페이지의 설명은 영어이며, 한국어 README는 `README.ko.md`로 옮겼습니다.
+- 기여 안내, 보안 정책, 구조, 릴리스 절차, `tests/lab` 문서의 영어판을 추가했습니다. 이슈와 풀 리퀘스트 양식은 두 언어를 함께 표기합니다.
+- 두 언어의 문서가 같은 제목 구조, 코드 블록 수, 표의 행 수를 유지하는지 테스트로 확인합니다.
+- 리포트와 명령 출력은 이전과 같이 한국어입니다.
+
+### English summary
+
+Documents now exist in English (`name.md`) and Korean (`name.ko.md`). The default README and the PyPI description are in English, and the Korean README moved to `README.ko.md`. English versions of the contributing guide, security policy, architecture, release procedure and `tests/lab` guide were added, and the issue and pull request forms carry both languages. A test checks that the two versions of each document keep the same heading structure, number of code blocks and number of table rows. Reports and command output remain in Korean.
 
 ## [0.1.1] - 2026-12-22
 

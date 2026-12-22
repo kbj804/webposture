@@ -1,0 +1,88 @@
+# 구조
+
+[English](architecture.md) | 한국어
+
+모든 진입점(CLI, Claude 스킬, 향후 MCP 서버)은 하나의 코어를 사용하며, 코어는 소유 인증 관문을 통과한 대상에 대해서만 프로브를 실행합니다.
+
+```text
+CLI / 스킬 / MCP
+      │
+      ▼
+ownership.guard.require_verified()   ← 관문은 여기 한 곳
+      │  VerifiedTarget
+      ▼
+probes  (관측: TLS 핸드셰이크, GET/HEAD)
+      │  Observation
+      ▼
+checks  (판정: 양호 / 취약 / 해당 없음 / 점검 불가)
+      │  Finding
+      ▼
+scoring, report  (양자내성 준비도 점수, 한국어 리포트, JSON)
+```
+
+## 설계 원칙
+
+- 관문은 한 곳에 둡니다. 프로브는 `VerifiedTarget`만 받으며, `VerifiedTarget`은 `ownership.guard.require_verified()`만 생성할 수 있습니다. 이 함수는 호출될 때마다 TXT 레코드를 다시 확인하고, 호스트가 공개 IP를 가리키는지도 확인합니다. 프로브는 `probes.run_probe()`로만 실행합니다.
+- 관측과 판정을 분리합니다. 프로브는 값을 수집하고, 체크가 양호와 취약을 판정합니다. 판정 로직은 네트워크 없이 테스트할 수 있습니다.
+- 기준은 데이터로 관리합니다. KISA, ISMS-P 대응과 전환 일정은 `standards/`의 YAML 파일에 있습니다. 기준이 개정되면 데이터만 수정합니다.
+
+## 디렉터리
+
+| 경로 | 역할 |
+| --- | --- |
+| `src/webposture/cli.py` | Typer 명령 |
+| `src/webposture/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
+| `src/webposture/audit.py` | 점검 기록 (`~/.webposture/audit.log`) |
+| `src/webposture/models.py` | Target, Observation, Finding, Report |
+| `src/webposture/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
+| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
+| `src/webposture/checks/` | 항목별 판정 |
+| `src/webposture/scoring/` | 양자내성 준비도 점수 |
+| `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
+| `src/webposture/report/` | 한국어 리포트 템플릿과 렌더링 |
+| `skills/webposture/` | Claude 스킬 |
+| `tests/unit/` | 네트워크 없이 실행하는 단위 테스트 |
+| `tests/lab/` | 실제 nginx, Apache, Caddy를 사용하는 검증 (수동 실행, CI에서는 실행하지 않음) |
+
+## HTTP 프로브의 제약
+
+- `target.addresses`로만 접속합니다. URL에는 IP 주소를 사용하고, 호스트 이름은 `Host` 헤더와 TLS SNI로 전달합니다. 인증서는 호스트 이름으로 검증합니다.
+- 같은 호스트의 HTTPS 리다이렉트만 3회까지 따라갑니다. 다른 호스트, 다른 포트, HTTP로 향하는 리다이렉트는 따라가지 않고 `external_redirect`에 기록합니다.
+- 응답 본문을 읽지 않습니다. 쿠키 값은 관측 단계에서 제거하고, 헤더는 판정에 사용하는 것만 보관합니다.
+- 모든 연결은 `probes.limits.RequestBudget`을 거칩니다. 상한은 점검 1회당 100회, 초당 5회입니다.
+
+## TLS 프로브의 제약
+
+- `tls_hello`는 직접 구성한 ClientHello를 전송하고 서버의 첫 응답(ServerHello, HelloRetryRequest, alert)만 읽은 뒤 연결을 종료합니다. 핸드셰이크를 완료하지 않으므로 사용자 컴퓨터의 OpenSSL이 지원하는 기능에 영향을 받지 않습니다. 바이트를 구성하고 해석하는 코드는 `probes/tls_wire.py`에 있습니다.
+- 하이브리드 그룹은 `supported_groups`에 그룹 하나, 빈 `key_share`를 넣어 전송하고 HelloRetryRequest가 해당 그룹을 선택하는지로 판단합니다.
+- 응답은 세 가지로 분류합니다. 허용, 명시적 거절(alert 또는 연결 종료), 알 수 없음(시간 초과, TLS가 아닌 응답)입니다. 알 수 없음은 판정에서 점검 불가가 됩니다.
+- 연결 종료로 얻은 "거절"이 하나라도 있으면 마지막에 대조 확인을 수행합니다. 처음에 응답을 받았던 ClientHello를 다시 전송하여 응답이 없으면 접속 제한이 적용된 것으로 보고, 해당 판정을 모두 알 수 없음으로 처리합니다.
+- `tls_cert`는 일반적인 핸드셰이크로 인증서를 검증합니다. 신뢰 목록은 `certifi`의 Mozilla 루트 목록입니다. 검증에 실패하면 검증 없는 핸드셰이크로 인증서만 읽습니다.
+- 세 프로브는 요청 상한 하나를 공유합니다(`scan.default_probes`).
+
+## 판정 원칙
+
+- 판정 근거가 불확실하면 취약이 아니라 점검 불가로 판정합니다. 첫 페이지가 2xx 응답이 아니면 헤더가 없다는 사실만으로 취약을 부여하지 않습니다(`checks/page.py`).
+- 서버에서 받은 문자열을 요약 문장에 넣을 때는 `checks.quote()`로 감쌉니다. 리포트가 Markdown이므로 헤더 값이 표나 링크를 깨뜨리지 않게 하기 위해서입니다.
+- 아직 구현하지 않은 항목은 `Report.skipped`에 넣습니다. 누락된 항목이 양호로 읽혀서는 안 됩니다.
+- 양자내성 준비도 점수는 입력 가운데 하나라도 알 수 없음이면 산정하지 않습니다(`scan.pqc_inputs`).
+
+## 기준 데이터
+
+`src/webposture/standards/`의 YAML은 판정 코드와 별개로 변경되는 내용을 담습니다. 기준이 개정되면 코드가 아니라 이 파일을 수정합니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `checks.yaml` | 18개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
+| `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. 확인 근거를 주석에 기록 |
+| `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
+| `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |
+
+서버 설정 예시는 서버 설정으로 조치할 수 있는 항목에만 있으며, 있는 경우 세 서버 모두에 대해 제공합니다(`tests/unit/test_standards.py`). 원문을 직접 확인하지 못한 값은 주석과 리포트 부록에 그 사실을 기록합니다.
+
+## 새 프로브 추가 절차
+
+1. `probes/`에 클래스를 만들고 `run(self, target: VerifiedTarget) -> Observation`을 구현합니다.
+2. 호스트 이름을 다시 조회하지 않고 `target.addresses`로 연결합니다. 인증 시 확인한 주소입니다.
+3. 읽기 전용 요청만 전송합니다. 요청에는 `webposture.USER_AGENT`를 넣습니다.
+4. `tests/unit/test_probes_gate.py`가 통과하는지 확인합니다.

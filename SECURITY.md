@@ -1,43 +1,45 @@
-# 보안 정책
+# Security policy
 
-## 취약점 신고
+English | [한국어](SECURITY.ko.md)
 
-webposture에서 보안 취약점을 발견한 경우 공개 이슈로 등록하지 말고, 이 저장소 **Security** 탭의 **Report a vulnerability**로 비공개 신고해 주십시오.
+## Reporting a vulnerability
 
-다음 문제는 우선하여 처리합니다.
+If you find a security vulnerability in webposture, do not open a public issue. Report it privately through **Report a vulnerability** on the **Security** tab of this repository.
 
-- 소유 인증을 건너뛰거나 속일 수 있는 문제
-- 인증한 도메인이 아닌 대상이나 내부망 주소로 요청이 전송되게 할 수 있는 문제
-- 토큰이나 점검 결과가 의도하지 않은 곳으로 유출되는 문제
+The following problems are handled first.
 
-신고에는 재현 방법과 영향을 받는 버전을 포함해 주십시오.
+- A way to skip or deceive ownership verification
+- A way to make requests go to a target other than the verified domain, or to an internal network address
+- A leak of tokens or scan results to a place that was not intended
 
-## 지원 버전
+Please include steps to reproduce and the affected version.
 
-가장 최근에 릴리스한 버전과 `main` 브랜치를 대상으로 수정합니다.
+## Supported versions
 
-## 악용에 대한 입장
+Fixes are made to the most recent release and to the `main` branch.
 
-webposture는 본인이 소유하거나 점검 권한이 있는 도메인만 점검하도록 설계했습니다. 따라서 소유 인증은 끌 수 없으며 공격성 요청은 전송하지 않습니다.
+## Position on misuse
 
-오픈소스이므로 코드를 수정해 인증을 제거하고 사용하는 것까지 막을 수는 없습니다. 이 프로젝트는 그러한 사용을 지원하지 않습니다. 허가받지 않은 사이트를 점검하면 법적 책임이 발생할 수 있습니다.
+webposture is designed to check only domains that you own or are authorized to test. For that reason ownership verification cannot be turned off and no offensive requests are sent.
 
-webposture가 악용된 사례를 확인한 경우 같은 경로로 알려 주십시오.
+Because it is open source, nothing can stop someone from editing the code to remove verification. This project does not support such use. Scanning sites without permission can carry legal liability.
 
-## 소유 인증의 보호 범위
+If you see a case of webposture being misused, please report it through the same channel.
 
-소유 인증은 해당 도메인의 DNS를 수정할 수 있는 사람이 점검을 시작했다는 사실을 확인합니다. 그 이상은 보장하지 않습니다.
+## What ownership verification protects
 
-### 차단하는 것
+Ownership verification confirms that the scan was started by someone who can edit the domain's DNS. It guarantees nothing beyond that.
 
-- 인증하지 않은 도메인의 점검. TXT 레코드가 없거나 삭제되면 점검하지 않습니다.
-- 위조한 DNS 응답을 이용한 인증 통과. 리졸버는 고정되어 있으며, 조회 시 환경 변수의 프록시와 인증서 설정을 사용하지 않습니다.
-- 공개된 TXT 레코드를 이용한 인증 기록 위조. DNS에는 토큰의 SHA-256 값만 있고, 토큰은 인증한 사용자의 컴퓨터에만 있습니다.
-- 사설, 루프백, 링크 로컬 주소로 향하는 요청.
+### What it blocks
 
-### 차단하지 못하는 것
+- Scanning an unverified domain. If the TXT record is missing or has been removed, no scan runs.
+- Passing verification with forged DNS answers. The resolvers are fixed, and lookups do not use proxy or certificate settings from environment variables.
+- Forging a verification record from the public TXT record. DNS carries only the SHA-256 of the token, and the token exists only on the machine of the user who verified.
+- Requests to private, loopback and link-local addresses.
 
-- 인증한 이름이 가리키는 서버의 소유자는 확인하지 않습니다. 도메인 소유자가 A 레코드를 타인의 IP로 지정하면 해당 서버로 TLS 핸드셰이크와 첫 페이지 요청이 전송됩니다(점검 1회당 최대 100회, 통상 25회 안팎). 요청은 읽기 전용이며 User-Agent에 webposture임을 표시합니다.
-- 하위 도메인은 등록 도메인의 인증에 포함됩니다. 외부 호스팅이나 CDN을 가리키는 하위 도메인도 점검할 수 있습니다. 해당 서비스가 점검을 허용하는지는 사용자가 확인해야 합니다.
-- 사용자 컴퓨터에서 코드나 환경을 변경하는 경우는 막지 못합니다. 운영체제의 리졸버(`/etc/hosts` 포함)를 변경하면 인증한 이름으로 다른 서버에 접속할 수 있습니다.
-- DNS 수정 권한과 점검 권한은 별개입니다. 회사 도메인은 DNS를 수정할 수 있더라도 사내 보안 승인이 별도로 필요할 수 있습니다.
+### What it does not block
+
+- It does not confirm who owns the server that the verified name points to. If the domain owner points an A record at someone else's IP address, TLS handshakes and first-page requests are sent to that server (at most 100 per scan, usually about 25). The requests are read-only and the User-Agent identifies webposture.
+- Subdomains are covered by the verification of the registrable domain. Subdomains that point to external hosting or a CDN can also be scanned. Whether that service allows testing is for the user to confirm.
+- It cannot prevent changes to the code or the environment on the user's machine. With a changed operating system resolver (including `/etc/hosts`), the verified name can lead to a different server.
+- Permission to edit DNS and permission to test are separate. For a company domain, separate approval from the security team may be needed even if you can edit DNS.

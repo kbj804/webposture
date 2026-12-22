@@ -1,0 +1,248 @@
+# webposture
+
+[![CI](https://github.com/kbj804/webposture/actions/workflows/ci.yml/badge.svg)](https://github.com/kbj804/webposture/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/webposture?label=PyPI)](https://pypi.org/project/webposture/)
+[![Python](https://img.shields.io/pypi/pyversions/webposture?label=Python)](https://pypi.org/project/webposture/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/kbj804/webposture/blob/main/LICENSE)
+
+[English](https://github.com/kbj804/webposture/blob/main/README.md) | 한국어
+
+webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 한국어 리포트로 출력합니다.
+
+## 배경
+
+Censys의 2026년 12월 조사에 따르면 한국에 있는 TLS 서비스 약 1,519만 개 가운데 양자내성 키 교환을 지원하는 비율은 2.3%입니다. 전 세계 기준으로는 20.1%입니다. ([Censys 블로그](https://censys.com/blog/how-ready-is-the-internet-for-the-post-quantum-transition/)) webposture는 운영 중인 서비스가 이 가운데 어디에 해당하는지 확인하는 용도로 만들었습니다.
+
+## 빠른 시작
+
+[uv](https://docs.astral.sh/uv/)가 설치되어 있으면 별도 설치 없이 실행할 수 있습니다. `example.com`은 점검할 도메인으로 바꿉니다.
+
+```bash
+uvx webposture verify start example.com   # DNS에 추가할 TXT 레코드 출력
+uvx webposture verify check example.com   # 레코드 확인 후 소유 인증 기록
+uvx webposture scan example.com           # 점검 후 report.md 생성
+```
+
+```text
+$ webposture scan www.example.com
+www.example.com 점검을 마쳤습니다. 취약 9개 (상 1, 중 5, 하 3), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
+리포트: report.md
+```
+
+리포트에는 항목별 판정과 관측한 값, 대응하는 KISA·ISMS-P 항목, 우선 조치 항목 세 가지, nginx·Apache·Caddy 설정 예시가 포함됩니다. 형식은 [리포트 예시](https://github.com/kbj804/webposture/blob/main/docs/sample-report.md)에서 확인할 수 있습니다. 이 예시는 테스트용 모의 응답으로 생성한 것입니다.
+
+v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확인했으나 실제 서비스를 점검한 사례는 아직 적습니다. 결과가 예상과 다르면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주십시오. 확인하지 못한 사항은 [알려진 한계](#알려진-한계)에 정리했습니다.
+
+## 기능
+
+1. 소유 인증: DNS TXT 레코드로 도메인 소유를 확인합니다. 인증하지 않은 도메인은 점검을 거부합니다.
+2. 점검: TLS 설정, 보안 헤더, 쿠키, 양자내성 준비도를 확인합니다. TLS 핸드셰이크와 GET, HEAD 같은 읽기 전용 요청만 사용합니다.
+3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 한국어 보고서로 출력합니다.
+
+## 원칙
+
+webposture는 다음 작업을 수행하지 않습니다.
+
+- 인증하지 않은 도메인은 점검하지 않습니다. 인증을 건너뛰는 옵션은 제공하지 않습니다.
+- 공격성 점검은 수행하지 않습니다. SQL 인젝션이나 XSS 페이로드 전송, 로그인 시도, 경로 무작위 대입, 포트 스캔은 포함하지 않습니다.
+- 타인의 사이트를 대상으로 한 순위표를 만들지 않습니다.
+- 인증 심사를 대체하지 않습니다. 리포트는 자가 점검 자료입니다.
+
+## 설치
+
+파이썬 3.11 이상이 필요합니다.
+
+```bash
+uvx webposture --help            # 설치 없이 실행
+uv tool install webposture       # 명령으로 설치
+pipx install webposture          # pipx 사용 시
+```
+
+저장소에서 직접 실행하려면 다음과 같이 합니다.
+
+```bash
+git clone https://github.com/kbj804/webposture.git
+cd webposture
+uv sync
+uv run webposture --help
+```
+
+## 사용법
+
+```bash
+webposture verify start example.com    # 토큰 생성, 추가할 TXT 레코드 출력
+webposture verify check example.com    # DNS 확인 후 인증 기록
+webposture scan example.com            # 점검 후 report.md 생성
+webposture scan example.com --format json -o -   # JSON을 표준 출력으로 내보냄
+webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
+webposture domains                     # 인증한 도메인 목록
+webposture explain TLS-07              # 점검 항목 설명과 조치 방법
+```
+
+### 점검 방식
+
+`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 전송하고 `report.md`를 생성합니다. 연결 횟수는 모두 합해 25회 안팎입니다.
+
+1. `http://example.com/`에 한 번 요청하여 HTTPS로 리다이렉트하는지 확인합니다.
+2. `https://example.com/`에 요청하여 첫 페이지의 응답 헤더와 쿠키 속성을 확인합니다. 같은 호스트 안의 리다이렉트만 3회까지 따라갑니다.
+3. 같은 주소에 `Origin` 헤더를 추가해 한 번 더 요청하여 CORS 응답을 확인합니다.
+4. 조건을 하나씩 바꾼 TLS ClientHello를 15회가량 전송하여 서버가 허용하는 TLS 버전, 약한 스위트, RSA 키 교환, 키 교환 그룹을 확인합니다. 서버의 첫 응답만 받고 연결을 종료합니다.
+5. 일반적인 TLS 핸드셰이크를 한 번 수행하여 인증서의 유효성과 키 종류를 확인합니다.
+
+점검 과정에서 다음 사항을 지킵니다.
+
+- 소유 인증 시 확인한 IP 주소로만 접속합니다. 다른 호스트로 향하는 리다이렉트는 따라가지 않고 리포트에 기록합니다.
+- 프록시를 거치지 않고 서버에 직접 접속합니다. 프록시를 거친 결과가 아니라 서버 자체의 설정을 확인하기 위해서입니다. 외부로 직접 연결할 수 없는 네트워크에서는 점검할 수 없습니다.
+- 응답 본문은 읽지 않습니다. 쿠키는 이름과 속성만 확인하며 값은 저장하지 않습니다.
+- 점검 1회당 연결은 100회 이하, 초당 5회 이하로 제한합니다.
+- HTTP 요청의 User-Agent는 `webposture/<버전> (+저장소 주소)`입니다. 전송한 요청과 TLS 연결은 리포트 부록에 모두 기록됩니다.
+- 점검 일시와 대상 도메인을 사용자 컴퓨터의 `~/.webposture/audit.log`에 기록합니다.
+- 판정 근거가 불확실하면 취약이 아니라 점검 불가로 판정합니다. 예를 들어 첫 페이지가 403 응답이면 헤더가 없더라도 취약으로 기록하지 않습니다.
+
+### 소유 인증 절차
+
+1. `webposture verify start example.com`을 실행하면 추가할 TXT 레코드가 출력됩니다.
+
+   ```text
+   이름: _webposture.example.com
+   값:   webposture-verify=<토큰의 SHA-256 값>
+   ```
+
+2. DNS 관리 화면에서 해당 레코드를 추가합니다.
+3. `webposture verify check example.com`을 실행합니다. 공개 DNS 두 곳(Cloudflare, Google)에 DNS over HTTPS로 조회하며, 두 곳 모두에서 값이 일치해야 통과합니다.
+4. `webposture scan`은 실행할 때마다 TXT 레코드를 다시 확인합니다. 레코드를 삭제하면 점검도 중단됩니다.
+
+참고 사항은 다음과 같습니다.
+
+- 인증 단위는 `example.com`, `example.co.kr` 같은 등록 도메인입니다. 인증한 도메인의 하위 도메인(`www`, `api`)은 별도로 인증하지 않아도 됩니다.
+- 토큰은 사용자 컴퓨터(`~/.webposture/domains.json`)에만 저장하고, DNS에는 토큰의 SHA-256 값만 게시합니다. 공개된 TXT 레코드로는 토큰을 알 수 없습니다. webposture는 서버를 운영하지 않으며 어떤 정보도 외부로 전송하지 않습니다.
+- DNS 리졸버는 옵션으로 변경할 수 없고, 조회 시 환경 변수의 프록시와 인증서 설정도 사용하지 않습니다. 위조한 DNS 응답으로 인증을 통과하는 경로를 차단하기 위해서입니다. 따라서 DNS over HTTPS가 차단된 네트워크에서는 인증과 점검을 수행할 수 없습니다.
+- 공개 IP를 가리키는 호스트만 점검합니다. 사설, 루프백, 링크 로컬 주소는 거부합니다.
+- 인증한 도메인의 DNS가 가리키는 서버로 접속합니다. 해당 서버에 대한 권한 확인은 DNS 관리자의 책임입니다. 타인의 서버를 가리키는 하위 도메인(외부 호스팅, CDN 등)은 해당 서비스의 약관이 점검을 허용하는지 먼저 확인하십시오.
+
+### 조치 방법 안내
+
+취약으로 판정한 항목마다 조치 내용과 nginx, Apache, Caddy 설정 예시를 리포트에 기록합니다. `webposture explain <항목 ID>`로도 확인할 수 있습니다.
+
+```text
+$ webposture explain TLS-07
+[TLS-07] HSTS
+  ...
+  조치 방법: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두십시오.
+  nginx 예시:
+    add_header Strict-Transport-Security "max-age=31536000" always;
+  Apache 예시:
+    Header always set Strict-Transport-Security "max-age=31536000"
+  Caddy 예시:
+    header Strict-Transport-Security "max-age=31536000"
+```
+
+쿠키 속성이나 CORS처럼 애플리케이션에서 조치해야 하는 항목에는 서버 설정 예시가 없습니다. 설정 예시는 각 서버의 공식 문서를 따랐습니다. `tests/lab/test_examples.py`는 예시를 nginx, Apache, Caddy에 적용한 뒤 다시 점검하여 판정이 양호로 바뀌는지 확인합니다(nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 확인). 하이브리드 키 교환 예시는 nginx 1.29(OpenSSL 3.5.5)에서 확인했으며(`tests/lab/test_lab.py`), Apache와 Caddy 예시는 실제 서버에서 확인하지 못했습니다.
+
+### 종료 코드
+
+| 코드 | 의미 |
+| --- | --- |
+| 0 | 점검 완료, 기준 충족 |
+| 1 | 점검 완료, `--fail-under` 기준 미달 |
+| 2 | 인증하지 않은 도메인이므로 점검하지 않음 |
+| 3 | 네트워크 오류 또는 예상하지 못한 오류로 점검 실패 |
+
+## Claude 스킬
+
+[`skills/webposture`](https://github.com/kbj804/webposture/blob/main/skills/webposture/SKILL.md)는 Claude Code 등의 에이전트가 webposture를 사용하는 절차를 기술한 스킬입니다. 스킬을 설치하면 "내 사이트 점검해줘"와 같은 요청에 대해 소유 인증 확인, 점검, 결과 요약, 서버별 조치 방법 안내를 차례로 수행합니다.
+
+```bash
+# webposture 명령 설치
+uv tool install webposture
+
+# 스킬을 Claude Code의 스킬 폴더에 복사
+git clone https://github.com/kbj804/webposture.git
+mkdir -p ~/.claude/skills
+cp -r webposture/skills/webposture ~/.claude/skills/
+```
+
+스킬 역시 인증하지 않은 도메인은 점검하지 않습니다. 다른 도구로 우회하여 점검하지 않도록 하는 규칙이 스킬에 포함되어 있습니다.
+
+## 점검 항목
+
+18개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다.
+
+| 분류 | 항목 |
+| --- | --- |
+| TLS (7) | HTTPS 강제, 프로토콜 버전, 약한 암호 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS |
+| 헤더 (6) | CSP, MIME 스니핑 방지, 클릭재킹 방지, 리퍼러 정책, 서버 정보 노출, CORS |
+| 쿠키 (3) | Secure, HttpOnly, SameSite |
+| 양자내성 (2) | 하이브리드 ML-KEM 키 교환 지원, 하이브리드 우선 선택 |
+
+KISA 항목 코드(SN 데이터 평문 전송, XS 크로스사이트 스크립트, IL 정보 누출, CC 쿠키 변조)는 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법 상세가이드」 원문에서, ISMS-P 번호는 KISA 인증기준 안내서(2023.11)에서 확인했습니다. 점검 항목과 기준 항목의 대응은 webposture의 해석입니다. 기준 항목의 판단 기준을 직접 확인하는 점검에는 코드만 표기하고, 같은 위험을 줄이는 설정에는 "관련"을 별도로 표기합니다. 이 대응은 심사 판단을 대체하지 않습니다.
+
+## 양자내성 준비도 점수
+
+점수는 0~100점이며 키 교환에 60점을 배정합니다. 암호문을 수집해 두었다가 이후에 해독하는 공격은 키 교환을 대상으로 하기 때문입니다. 하이브리드 키 교환을 지원하지 않으면 최고 50점이므로 C 등급을 넘지 못합니다.
+
+| 항목 | 배점 |
+| --- | --- |
+| TLS 1.3 지원 | 10 |
+| 하이브리드 키 교환 지원 (PQC-01) | 40 |
+| 하이브리드 우선 선택 (PQC-02) | 10 |
+| TLS 1.0, 1.1 꺼짐 | 10 |
+| RSA 키 교환 꺼짐 | 10 |
+| 약한 암호 스위트 꺼짐 | 5 |
+| 인증서 키 길이 충족 | 5 |
+| 인증서 유효기간 100일 이하 | 10 |
+
+등급은 A(85점 이상), B(70점 이상), C(50점 이상), D(50점 미만)입니다. 확인하지 못한 항목이 있으면 추정값을 사용하지 않고 점수를 산정하지 않습니다.
+
+하이브리드 그룹 지원 여부는 직접 구성한 TLS ClientHello로 확인합니다. `supported_groups`에 그룹 하나만 넣고 `key_share`를 비워 전송하면, 해당 그룹을 지원하는 TLS 1.3 서버는 HelloRetryRequest로 그 그룹을 선택합니다. 이 방식은 양자내성 연산을 구현할 필요가 없고 사용자 컴퓨터의 OpenSSL 버전에도 영향을 받지 않습니다. 확인하는 그룹은 `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`입니다.
+
+이 방식은 OpenSSL 3.5 서버를 여러 설정으로 구동한 뒤 결과가 설정과 일치하는지 테스트로 검증합니다(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과를 얻었고, OpenSSL 3.5.5 클라이언트의 결과와도 일치했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
+
+## 알려진 한계
+
+v0.1 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+
+- 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
+- 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
+- testssl.sh와의 비교는 수행하지 못했습니다. 프로브 결과는 OpenSSL 3.5.5의 `openssl s_client`와 대조했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
+- 첫 페이지만 점검합니다. 로그인 이후에 설정되는 쿠키나 다른 경로의 헤더는 확인하지 못합니다.
+- 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
+- 리포트는 한국어로만 제공합니다.
+- ISMS-P 고시 원문(국가법령정보센터)과는 직접 대조하지 못했습니다. 번호와 명칭은 KISA 안내서로 확인했습니다.
+
+## 로드맵
+
+| 버전 | 내용 | 상태 |
+| --- | --- | --- |
+| v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
+| v0.2 | MCP 서버, HTML 리포트, 노출 점검, DNS 점검 | 예정 |
+
+변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
+
+## 기여
+
+버그 신고, 조치 방법 문구와 설정 예시 추가, 실제 서버에서 점검한 결과 공유를 환영합니다. 참여 방법은 [CONTRIBUTING.ko.md](https://github.com/kbj804/webposture/blob/main/CONTRIBUTING.ko.md)에 있습니다.
+
+## 개발
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+```
+
+구조와 설계 원칙은 [docs/architecture.ko.md](https://github.com/kbj804/webposture/blob/main/docs/architecture.ko.md)에 있습니다.
+
+## 유의 사항
+
+- webposture는 본인이 소유하거나 점검 권한이 있는 도메인에만 사용하십시오.
+- DNS를 수정할 권한과 점검 권한은 별개입니다. 회사 도메인은 DNS를 수정할 수 있더라도 사내 보안 승인이 별도로 필요할 수 있습니다.
+- 리포트는 자동 점검 결과이며, 자동 점검으로 확인할 수 없는 문제가 있을 수 있습니다.
+- 이 문서는 법률 자문이 아닙니다. 허가받지 않은 시스템을 점검하면 정보통신망법 등에 따라 책임을 질 수 있습니다.
+
+보안 취약점과 악용 사례 신고는 [SECURITY.ko.md](https://github.com/kbj804/webposture/blob/main/SECURITY.ko.md)를 참고하십시오.
+
+## 라이선스
+
+[Apache-2.0](https://github.com/kbj804/webposture/blob/main/LICENSE)
