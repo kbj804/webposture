@@ -288,7 +288,7 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-The default scan has 25 checks. Twenty-two are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The eight exposure checks and the zone transfer check run only when asked for and send requests to a fixed list of paths beyond the first page, with the OPTIONS and TRACE methods, and to the name servers of the domain. TLS-09 and EXP-05 to EXP-08 were added after 0.4.0 and are not in a release on PyPI yet. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
+The default scan has 25 checks. Twenty-two are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The eight exposure checks and the zone transfer check run only when asked for and send requests to a fixed list of paths beyond the first page, with the OPTIONS and TRACE methods, and to the name servers of the domain. TLS-09 and EXP-05 to EXP-08 are available from 0.5.0. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |
@@ -327,7 +327,7 @@ The method is verified by tests that start OpenSSL 3.5 servers in several config
 
 ## Known limitations
 
-Not verified or not supported as of v0.4:
+Not verified or not supported as of v0.5:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
@@ -356,6 +356,7 @@ Not verified or not supported as of v0.4:
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
 | v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC, zone transfer), check of the CA keys in the certificate chain | Released |
+| v0.5 | Five more checks for KISA guide items judged from outside (TLS enabled, error pages, WebDAV, HTTP methods), and for each guide item the tool does not judge, how to confirm it, in the HTML report | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

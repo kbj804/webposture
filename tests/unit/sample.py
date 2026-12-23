@@ -4,7 +4,8 @@ from a fixed, in-memory response, and the same report as HTML
 
 The sample is what a reader sees first, so a test keeps it in step with the code. The
 picture at the top of the README (``sample_image.py``) is drawn from the same report.
-Refresh it with ``WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py``.
+Refresh it with ``WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py
+tests/unit/test_html_report.py``; the second file writes the HTML reports.
 """
 
 from __future__ import annotations

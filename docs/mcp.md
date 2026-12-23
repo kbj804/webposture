@@ -134,4 +134,4 @@ Tool names, tool descriptions and the server instructions are in English in both
 - The server offers tools only. It has no MCP resources and no prompts.
 - There is no equivalent of `--fail-under`. Thresholds for CI belong to the command line.
 - A scan that has started runs to its end even if the client cancels the call.
-- As of 0.4.0 the server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py`). It has not been run end to end in Claude Desktop or Claude Code.
+- As of 0.5.0 the server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py`). It has not been run end to end in Claude Desktop or Claude Code.

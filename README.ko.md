@@ -288,7 +288,7 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 ## 점검 항목
 
-기본 점검은 25개 항목입니다. 22개 항목은 TLS 핸드셰이크와 첫 페이지 요청만으로 판정하고, DNS 항목 3개는 공개 DNS 리졸버에 조회하여 판정합니다. 노출 점검 8개 항목과 영역 전송 점검 1개 항목은 요청한 경우에만 실행하며, 첫 페이지 밖의 정해진 경로와 도메인의 네임서버에 요청을 보내고 OPTIONS와 TRACE 메서드의 요청을 보냅니다. TLS-09와 EXP-05부터 EXP-08까지는 0.4.0 이후에 추가한 항목이며 아직 PyPI 릴리스에 포함되지 않았습니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.
+기본 점검은 25개 항목입니다. 22개 항목은 TLS 핸드셰이크와 첫 페이지 요청만으로 판정하고, DNS 항목 3개는 공개 DNS 리졸버에 조회하여 판정합니다. 노출 점검 8개 항목과 영역 전송 점검 1개 항목은 요청한 경우에만 실행하며, 첫 페이지 밖의 정해진 경로와 도메인의 네임서버에 요청을 보내고 OPTIONS와 TRACE 메서드의 요청을 보냅니다. TLS-09와 EXP-05부터 EXP-08까지는 0.5.0부터 제공합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.
 
 | 분류 | 항목 |
 | --- | --- |
@@ -327,7 +327,7 @@ KISA 항목 코드는 「2026 주요정보통신기반시설 기술적 취약점
 
 ## 알려진 한계
 
-v0.4 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.5 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
@@ -356,6 +356,7 @@ v0.4 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.2 | 영어 리포트와 명령 출력(`--lang`), JSON의 언어 중립 코드 | 공개 |
 | v0.3 | 키 교환 그룹 목록 확대(ML-KEM 단독, 초안 및 폐기 그룹), Permissions-Policy와 Cross-Origin-Opener-Policy 점검, HSTS preload 조건 안내, 제품 정보 헤더 확대 | 공개 |
 | v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트, 노출 점검(`--exposure`), DNS 점검(CAA, DNSSEC, 영역 전송), 인증서 체인의 CA 키 점검 | 공개 |
+| v0.5 | KISA 가이드 항목 가운데 외부에서 판정하는 점검 5개 추가(TLS 활성화, 에러 페이지, WebDAV, HTTP 메서드), 도구가 판정하지 않는 가이드 항목의 확인 방법을 HTML 리포트에 수록 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

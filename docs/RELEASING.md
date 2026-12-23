@@ -26,7 +26,7 @@ This document is for maintainers. Pushing a tag makes GitHub Actions (`.github/w
 3. Regenerate the sample report and run all checks.
 
    ```bash
-   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py
+   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py tests/unit/test_html_report.py
    uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
    ```
 

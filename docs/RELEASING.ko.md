@@ -26,7 +26,7 @@
 3. 예시 리포트를 다시 생성하고 전체 검사를 실행합니다.
 
    ```bash
-   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py
+   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py tests/unit/test_html_report.py
    uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
    ```
 
