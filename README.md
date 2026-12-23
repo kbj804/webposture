@@ -110,7 +110,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 ## What it does
 
 1. Ownership verification: confirms that the domain is yours with a DNS TXT record. Unverified domains are refused.
-2. Checks: TLS configuration, security headers, cookies, post-quantum readiness and DNS settings (CAA, DNSSEC). When asked, also files and pages that are exposed to the outside. Only TLS handshakes and read-only requests such as GET and HEAD are sent to the server, and the DNS settings are looked up at public DNS resolvers.
+2. Checks: TLS configuration, security headers, cookies, post-quantum readiness and DNS settings (CAA, DNSSEC). When asked, also files and pages that are exposed to the outside, and whether the name servers allow zone transfers. Only TLS handshakes and read-only requests such as GET and HEAD are sent to the server, and the DNS settings are looked up at public DNS resolvers.
 3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria, as Markdown, JSON or HTML.
 
 ## Principles
@@ -118,7 +118,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 webposture does not do the following.
 
 - It does not scan unverified domains. There is no option to skip verification.
-- It does not run offensive tests. It sends no SQL injection or XSS payloads, makes no login attempts, and does no path brute forcing or port scanning. Requests for paths beyond the first page are sent only when the exposure checks are asked for, and only to a fixed list of 25 paths that the documentation publishes.
+- It does not run offensive tests. It sends no SQL injection or XSS payloads, makes no login attempts, and does no path brute forcing or port scanning. Requests for paths beyond the first page are sent only when the exposure checks are asked for, and only to a fixed list of 25 paths that the documentation publishes. Zone transfer requests to the name servers of the domain are sent under the same condition only, once per name server.
 - It does not build rankings of other people's sites.
 - It does not replace a certification audit. The report is self-assessment material.
 
@@ -152,7 +152,7 @@ webposture scan example.com --format html        # write report.html, a check re
 webposture scan example.com --format html --baseline before.json   # compare with an earlier JSON result
 webposture report result.json          # write the HTML report again from a saved JSON result
 webposture scan example.com --fail-under B       # exit code 1 when readiness is below B (for CI)
-webposture scan example.com --exposure          # include the exposure checks (more requests, to 25 fixed paths)
+webposture scan example.com --exposure          # include the exposure and zone transfer checks (more requests)
 webposture domains                     # list verified domains
 webposture explain TLS-07              # describe a check and how to fix it
 webposture scan example.com --lang ko  # choose the output language (ko or en)
@@ -161,7 +161,7 @@ webposture mcp                         # run the MCP server (needs the mcp extra
 
 ### How a scan works
 
-`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 30 connections. With `--exposure`, the [exposure checks](#exposure-checks) add at most 40 requests.
+`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 30 connections. With `--exposure`, the [exposure checks](#exposure-checks) add at most 40 requests, and the zone transfer check at most 8 requests to name servers.
 
 1. One request to `http://example.com/` to see whether it redirects to HTTPS.
 2. A request to `https://example.com/` to read the response headers and cookie attributes of the first page. It follows up to three redirects, on the same host only.
@@ -173,7 +173,7 @@ webposture mcp                         # run the MCP server (needs the mcp extra
 During a scan the following rules apply.
 
 - It connects only to the IP addresses confirmed during ownership verification. Redirects to another host are not followed and are recorded in the report.
-- The lookups of the DNS checks go only to the two public resolvers that ownership verification uses. The domain's name servers are not contacted directly, and no zone transfer is requested.
+- The lookups of the DNS checks go only to the two public resolvers that ownership verification uses. The default scan does not contact the domain's name servers and requests no zone transfer. Only with `--exposure` is each name server of the verified domain asked once for a zone transfer; the header of the answer is read and the connection is closed.
 - It connects to the server directly, without a proxy, so that it sees the server's own configuration and not a proxy's view of it. On a network with no direct outbound connections, scanning does not work.
 - It does not read the response body of the first page. For cookies it reads names and attributes and does not store values. The exposure checks read only the start of a response body, compare it with fixed marks, and do not store what was read.
 - A scan is limited to 100 connections, at no more than 5 per second.
@@ -183,7 +183,7 @@ During a scan the following rules apply.
 
 ### Exposure checks
 
-`webposture scan example.com --exposure` goes on, after the checks above, to see whether files and pages that should not be visible from outside can be opened. It sends requests to paths the site did not link to, so a firewall or a security operations team may record them as probing for vulnerabilities. For that reason they are not part of the default scan, and the report of a scan without the option lists the four checks as not run.
+`webposture scan example.com --exposure` goes on, after the checks above, to see whether files and pages that should not be visible from outside can be opened. It sends requests to paths the site did not link to, so a firewall or a security operations team may record them as probing for vulnerabilities. For that reason they are not part of the default scan, and the report of a scan without the option lists the four checks, and the zone transfer check below, as not run.
 
 | ID | Check | What it looks at |
 | --- | --- | --- |
@@ -193,6 +193,8 @@ During a scan the following rules apply.
 | EXP-04 | Administrator pages | Whether a login form or an authentication prompt answers on 8 administrator paths that are easy to guess |
 
 One request goes to each of 25 fixed paths and to one path used for comparison, and with one same-host redirect followed for an administrator path the total never exceeds 40. No word list is tried, no file names are guessed, no links are followed, and no login is attempted. The checks stop when the server answers 429 or does not answer three times in a row, and a check that could not be completed gets the verdict "could not check". A pass means nothing was found on those paths. It does not mean that no other path has the same problem. Every path requested, and how the verdicts are reached, is set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
+
+The same option also runs the zone transfer check (DNS-04). Each name server of the verified domain, at most 8 of them, is contacted on TCP port 53 and asked once for a transfer (AXFR) of that domain's zone, to see whether the request is refused. The only zone asked for is the domain whose ownership was verified, and a name server whose address is not public is not contacted. Only the header of the answer (response code and number of records) is read; even when a transfer is allowed, the records of the zone are not read or stored. Name servers are often run by a DNS provider, which is why the check is not part of the default scan. How the request is made and how the verdict is reached is set out in the [check guide: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.md#dns-04-dns-zone-transfer-restriction).
 
 ### How ownership verification works
 
@@ -282,7 +284,7 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-The default scan has 24 checks. Twenty-one are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The four exposure checks run only when asked for and send requests to a fixed list of paths beyond the first page. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
+The default scan has 24 checks. Twenty-one are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The four exposure checks and the zone transfer check run only when asked for and send requests to a fixed list of paths beyond the first page and to the name servers of the domain. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |
@@ -291,9 +293,10 @@ The default scan has 24 checks. Twenty-one are decided from TLS handshakes and r
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 | DNS (3) | CAA records, DNSSEC signing, DNSSEC algorithms |
+| DNS (1, on request) | Zone transfer restriction |
 | Exposure (4, on request) | Directory listing, repository and environment files, default and status pages, administrator pages |
 
-The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (DI directory indexing, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure). Of these, WEB-04, WEB-07, WEB-13, DI and AE are covered only when the exposure checks are run. The guide has no item that corresponds to the DNS checks, which are judged on the basis of internet standards (RFC 8659, RFC 9904, RFC 9905). The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
+The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (DI directory indexing, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure). Of these, WEB-04, WEB-07, WEB-13, DI and AE are covered only when the exposure checks are run. The guide has no item that corresponds to DNS-01 to DNS-03, which are judged on the basis of internet standards (RFC 8659, RFC 9904, RFC 9905). The zone transfer check (DNS-04) maps to two items outside the web chapters, the DNS zone transfer settings of U-50 (Unix server) and W-25 (Windows server); these two items were read in a public copy of the guide's PDF. The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
 
 ## Post-quantum readiness score
 
@@ -329,7 +332,8 @@ Not verified or not supported as of v0.3:
 - The header and cookie checks look at the first page only. Cookies set after a login and headers on other paths are not seen.
 - The exposure checks look at 25 fixed paths only. Other directories the site actually uses, backup files under other names, and administrator pages at other addresses and ports are not seen. EXP-04 cannot tell whether access restrictions or a second authentication factor apply.
 - The marks the exposure checks judge by were confirmed against the real output and the distributed files of nginx 1.24, Apache 2.4.58, Caddy 2.6.2, PHP 8.3 and Tomcat 10.1, and the checks were run against nginx, Apache and Caddy servers on a local machine (`tests/lab`). The listing pages of IIS, lighttpd and later versions of Caddy were not confirmed on real servers, and the exposure checks have not yet been run against a service in operation.
-- The DNS checks are judged from the answers of two public resolvers (Cloudflare, Google). The authorities named in the CAA records are not compared with the authority that issued the certificate the server uses. Whether zone transfers are allowed (U-50 and W-25 of the KISA guide) and mail records (SPF, DMARC and the like) are not checked.
+- The DNS checks are judged from the answers of two public resolvers (Cloudflare, Google). The authorities named in the CAA records are not compared with the authority that issued the certificate the server uses. Mail records (SPF, DMARC and the like) are not checked.
+- The zone transfer check (DNS-04) is the view from the address the scan ran on. The list of hosts allowed to transfer, and servers that are not in the list of name servers, cannot be checked, and on a network that blocks outbound connections to TCP port 53 the verdict is "could not check". It was tested with in-memory name servers and a local TCP server, and has not yet been run against real name servers.
 - The DNS checks were tested with in-memory resolvers and with mock answers in DNS over HTTPS format. They have not yet been run against the answers of the real public resolvers.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
 - The HTML report was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
@@ -344,7 +348,7 @@ Not verified or not supported as of v0.3:
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
-| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC) | Planned |
+| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC, zone transfer) | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

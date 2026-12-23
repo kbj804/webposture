@@ -66,6 +66,7 @@ The mapping to the web service chapter, to the settings the guide lists among it
 | EXP-02 Repository and environment files | IL Information leakage, WEB-13 Restrict exposure of configuration files | Direct for IL, related for WEB-13: the criterion of WEB-13 is file permissions inside the server, and this check only sees whether an environment file opens from outside |
 | EXP-04 Administrator pages | AE Administrator page exposure | Direct: only when the exposure checks are run, and within eight fixed administrator paths. Whether a second authentication factor applies cannot be checked |
 | DNS-01 to DNS-03 | None | The guide has no item on CAA or DNSSEC. Its DNS items (U-49, U-50, U-51, W-25, W-32) are in the server chapters and look at settings inside a DNS server |
+| DNS-04 DNS zone transfer restriction | U-50, W-25 DNS zone transfer settings | Direct: only when the zone transfer check is run. The guide looks at the settings inside the server, and this check at whether a request from outside is refused. The two items are outside the web chapters (chapter 1 Unix server, chapter 2 Windows server), so they are not counted among the items not covered |
 
 The criteria in the report are gists written by webposture, not the guide's wording. Check the original before citing them in a submission.
 

@@ -6,33 +6,40 @@ import yaml
 from webposture.checks import get_check, load_checks
 from webposture.probes.tls_hello import HYBRID_GROUPS
 from webposture.report.remediation import load_remediations
-from webposture.scan import DNS_CHECKS, EXPOSURE_CHECKS, HTTP_CHECKS, TLS_CHECKS
+from webposture.scan import (
+    DNS_CHECKS,
+    EXPOSURE_CHECKS,
+    HTTP_CHECKS,
+    TLS_CHECKS,
+    ZONE_TRANSFER_CHECK,
+)
 
 
 def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_28_checks_in_six_families() -> None:
+def test_there_are_29_checks_in_six_families() -> None:
     checks = load_checks()
-    assert len(checks) == 28
+    assert len(checks) == 29
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
         "TLS": 8,
         "HDR": 8,
         "CKY": 3,
         "PQC": 2,
-        "DNS": 3,
+        "DNS": 4,
         "EXP": 4,
     }
 
 
 def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
-    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *DNS_CHECKS, *EXPOSURE_CHECKS]
+    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *DNS_CHECKS, ZONE_TRANSFER_CHECK, *EXPOSURE_CHECKS]
     assert sorted(run_by) == sorted(load_checks())
     # The exposure checks are the ones a scan only runs when asked, and they come last.
     assert list(load_checks())[-4:] == list(EXPOSURE_CHECKS)
-    assert list(load_checks())[-7:-4] == list(DNS_CHECKS)
+    # Before them comes the zone transfer check, which is asked for with the same option.
+    assert list(load_checks())[-8:-4] == [*DNS_CHECKS, ZONE_TRANSFER_CHECK]
 
 
 def test_every_reference_points_at_a_known_item() -> None:
@@ -104,8 +111,9 @@ def test_every_implemented_check_has_a_remediation_text() -> None:
 def test_kisa_codes_have_the_guide_s_two_forms() -> None:
     # Web application items use two-letter codes (SN, XS, ...), web service items WEB-01 to
     # WEB-26. Numbered codes such as CI-17 came from a blog, not from the guide.
+    # The two zone transfer items of the server chapters (U-50, W-25) are the only others.
     for code in _data("kisa_web.yaml")["items"]:
-        assert re.fullmatch(r"[A-Z]{2}|WEB-(0[1-9]|1\d|2[0-6])", code), code
+        assert re.fullmatch(r"[A-Z]{2}|WEB-(0[1-9]|1\d|2[0-6])|U-50|W-25", code), code
 
 
 def test_checks_point_at_the_web_service_items_they_judge() -> None:

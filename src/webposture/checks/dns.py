@@ -1,4 +1,4 @@
-"""Checks DNS-01 to DNS-03: certificate issuance control (CAA) and DNSSEC.
+"""Checks DNS-01 to DNS-04: certificate issuance control (CAA), DNSSEC and zone transfers.
 
 They read what :mod:`webposture.probes.dns` was told by two public resolvers. A verdict
 needs at least one resolver that answered, and every resolver that answered has to say the
@@ -8,6 +8,10 @@ same: two different answers usually mean a change that is still spreading, and t
 The algorithm tables follow the IANA registries as RFC 9904 (November 2025) set them up
 and RFC 9905 changed them: an algorithm fails the check when the registry says MUST NOT
 for signing, or for delegation in the case of a DS digest.
+
+DNS-04 is different: it reads what :mod:`webposture.probes.zone_transfer` saw when it asked
+the name servers of the domain for a zone transfer, and only runs when the scan is asked
+for it.
 """
 
 from __future__ import annotations
@@ -18,6 +22,14 @@ from webposture.checks import make_finding, quote
 from webposture.i18n import tr
 from webposture.models import Finding, Status
 from webposture.probes.dns import DnsObservation, ResolverView
+from webposture.probes.zone_transfer import (
+    MAX_NAME_SERVERS,
+    NO_ANSWER,
+    REFUSED,
+    TRANSFERRED,
+    NameServerResult,
+    ZoneTransferObservation,
+)
 
 ALGORITHM_NAMES = {
     1: "RSAMD5",
@@ -398,3 +410,120 @@ def check_dnssec_algorithms(observed: DnsObservation) -> Finding:
             f"RFC 9904 does not recommend {names} for signing. This does not affect the verdict.",
         )
     return make_finding(check_id, Status.PASS, summary, seen)
+
+
+# --- DNS-04 zone transfer --------------------------------------------------------------
+
+
+def _server(result: NameServerResult) -> str:
+    return quote(result.name)
+
+
+def _refusal(result: NameServerResult) -> str:
+    """How one name server turned the request down, for the summary."""
+    if result.rcode:
+        return f"{_server(result)} ({result.rcode})"
+    return tr(f"{_server(result)} (연결 종료)", f"{_server(result)} (closed the connection)")
+
+
+def check_zone_transfer(observed: ZoneTransferObservation) -> Finding:
+    check_id = "DNS-04"
+    domain = quote(observed.domain)
+    seen: dict[str, Any] = {
+        "domain": observed.domain,
+        "resolver": observed.resolver,
+        "name_servers": observed.name_servers,
+        "asked": [
+            result.model_dump(exclude_none=True, exclude={"records"}) for result in observed.results
+        ],
+    }
+    if not observed.results:
+        reason = observed.lookup_error or tr("응답이 없습니다", "no response")
+        return make_finding(
+            check_id,
+            Status.UNKNOWN,
+            tr(
+                f"{domain}의 네임서버 목록을 조회하지 못해 확인하지 못했습니다. 이유: {reason}.",
+                f"Could not check because the name servers of {domain} could not be "
+                f"looked up. Reason: {reason}.",
+            ),
+            seen,
+        )
+
+    opened = [result for result in observed.results if result.outcome == TRANSFERRED]
+    refused = [result for result in observed.results if result.outcome == REFUSED]
+    others = [result for result in observed.results if result.outcome not in (TRANSFERRED, REFUSED)]
+    left_out = max(observed.name_servers - len(observed.results), 0)
+    total = len(observed.results)
+
+    if opened:
+        names = ", ".join(_server(result) for result in opened)
+        summary = tr(
+            f"네임서버 {names}이(가) 영역 전송 요청에 {domain} 영역의 레코드를 보내기 "
+            "시작했습니다. 외부의 누구나 이 도메인에 등록된 호스트 이름과 주소의 전체 목록을 "
+            "받을 수 있습니다. 응답의 레코드는 읽지 않고 연결을 종료했습니다.",
+            f"The name server {names} started to send the records of the {domain} zone in "
+            "answer to a zone transfer request. Anyone outside can obtain the full list of "
+            "host names and addresses registered in this domain. The records in the answer "
+            "were not read, and the connection was closed.",
+        )
+        if len(opened) < total or left_out:
+            summary += " " + tr(
+                f"확인한 네임서버 {total}개 가운데 {len(opened)}개가 전송을 허용했습니다.",
+                f"{len(opened)} of the {total} name servers asked allowed the transfer.",
+            )
+        return make_finding(check_id, Status.FAIL, summary, seen)
+
+    if not others and not left_out:
+        names = ", ".join(_refusal(result) for result in refused)
+        return make_finding(
+            check_id,
+            Status.PASS,
+            tr(
+                f"{domain}의 네임서버 {total}개가 모두 영역 전송 요청을 거부했습니다: {names}.",
+                f"All {total} name servers of {domain} refused the zone transfer request: {names}.",
+            ),
+            seen,
+        )
+
+    parts = []
+    silent = [result for result in others if result.outcome == NO_ANSWER]
+    if silent:
+        names = ", ".join(_server(result) for result in silent)
+        parts.append(
+            tr(
+                f"{names}은(는) TCP 53번 포트로 연결되지 않았거나 제한 시간 안에 응답하지 "
+                "않았습니다",
+                f"{names} could not be reached on TCP port 53 or did not answer in time",
+            )
+        )
+    rest = [result for result in others if result.outcome != NO_ANSWER]
+    if rest:
+        names = ", ".join(_server(result) for result in rest)
+        parts.append(
+            tr(
+                f"{names}은(는) 요청을 보내지 못했거나 응답으로 전송 여부를 가릴 수 없었습니다",
+                f"{names} could not be asked, or the answer did not show whether a transfer "
+                "was allowed",
+            )
+        )
+    if left_out:
+        parts.append(
+            tr(
+                f"네임서버 {observed.name_servers}개 가운데 {MAX_NAME_SERVERS}개에만 요청했습니다",
+                f"only {MAX_NAME_SERVERS} of the {observed.name_servers} name servers were asked",
+            )
+        )
+    summary = tr(
+        f"{domain}의 모든 네임서버에서 영역 전송 거부를 확인하지는 못했습니다. "
+        f"{'. '.join(parts)}. 전송을 허용한 네임서버는 발견되지 않았습니다.",
+        f"A refusal could not be confirmed for every name server of {domain}: "
+        f"{'; '.join(parts)}. No name server was found to allow the transfer.",
+    )
+    if silent and len(silent) == total:
+        summary += " " + tr(
+            "점검을 실행한 네트워크에서 외부의 TCP 53번 포트로 나가는 연결이 차단되어 있을 수 "
+            "있습니다.",
+            "The network the scan ran on may block outbound connections to TCP port 53.",
+        )
+    return make_finding(check_id, Status.UNKNOWN, summary, seen)

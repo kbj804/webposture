@@ -11,7 +11,7 @@ CLI / skill / MCP
 ownership.guard.require_verified()   ← the only gate
       │  VerifiedTarget
       ▼
-probes  (observe: TLS handshakes, GET/HEAD, public DNS lookups)
+probes  (observe: TLS handshakes, GET/HEAD, public DNS lookups, zone transfer requests on request)
       │  Observation
       ▼
 checks  (decide: pass / fail / not applicable / could not check)
@@ -38,7 +38,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
 | `src/webposture/i18n.py` | Output language: detection, `tr()`, `localize()` |
 | `src/webposture/ownership/` | Tokens, DNS checks, store, gate |
-| `src/webposture/probes/` | TLS ClientHello, certificate, HTTP, DNS and exposure probes, request limit |
+| `src/webposture/probes/` | TLS ClientHello, certificate, HTTP, DNS, zone transfer and exposure probes, request limit |
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
@@ -71,7 +71,17 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 - One resolver is asked at most `MAX_LOOKUPS` (12) questions. The lookups are not connections to the server, so they are outside `RequestBudget` and the list of requests in the report.
 - An observation keeps only the values a verdict needs (CAA properties, key tags, algorithm numbers, the length of RSA keys). Strings received from the DNS are stored with a length limit and go into summary sentences through `checks.quote()`.
 - A verdict is given only when every resolver that answered says the same. When the answers differ, the verdict is "could not check" (`checks/dns.py`).
-- When a `ProbeSet` has no `dns` probe, the DNS checks are listed under `skipped`.
+- When a `ProbeSet` has no `dns` probe, DNS-01 to DNS-03 are listed under `skipped`.
+
+## Constraints on the zone transfer probe
+
+- The `zone_transfer` probe runs, like the `exposure` probe, only for `run_scan(exposure_checks=True)`. It is the only probe that connects to the name servers of the domain and not to the scanned server, and name servers are often run by a DNS provider. The report of a scan without it lists DNS-04 under `skipped`, with the reason.
+- Like every probe it takes only a `VerifiedTarget`. The one zone name it asks for is `target.domain`, which the gate has verified; no code path asks for a parent zone or another name.
+- The list of name servers (NS) and the address of each are looked up at the first public resolver of ownership verification that answers. At most `MAX_NAME_SERVERS` (8) are asked, and names that point to the same address are asked once.
+- Before connecting, the address goes through `ownership.guard.is_public_address()`. When an NS record points to a private, loopback or link-local address, no connection is made and the fact is recorded. The owner of a domain can put anything in its NS records, and this keeps a scan from connecting into the internal network of the machine it runs on.
+- One TCP connection and one AXFR question per name server, with no retry. The connections come out of the same `RequestBudget` as the other probes and are listed in the report's requests as `AXFR`.
+- Of the answer, only the two length bytes and the 12-byte header are parsed (response code, number of records). When the first message carries one record, the rest of it is skipped unparsed and the header of the next message is read as well. The records of the zone are not parsed or kept, so the contents of a zone that allows transfers do not end up in an observation, a report or the JSON.
+- The verdict is fail when any name server starts a transfer, pass when every name server asked refuses, and "could not check" when a name server cannot be reached or its answer is unclear (`checks/dns.py`).
 
 ## Constraints on the TLS probes
 
@@ -96,7 +106,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 28 checks |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 29 checks |
 | `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |

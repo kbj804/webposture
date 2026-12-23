@@ -329,10 +329,10 @@ def explain(
     _say(tr(f"  중요도: {severity}", f"  Severity: {severity}"))
     if spec.kisa_web:
         codes = ", ".join(spec.kisa_web)
-        _say(tr(f"  KISA 웹 항목: {codes}", f"  KISA web items: {codes}"))
+        _say(tr(f"  KISA 항목: {codes}", f"  KISA items: {codes}"))
     if spec.kisa_web_related:
         codes = ", ".join(spec.kisa_web_related)
-        _say(tr(f"  KISA 웹 항목(관련): {codes}", f"  KISA web items (related): {codes}"))
+        _say(tr(f"  KISA 항목(관련): {codes}", f"  KISA items (related): {codes}"))
     if spec.isms_p:
         _say(f"  ISMS-P: {', '.join(spec.isms_p)}")
     remediation = get_remediation(spec.remediation)
@@ -534,11 +534,13 @@ def scan(
             help=tr(
                 "노출 점검(EXP-01~04)을 함께 실행합니다. 첫 페이지 밖의 정해진 경로 25개에 "
                 "GET 요청을 최대 40회 보내 디렉터리 목록, 저장소·환경 파일, 기본 설치 페이지, "
-                "관리자 페이지가 외부에 응답하는지 확인합니다.",
+                "관리자 페이지가 외부에 응답하는지 확인합니다. 영역 전송 점검(DNS-04)도 실행하여 "
+                "도메인의 네임서버마다 영역 전송을 한 번 요청합니다.",
                 "Also run the exposure checks (EXP-01 to EXP-04). At most 40 GET requests go "
                 "to a fixed list of 25 paths beyond the first page, to see whether directory "
                 "listings, repository and environment files, default pages or administrator "
-                "pages answer from outside.",
+                "pages answer from outside. The zone transfer check (DNS-04) runs as well: "
+                "each name server of the domain is asked once for a zone transfer.",
             ),
         ),
     ] = False,

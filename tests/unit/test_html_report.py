@@ -235,7 +235,10 @@ def test_guide_data_is_complete() -> None:
     assert len(areas["web_application"]["codes"]) == 21
     codes = [code for area in data["areas"] for code in area["codes"]]
     assert len(codes) == len(set(codes)) == 47
-    assert set(codes) == set(data["items"]) == set(data["importance"])
+    # Two items outside the web chapters are recorded for the zone transfer check alone.
+    others = [code for area in data["other_areas"] for code in area["codes"]]
+    assert others == ["U-50", "W-25"]
+    assert set(codes) | set(others) == set(data["items"]) == set(data["importance"])
     assert set(data["importance"].values()) <= {"high", "medium", "low"}
     # The guide rates every web application item "high".
     assert {data["importance"][code] for code in areas["web_application"]["codes"]} == {"high"}

@@ -2,14 +2,14 @@ English | [한국어](dns.ko.md)
 
 # Check guide: DNS
 
-The three checks DNS-01 to DNS-03 look at the two parts of a domain's DNS settings that bear directly on trust in its web service. One is the CAA record, which says which certification authorities may issue certificates for the domain. The other is DNSSEC, which lets a DNS answer be verified as not forged. DNS (the Domain Name System) turns a domain name into the address of a server, and both a visitor's connection and the issuance of a certificate start from a DNS answer. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
+The three checks DNS-01 to DNS-03 look at the two parts of a domain's DNS settings that bear directly on trust in its web service. One is the CAA record, which says which certification authorities may issue certificates for the domain. The other is DNSSEC, which lets a DNS answer be verified as not forged. DNS (the Domain Name System) turns a domain name into the address of a server, and both a visitor's connection and the issuance of a certificate start from a DNS answer. DNS-04 looks at whether the whole set of records registered for the domain can be taken from outside, and runs only when it is asked for. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
 
 ## How the lookups are made
 
-The DNS checks send no request to the scanned server. What they look at is not on the server but in the public DNS. They are therefore part of the default scan and run without an option.
+DNS-01 to DNS-03 send no request to the scanned server. What they look at is not on the server but in the public DNS. They are therefore part of the default scan and run without an option. DNS-04 sends a request to the name servers of the domain themselves, so it runs only with `--exposure`. The list below is how DNS-01 to DNS-03 make their lookups; what DNS-04 sends is described under "What is checked" in [DNS-04](#dns-04-dns-zone-transfer-restriction).
 
 - Lookups go to two public DNS resolvers (Cloudflare, Google) over DNS over HTTPS. These are the resolvers that ownership verification asks for the TXT record, and no option or environment variable changes them.
-- The domain's name servers are not contacted directly. No zone transfer (AXFR) request is sent.
+- The domain's name servers are not contacted directly.
 - One resolver is asked at most 12 questions. For an ordinary domain it is about 6.
 - Both resolvers validate DNSSEC signatures. The validation result that an answer carries (the AD flag) is used for the verdict.
 - When the two resolvers answer differently, the verdict is "Could not check". Shortly after a DNS change the answers can differ while the change spreads. When only one resolver answered, its answer decides, and the resolver that did not answer is recorded in the observed values.
@@ -20,8 +20,9 @@ The DNS checks send no request to the scanned server. What they look at is not o
 | DNS-01 | CAA records | CAA records of the host name and of its parent names, climbing to the top-level domain until a name has records |
 | DNS-02 | DNSSEC signing | DS records of the registrable domain, and the address records (A or AAAA) of the host name |
 | DNS-03 | DNSSEC algorithms | DS and DNSKEY records of the registrable domain |
+| DNS-04 | DNS zone transfer restriction | NS records of the registrable domain and the address records of each name server (at one resolver), then one zone transfer request to each name server |
 
-The KISA "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure" has no item on CAA or DNSSEC. Its DNS items are in the server chapters: U-49 (DNS security patches), U-50 (DNS zone transfer settings), U-51 (no insecure dynamic updates in the DNS service), W-25 (DNS zone transfer settings) and W-32 (DNS service operation). They look at settings inside a DNS server. The three checks therefore show "None" under KISA, and their verdicts rest on the internet standards (RFCs) listed under [References](#references). The mapping to ISMS-P criteria follows the way the other checks are mapped and is webposture's reading; those criteria do not ask for DNS settings directly.
+The KISA "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure" has no item on CAA or DNSSEC. Its DNS items are in the server chapters: U-49 (DNS security patches), U-50 (DNS zone transfer settings), U-51 (no insecure dynamic updates in the DNS service), W-25 (DNS zone transfer settings) and W-32 (DNS service operation). They look at settings inside a DNS server. DNS-01 to DNS-03 therefore show "None" under KISA, and their verdicts rest on the internet standards (RFCs) listed under [References](#references). The mapping to ISMS-P criteria follows the way the other checks are mapped and is webposture's reading; those criteria do not ask for DNS settings directly. DNS-04 maps to U-50 and W-25. The guide looks at the zone transfer settings inside the server and this check at whether a request from outside is refused, so a pass means that the transfer was refused for the address the scan ran on. The operating system of a name server cannot be told from outside, which is why both items are shown.
 
 ## DNS-01 CAA records
 
@@ -89,6 +90,28 @@ Checks that no algorithm that is ruled out for DNSSEC signing or delegation is i
 
 > The domain uses, for DNSSEC signing or delegation, an algorithm that the internet standards rule out. A DNS that does not support such an algorithm treats the domain as unsigned, so the protection of DNSSEC does not apply. The algorithm should be replaced with a recommended one, following the procedure of the DNS service, because a change made in the wrong order leads to an outage.
 
+## DNS-04 DNS zone transfer restriction
+
+Checks whether the name servers of the domain refuse a zone transfer request from outside. This check runs only when it is asked for (`webposture scan --exposure`).
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Medium | The name servers of the domain refuse a zone transfer (AXFR) request from outside. | U-50, W-25 | 2.10.3 |
+
+**Concept.** A zone is the whole set of DNS records registered for a domain. A zone transfer (AXFR) copies the zone from the primary name server to a secondary, so that both hold the same records (RFC 5936). The side that asks only needs the name of the zone, so a name server that does not look at who is asking hands the whole zone to anyone.
+
+**Why it matters.** A zone also holds host names, with their addresses, that were never announced to the outside: administrator pages, development and test servers, internal systems. When the whole zone leaks, an attacker has a list of targets without guessing a single name. The KISA guide treats this setting in its server chapters, as U-50 (Unix server) and W-25 (Windows server), both of importance "High", and requires zone transfers to be allowed only to authorised parties.
+
+**Example.** A secondary name server was added, and zone transfers on the primary were opened to every address. Anyone outside can obtain every host name of the domain with one request, including names such as `admin`, `dev` and `vpn` that were never meant to be public.
+
+**What is checked.** The list of name servers (NS records) of the verified registrable domain and the address of each name server are looked up at a public DNS resolver. Then each name server is contacted on TCP port 53 and asked once for a transfer of that domain's zone. The only zone asked for is the domain whose ownership was verified; no parent zone and no other domain is asked for. At most 8 name servers are asked, and a name server whose address is not public (private, loopback, link-local) is not contacted. The connections count against the limits of the whole scan (100 connections, 5 per second) and are listed under "Requests sent" in the report. Only the 12-byte header of the answer (response code and number of records) is parsed. When the first answer carries one record, the header of the next answer is read as well. The records of the zone are not parsed or stored, and the connection is closed as soon as it is clear whether a transfer takes place. The check fails when any name server starts to send the records of the zone. It passes when every name server asked answers with an error code (such as REFUSED), answers without records, or closes the connection. When a name server cannot be reached or does not answer within 5 seconds, or could not be asked, the verdict is "Could not check". On a network that blocks outbound connections to TCP port 53, every name server shows as "Could not check". The result is the view from the address the scan ran on. The list of hosts allowed to transfer, servers that are not in the list of name servers, child zones and reverse zones, and other ways to learn the contents of a zone (such as walking NSEC records) are not checked. Name servers are often run by a DNS provider, which is why this check is not part of the default scan.
+
+**Fix and impact.** Allow zone transfers only to the addresses of the secondary name servers, or to no one when there is no secondary. In BIND, `allow-transfer` lists only the addresses or TSIG keys of the secondaries; in Windows DNS Server, the zone's properties in DNS Manager turn zone transfers off or limit them to the servers listed. The secondaries need the same setting. Leaving a real secondary off the list stops zone synchronisation, so confirm afterwards that the zone on the secondaries is still updated. Managed DNS services normally do not allow transfers from outside. Host names that have already leaked cannot be taken back by the change, so the access controls of the systems behind the exposed names that are reachable from outside should be reviewed as well.
+
+**Report wording.**
+
+> The name servers of the domain answer a zone transfer request from outside with the records of the zone. Anyone outside can obtain the full list of host names and addresses registered in this domain, and the list can be used to find systems that were not meant to be public. The name server settings should be changed so that zone transfers are allowed only to the secondary name servers, which is the measure items U-50 and W-25 of the KISA guide require.
+
 ## References
 
 - [RFC 8659](https://www.rfc-editor.org/rfc/rfc8659): DNS CAA records (November 2019). The order in which the applicable records are found, the meaning of the `issue` and `issuewild` properties, and how records without a property that restricts issuance are treated
@@ -96,6 +119,7 @@ Checks that no algorithm that is ruled out for DNSSEC signing or delegation is i
 - [RFC 9904](https://www.rfc-editor.org/rfc/rfc9904): recommendations for DNSSEC cryptographic algorithms and the process for updating them (November 2025, replacing RFC 8624). The tables of recommendations for signing algorithms and DS digest algorithms
 - [RFC 9905](https://www.rfc-editor.org/rfc/rfc9905): deprecating the use of SHA-1 in DNSSEC signature algorithms (November 2025)
 - [KISA press release, 7 September 2026](https://www.kisa.or.kr/402/form?postSeq=2633) (in Korean): an outline of DNSSEC and the notice of the change of the root zone's key signing key (KSK)
-- KISA, "2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure": the DNS items of the server chapters (U-49, U-50, U-51, W-25, W-32). The guide has no item that corresponds to the three checks in this document
-- KISA, ISMS-P certification criteria handbook (November 2023): 2.7.1 application of cryptographic policy, 2.7.2 cryptographic key management, 2.10.3 public server security. The mapping to these three criteria is webposture's reading
-- The RFCs and the CA/Browser Forum document were read in December 2026. The checks were tested with mock answers and have not yet been run against the answers of the real public resolvers. Statistics on the use of DNSSEC among domains in Korea were not confirmed
+- [RFC 5936](https://www.rfc-editor.org/rfc/rfc5936): the DNS zone transfer protocol (AXFR, June 2010). The form of the request and the answer, and how to restrict who may transfer a zone
+- KISA, "2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure": the DNS items of the server chapters (U-49, U-50, U-51, W-25, W-32). DNS-04 maps to U-50 (page 121) and W-25 (page 214); the guide has no item that corresponds to DNS-01 to DNS-03. The criteria of U-50 and W-25 were read in a public copy of the guide's PDF
+- KISA, ISMS-P certification criteria handbook (November 2023): 2.7.1 application of cryptographic policy, 2.7.2 cryptographic key management, 2.10.3 public server security. The mapping to these criteria is webposture's reading
+- The RFCs and the CA/Browser Forum document were read in December 2026. The checks were tested with mock answers and have not yet been run against the answers of the real public resolvers. DNS-04 was likewise tested with in-memory name servers and a local TCP server, and has not yet been run against real name servers (BIND, Windows DNS, managed DNS services). Statistics on the use of DNSSEC among domains in Korea were not confirmed

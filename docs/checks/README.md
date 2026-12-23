@@ -2,7 +2,7 @@ English | [한국어](README.ko.md)
 
 # Check guide
 
-This guide explains the 28 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
+This guide explains the 29 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
 
 Server configuration examples for the fixes are not part of this guide. They are provided by the scan report and by the `webposture explain <check ID>` command.
 
@@ -14,7 +14,7 @@ Server configuration examples for the fixes are not part of this guide. They are
 | [Headers](headers.md) | HDR-01 to HDR-08 | Security response headers that instruct the browser |
 | [Cookies](cookies.md) | CKY-01 to CKY-03 | Protective attributes of the cookies that carry the signed-in state |
 | [Post-quantum](pqc.md) | PQC-01, PQC-02 | Key exchange prepared for quantum computers |
-| [DNS](dns.md) | DNS-01 to DNS-03 | Naming the certification authorities that may issue certificates (CAA) and signing DNS answers (DNSSEC). Looked up in the public DNS; no request goes to the server |
+| [DNS](dns.md) | DNS-01 to DNS-04 | Naming the certification authorities that may issue certificates (CAA), signing DNS answers (DNSSEC) and restricting zone transfers. DNS-01 to DNS-03 are looked up in the public DNS and send no request to the server. DNS-04 runs only when asked for and sends a request to the name servers of the domain |
 | [Exposure](exposure.md) | EXP-01 to EXP-04 | Files and pages that should not be visible from outside. Run only when asked for |
 
 ## How each check is explained
@@ -47,7 +47,7 @@ Every check is explained in the same order. The order follows the layout the KIS
 | Fail | The pass criterion is not met |
 | Could not check | No basis for a judgment was obtained, because the server did not answer, for example. It is not treated as a failure |
 | Not applicable | There is nothing to check, for example when the first page sets no cookie, or when the domain is not signed with DNSSEC and so has no signing algorithm to look at |
-| Not run | The check was not run. The exposure checks (EXP-01 to EXP-04) run only when asked for, and the report of a scan that did not ask for them lists them as not run. It does not mean pass |
+| Not run | The check was not run. The exposure checks (EXP-01 to EXP-04) and the zone transfer check (DNS-04) run only when asked for, and the report of a scan that did not ask for them lists them as not run. It does not mean pass |
 
 Severity (high, medium, low) is a value set by webposture. It can differ from the importance the KISA guide gives its items. The mapping between checks and KISA and ISMS-P items is webposture's interpretation, and an item marked "related" means that the check does not test that item's criterion directly but looks at a setting that reduces the same risk.
 
@@ -100,6 +100,7 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 | [DNS-01](dns.md#dns-01-caa-records) | CAA records | Low | Names in the DNS the certification authorities that may issue certificates for the domain |
 | [DNS-02](dns.md#dns-02-dnssec-signing) | DNSSEC signing | Low | Signs the domain so that DNS answers can be verified as not forged |
 | [DNS-03](dns.md#dns-03-dnssec-algorithms) | DNSSEC algorithms | Low | Uses no algorithm that is ruled out for DNSSEC signing |
+| [DNS-04](dns.md#dns-04-dns-zone-transfer-restriction) | DNS zone transfer restriction | Medium | Does not hand the whole set of records registered for the domain to a request from outside |
 | [EXP-01](exposure.md#exp-01-directory-listing) | Directory listing | Medium | Does not show the list of files in a directory to the outside |
 | [EXP-02](exposure.md#exp-02-repository-and-environment-files) | Repository and environment files | High | Keeps source code repositories and environment files from being downloaded from outside |
 | [EXP-03](exposure.md#exp-03-default-and-status-pages) | Default and status pages | Medium | Does not show the status pages and examples of the server software to the outside |
@@ -108,7 +109,7 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 ## Basis and limits
 
 - The explanations of concepts and risks were written after reading the standards documents (RFCs), NIST documents, MDN Web Docs, OWASP material and browser vendors' notices listed under "References" in each document.
-- No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their criteria rest on internet standards (RFC 8659, RFC 9904, RFC 9905).
+- No item of the KISA guide corresponds to DNS-01 to DNS-03. Their criteria rest on internet standards (RFC 8659, RFC 9904, RFC 9905). DNS-04 maps to the items U-50 (Unix server) and W-25 (Windows server) of the guide's server chapters.
 - For the checks that map to the KISA guide, the matching guide item (purpose, threat, criterion, remediation, impact of remediation) was read and reflected. The text gives the gist and is not the guide's own wording, so check the original before quoting it in material you submit. The names of guide items in English are webposture's renderings, not official translations.
 - The explanations are simplified to aid understanding. The examples are hypothetical situations, not real incidents.
 - What browsers support and do by default was checked in December 2026 and can change afterwards.

@@ -156,7 +156,7 @@ No check failed, so there is nothing to fix.
 
 ### Requests sent
 
-{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.{% if dns_ran %} The lookups of the DNS checks went to public DNS resolvers and are not in this table.{% endif +%}
+{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.{% if dns_ran %} The lookups of the DNS checks went to public DNS resolvers and are not in this table.{% endif %}{% if zone_transfer_ran %} The zone transfer requests (AXFR) went to the name servers of the domain; only the header of each answer was read before the connection was closed.{% endif +%}
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -176,7 +176,10 @@ No check failed, so there is nothing to fix.
 - Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
 {% if dns_ran %}
 - The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for them to the scanned server or to the domain's name servers. When the two resolvers answer differently, the verdict is "Could not check".
-- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) and whether zone transfers are allowed are not checked.
+- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) are not checked.{% if not zone_transfer_ran %} Whether zone transfers are allowed (DNS-04) is checked only when asked for (scan --exposure), and was not checked in this scan.{% endif +%}
+{% if zone_transfer_ran %}
+- For DNS-04, one zone transfer (AXFR) request was sent on TCP port 53 to each name server of the verified domain, to see whether it is refused. The only zone asked for was the verified domain, and at most 8 name servers were asked. Only the header of the answer (response code and number of records) was read; the records of the zone were not read or stored. The result is the view from the address the scan ran on; the list of hosts allowed to transfer, and servers that are not in the list of name servers, were not checked.
+{% endif %}
 {% endif %}
 - For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
 - For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.
@@ -193,6 +196,9 @@ No check failed, so there is nothing to fix.
 - The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk.{% if kisa_legend %} Codes used in this report: {{ kisa_legend | join(", ") }}.{% endif +%}
 {% if dns_ran %}
 - No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their verdicts rest on RFC 8659 (CAA) and on RFC 9904 and RFC 9905 (DNSSEC algorithms).
+{% endif %}
+{% if zone_transfer_ran %}
+- DNS-04 maps to the items U-50 (Unix server) and W-25 (Windows server) of the server chapters of the KISA guide. The guide looks at the zone transfer settings inside the server; this check only sees whether a request from outside is refused. The two items were read in a public copy of the guide's PDF.
 {% endif %}
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment.{% if isms_legend %} Numbers used in this report: {{ isms_legend | join(", ") }}.{% endif +%}
 - Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.

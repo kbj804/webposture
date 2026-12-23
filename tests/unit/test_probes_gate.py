@@ -63,6 +63,7 @@ def test_every_probe_takes_a_verified_target() -> None:
         "tls_hello",
         "tls_cert",
         "dns",
+        "zone_transfer",
         "exposure",
     }
     for cls in probe_classes:

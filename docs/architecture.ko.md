@@ -11,7 +11,7 @@ CLI / 스킬 / MCP
 ownership.guard.require_verified()   ← 관문은 여기 한 곳
       │  VerifiedTarget
       ▼
-probes  (관측: TLS 핸드셰이크, GET/HEAD, 공개 DNS 조회)
+probes  (관측: TLS 핸드셰이크, GET/HEAD, 공개 DNS 조회, 요청 시 영역 전송 요청)
       │  Observation
       ▼
 checks  (판정: 양호 / 취약 / 해당 없음 / 점검 불가)
@@ -38,7 +38,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
 | `src/webposture/i18n.py` | 출력 언어: 감지, `tr()`, `localize()` |
 | `src/webposture/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
-| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, DNS 프로브, 노출 프로브, 요청 상한 |
+| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, DNS 프로브, 영역 전송 프로브, 노출 프로브, 요청 상한 |
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
@@ -71,7 +71,17 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 리졸버 한 곳에 보내는 질문은 `MAX_LOOKUPS`(12개)를 넘지 않습니다. 이 조회는 서버에 대한 연결이 아니므로 `RequestBudget`과 리포트의 요청 목록에 포함되지 않습니다.
 - 관측 결과에는 판정에 필요한 값만 남깁니다(CAA 속성, 키 태그, 알고리즘 번호, RSA 키의 길이). DNS에서 받은 문자열은 길이를 제한하여 보관하고, 요약 문장에는 `checks.quote()`로 감싸 넣습니다.
 - 판정은 응답한 리졸버의 답이 모두 같을 때에만 내립니다. 답이 서로 다르면 점검 불가로 판정합니다(`checks/dns.py`).
-- `ProbeSet`에 `dns` 프로브가 없으면 DNS 항목은 `skipped`에 기재됩니다.
+- `ProbeSet`에 `dns` 프로브가 없으면 DNS-01부터 DNS-03까지는 `skipped`에 기재됩니다.
+
+## 영역 전송 프로브의 제약
+
+- `zone_transfer` 프로브는 `exposure` 프로브와 같이 `run_scan(exposure_checks=True)`일 때만 실행합니다. 점검 대상 서버가 아니라 도메인의 네임서버에 직접 연결하는 유일한 프로브이며, 네임서버는 DNS 서비스 업체가 운영하는 경우가 많기 때문입니다. 실행하지 않은 점검의 리포트에는 DNS-04가 `skipped`에 사유와 함께 기재됩니다.
+- 다른 프로브와 같이 `VerifiedTarget`만 받습니다. 요청하는 영역 이름은 관문이 인증을 확인한 `target.domain` 하나이며, 상위 영역이나 다른 이름을 요청하는 경로는 없습니다.
+- 네임서버 목록(NS)과 각 네임서버의 주소는 소유 인증의 공개 리졸버 가운데 먼저 응답한 한 곳에서 조회합니다. 네임서버는 `MAX_NAME_SERVERS`(8개)까지 요청하며, 같은 주소를 가리키는 이름은 한 번만 요청합니다.
+- 연결 전에 주소를 `ownership.guard.is_public_address()`로 확인합니다. NS 레코드가 사설, 루프백, 링크 로컬 주소를 가리키면 연결하지 않고 그 사실을 기록합니다. NS 레코드는 도메인 소유자가 임의로 정할 수 있으므로, 점검을 실행하는 장비의 내부망으로 연결이 향하지 않게 하기 위한 제약입니다.
+- 네임서버 한 곳에 TCP 연결 한 번, AXFR 질문 한 번을 보내며 재시도하지 않습니다. 연결은 다른 프로브와 같은 `RequestBudget`에서 차감하고 리포트의 요청 목록에 `AXFR`로 기록합니다.
+- 응답은 길이 2바이트와 헤더 12바이트만 해석합니다(응답 코드, 레코드 수). 첫 메시지의 레코드가 1개이면 나머지를 해석하지 않고 건너뛴 뒤 다음 메시지의 헤더까지 확인합니다. 영역의 레코드는 해석하거나 보관하지 않으므로, 전송이 허용된 영역의 내용이 관측 결과, 리포트, JSON에 남지 않습니다.
+- 한 곳이라도 전송을 시작하면 취약, 요청한 네임서버가 모두 거부하면 양호, 연결되지 않거나 판별할 수 없는 네임서버가 있으면 점검 불가로 판정합니다(`checks/dns.py`).
 
 ## TLS 프로브의 제약
 
@@ -96,7 +106,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 
 | 파일 | 내용 |
 | --- | --- |
-| `checks.yaml` | 28개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
+| `checks.yaml` | 29개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
 | `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. `kisa_web.yaml`에는 가이드의 웹 관련 두 분야(코드, 중요도)와, 점검이 참조하는 항목의 쪽 번호, 판단 기준의 요지, 점검으로 확인할 수 있는 범위도 기록. 확인 근거를 주석에 기록 |
 | `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
 | `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |

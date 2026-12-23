@@ -523,8 +523,11 @@ async def scan(
                 "see whether directory listings, repository and environment files, default "
                 "pages or administrator pages answer from outside. A firewall or an "
                 "intrusion detection system on the site may report these requests, so set "
-                "this only when the user asked for the exposure checks. Without it the "
-                "report lists the four checks as not run."
+                "this only when the user asked for the exposure checks. The zone transfer "
+                "check (DNS-04) runs with them: each name server of the verified domain, at "
+                "most 8, gets one AXFR request on TCP port 53, and only the header of the "
+                "answer is read. Without this argument the report lists the five checks as "
+                "not run."
             )
         ),
     ] = False,

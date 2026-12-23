@@ -28,6 +28,7 @@ from webposture.probes.http import HttpExchange, HttpObservation
 from webposture.probes.tls_cert import CertObservation, ChainCertificate
 from webposture.probes.tls_hello import TlsHelloObservation
 from webposture.probes.tls_wire import INVENTORY_GROUPS
+from webposture.probes.zone_transfer import NameServerResult, ZoneTransferObservation
 
 NOW = datetime(2027, 1, 4, 1, 30, tzinfo=UTC)
 
@@ -183,7 +184,11 @@ class StaticProbe:
     def __init__(
         self,
         name: str,
-        data: HttpObservation | TlsHelloObservation | CertObservation | DnsObservation,
+        data: HttpObservation
+        | TlsHelloObservation
+        | CertObservation
+        | DnsObservation
+        | ZoneTransferObservation,
     ):
         self.name = name
         self._data = data
@@ -281,6 +286,27 @@ def good_dns(
         domain=domain,
         views=[dns_view(name, **overrides) for name in ("Cloudflare", "Google")],
         lookups=8,
+    )
+
+
+def refused_zone_transfer(domain: str = "example.com") -> ZoneTransferObservation:
+    """Two name servers that both refuse a zone transfer: the common case."""
+    servers = [("ns1.example.net", "93.184.216.1"), ("ns2.example.net", "93.184.216.2")]
+    return ZoneTransferObservation(
+        domain=domain,
+        resolver="Cloudflare",
+        name_servers=len(servers),
+        results=[
+            NameServerResult(name=name, address=address, outcome="refused", rcode="REFUSED")
+            for name, address in servers
+        ],
+        lookups=3,
+        requests=[
+            RequestRecord(
+                method="AXFR", url=f"dns://{name}/{domain}", address=address, result="REFUSED"
+            )
+            for name, address in servers
+        ],
     )
 
 

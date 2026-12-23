@@ -382,6 +382,17 @@ items:
       관리형 DNS 서비스를 사용하면 해당 서비스의 알고리즘 변경 절차를 따르십시오.
     action_en: "Move the zone to one of the signing algorithms ECDSAP256SHA256 (13), ED25519 (15) or RSASHA256 (8), and publish the DS record with a SHA-256 digest (2)."
     note_en: "An algorithm change adds keys and signatures of the new algorithm, then replaces the DS record in the parent zone, then removes the old keys. In the wrong order DNSSEC validation fails and visitors may be unable to reach the site. With a managed DNS service, follow that service's procedure for changing the algorithm."
+  dns_zone_transfer:
+    action: 네임서버의 영역 전송을 보조 네임서버의 주소로만 허용하거나, 보조 네임서버가 없으면 허용하지 않도록 설정하십시오.
+    note: >-
+      BIND는 options 또는 zone 구문의 allow-transfer에 보조 네임서버의 주소만 지정합니다(예: allow-transfer { 192.0.2.53; };).
+      보조 네임서버가 없으면 allow-transfer { none; };으로 설정합니다. 주소 대신 TSIG 키로 제한할 수도 있습니다.
+      Windows DNS 서버는 DNS 관리자의 영역 속성 "영역 전송" 탭에서 허용을 해제하거나 "다음 서버로만"을 선택합니다.
+      보조 네임서버에도 같은 설정이 필요합니다. 주 서버만 제한하면 보조 서버에서 영역 전체가 전송될 수 있습니다.
+      허용 대상에서 실제 보조 네임서버를 빠뜨리면 영역 동기화가 중단되므로, 변경 후 보조 서버의 영역 일련번호가 갱신되는지 확인하십시오.
+      관리형 DNS 서비스는 일반적으로 외부의 영역 전송을 허용하지 않으며, 허용 설정이 있는 경우 해당 서비스의 관리 화면에서 변경합니다.
+    action_en: "Allow zone transfers only to the addresses of your secondary name servers, or to no one when there is no secondary."
+    note_en: "In BIND, list only the secondaries in allow-transfer of the options or zone statement (for example allow-transfer { 192.0.2.53; };), or use allow-transfer { none; }; when there is no secondary. Transfers can also be limited with a TSIG key instead of an address. In Windows DNS Server, open the zone's properties in DNS Manager and, on the Zone Transfers tab, clear the option or choose \"Only to the following servers\". The secondaries need the same setting: when only the primary is restricted, the whole zone can still be transferred from a secondary. Leaving a real secondary off the list stops zone synchronisation, so check afterwards that the serial number on the secondaries still advances. Managed DNS services normally do not allow transfers from outside; where a setting exists, change it in that service's console."
   directory_listing:
     action: 웹 서버의 디렉터리 목록 기능을 끄십시오.
     nginx: |

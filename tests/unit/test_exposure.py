@@ -17,6 +17,7 @@ from conftest import (
     good_cert,
     good_dns,
     good_hello,
+    refused_zone_transfer,
     verified_target,
 )
 from typer.testing import CliRunner
@@ -724,6 +725,7 @@ def scan(store: DomainStore, handler: Handler, *, exposure: bool) -> tuple[Repor
         tls_hello=StaticProbe("tls_hello", good_hello()),
         tls_cert=StaticProbe("tls_cert", good_cert()),
         dns=StaticProbe("dns", good_dns()),
+        zone_transfer=StaticProbe("zone_transfer", refused_zone_transfer()),
         exposure=ExposureProbe(budget=budget, transport=transport),
     )
     started: list[str] = []
@@ -746,7 +748,14 @@ def test_a_scan_without_the_option_sends_nothing_beyond_the_first_page(
     assert set(recorder.paths) == {"/"}
     assert recorder.started == ["http", "tls_hello", "tls_cert", "dns"]  # type: ignore[attr-defined]
     assert not any(finding.id.startswith("EXP-") for finding in report.findings)
-    assert [item.id for item in report.skipped] == ["EXP-01", "EXP-02", "EXP-03", "EXP-04"]
+    # The zone transfer check (DNS-04) is asked for with the same option.
+    assert [item.id for item in report.skipped] == [
+        "DNS-04",
+        "EXP-01",
+        "EXP-02",
+        "EXP-03",
+        "EXP-04",
+    ]
     assert all("--exposure" in item.reason for item in report.skipped)
     checks_by_id = load_checks()
     assert [item.title for item in report.skipped] == [
@@ -766,6 +775,7 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
         "tls_hello",
         "tls_cert",
         "dns",
+        "zone_transfer",
         "exposure",
     ]
     assert [finding.id for finding in report.findings] == list(load_checks())
@@ -796,7 +806,7 @@ def test_the_html_report_says_which_guide_items_the_option_would_add(store: Doma
     without, _ = scan(store, site(), exposure=False)
     page = render_html(without)
     assert "WEB-04, WEB-07, DI, AE 항목은 노출 점검을 요청하여 실행하면" in page
-    assert "미점검 4개" in page
+    assert "미점검 5개" in page
     with_checks, _ = scan(store, site(), exposure=True)
     assert "노출 점검을 요청하여 실행하면" not in render_html(with_checks)
 
@@ -811,7 +821,7 @@ def test_a_probe_set_without_the_probe_lists_the_checks_as_not_run(store: Domain
         dns=StaticProbe("dns", good_dns()),
     )
     report = run_scan(verified_target(store), probes=probes, exposure_checks=True)
-    assert [item.id for item in report.skipped] == list(EXPOSURE_CHECKS)
+    assert [item.id for item in report.skipped] == ["DNS-04", *EXPOSURE_CHECKS]
 
 
 def test_a_result_with_exposure_checks_survives_a_round_trip(store: DomainStore) -> None:
@@ -858,6 +868,7 @@ def run_command(
             tls_hello=StaticProbe("tls_hello", good_hello()),
             tls_cert=StaticProbe("tls_cert", good_cert()),
             dns=StaticProbe("dns", good_dns()),
+            zone_transfer=StaticProbe("zone_transfer", refused_zone_transfer()),
             exposure=ExposureProbe(budget=budget, transport=transport),
         )
 
@@ -884,7 +895,7 @@ def test_the_scan_command_leaves_the_exposure_checks_out_by_default(
     result, recorder = run_command(store, monkeypatch)
 
     assert set(recorder.paths) == {"/"}
-    assert [item["id"] for item in result["skipped"]] == list(EXPOSURE_CHECKS)  # type: ignore[union-attr]
+    assert [item["id"] for item in result["skipped"]] == ["DNS-04", *EXPOSURE_CHECKS]  # type: ignore[union-attr]
     assert [entry["exposure"] for entry in scan_log()] == [False]
 
 

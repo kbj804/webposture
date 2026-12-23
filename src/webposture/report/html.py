@@ -44,6 +44,7 @@ from webposture.report.render import (
     score_rows,
     summary_counts,
     timeline,
+    zone_transfer_ran,
 )
 
 BAR_WIDTH = 1000
@@ -195,15 +196,21 @@ def _importance_label(code: str) -> str | None:
     return severity_label(Severity(value)) if value else None
 
 
+def _all_areas() -> list[dict[str, Any]]:
+    """The two web areas, then the areas of which only single items are recorded."""
+    data = guide()
+    return [*data["areas"], *data.get("other_areas", [])]
+
+
 def _guide_order() -> list[str]:
-    return [code for area in guide()["areas"] for code in area["codes"]]
+    return [code for area in _all_areas() for code in area["codes"]]
 
 
 def kisa_rows(report: Report) -> list[KisaRow]:
     """Guide items that at least one check of the report bears on, in the guide's order."""
     data = guide()
     names: dict[str, str] = data["items"]
-    area_of = {code: area["name"] for area in data["areas"] for code in area["codes"]}
+    area_of = {code: area["name"] for area in _all_areas() for code in area["codes"]}
     direct: dict[str, list[Finding]] = {}
     related: dict[str, list[Finding]] = {}
     for finding in report.findings:
@@ -489,8 +496,38 @@ def _scope_limits(exposure: bool) -> list[str]:
     ]
 
 
-def _dns_limits() -> list[str]:
+def _dns_limits(zone_transfer: bool = False) -> list[str]:
     """How the DNS checks were made and what they leave out."""
+    mail = tr(
+        "메일 관련 레코드(SPF, DMARC 등)는 점검하지 않습니다.",
+        "Mail records (SPF, DMARC and the like) are not checked.",
+    )
+    if zone_transfer:
+        transfers = [
+            tr(
+                "DNS-04는 인증한 도메인의 네임서버마다 TCP 53번 포트로 영역 전송(AXFR) 요청을 "
+                "한 번 보내 거부되는지 확인했습니다. 요청한 영역은 인증한 도메인 하나이며, "
+                "네임서버는 최대 8개까지 요청했습니다. 응답은 DNS 메시지의 헤더(응답 코드와 "
+                "레코드 수)만 읽었고, 영역의 레코드는 읽거나 저장하지 않았습니다. 결과는 점검을 "
+                "실행한 주소에서 본 것이며, 전송이 허용된 대상의 목록과 네임서버 목록에 없는 "
+                "서버는 확인하지 않았습니다.",
+                "For DNS-04, one zone transfer (AXFR) request was sent on TCP port 53 to each "
+                "name server of the verified domain, to see whether it is refused. The only "
+                "zone asked for was the verified domain, and at most 8 name servers were "
+                "asked. Only the header of the answer (response code and number of records) "
+                "was read; the records of the zone were not read or stored. The result is the "
+                "view from the address the scan ran on; the list of hosts allowed to transfer, "
+                "and servers that are not in the list of name servers, were not checked.",
+            )
+        ]
+    else:
+        transfers = []
+        mail += " " + tr(
+            "영역 전송 허용 여부(DNS-04)는 요청한 경우에만 확인하며(scan --exposure), "
+            "이 점검에서는 확인하지 않았습니다.",
+            "Whether zone transfers are allowed (DNS-04) is checked only when asked for "
+            "(scan --exposure), and was not checked in this scan.",
+        )
     return [
         tr(
             "DNS 항목(DNS-01부터 DNS-03)은 공개 DNS 리졸버 두 곳(Cloudflare, Google)에 DNS "
@@ -505,15 +542,14 @@ def _dns_limits() -> list[str]:
             "DNS-01은 호스트 이름에서 상위 이름으로 올라가며 처음 나오는 CAA 레코드를 "
             "확인했습니다. 서버가 사용 중인 인증서의 발급 인증기관이 레코드에 포함되어 있는지는 "
             "대조하지 않았습니다. DNS-02의 검증 여부는 두 리졸버의 판단이며, DNS-03은 등록 "
-            "도메인의 DS와 DNSKEY 레코드만 확인했습니다. 메일 관련 레코드(SPF, DMARC 등)와 "
-            "영역 전송 허용 여부는 점검하지 않습니다.",
+            "도메인의 DS와 DNSKEY 레코드만 확인했습니다." + f" {mail}",
             "DNS-01 looked for the first CAA records found when climbing from the host name "
             "to its parent names. Whether the authority that issued the certificate in use is "
             "among them was not compared. Whether an answer validates (DNS-02) is the "
             "judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY "
-            "records of the registrable domain. Mail records (SPF, DMARC and the like) and "
-            "whether zone transfers are allowed are not checked.",
+            "records of the registrable domain." + f" {mail}",
         ),
+        *transfers,
     ]
 
 
@@ -534,7 +570,9 @@ def check_families(report: Report) -> str:
     )
 
 
-def method_limits(exposure: bool = False, dns: bool = False) -> list[str]:
+def method_limits(
+    exposure: bool = False, dns: bool = False, zone_transfer: bool = False
+) -> list[str]:
     """What the scan looked at and what it did not, as in the Markdown report."""
     return [
         *_scope_limits(exposure),
@@ -544,7 +582,7 @@ def method_limits(exposure: bool = False, dns: bool = False) -> list[str]:
             "Redirects to another host are not followed. Requests go only to the host whose "
             "ownership was verified.",
         ),
-        *(_dns_limits() if dns else []),
+        *(_dns_limits(zone_transfer) if dns else []),
         tr(
             "쿠키는 이름과 속성만 확인했습니다. 쿠키 값은 저장하지 않습니다. CKY-02의 세션 "
             "쿠키는 쿠키 이름으로 추정합니다.",
@@ -647,9 +685,11 @@ def _environment() -> Environment:
     return env
 
 
-def _request_counts(report: Report) -> tuple[int, int]:
-    http = sum(1 for request in report.requests if request.method != "TLS")
-    return http, len(report.requests) - http
+def _request_counts(report: Report) -> tuple[int, int, int]:
+    """Requests by kind: HTTP, TLS handshakes, zone transfer requests to name servers."""
+    tls = sum(1 for request in report.requests if request.method == "TLS")
+    transfers = sum(1 for request in report.requests if request.method == "AXFR")
+    return len(report.requests) - tls - transfers, tls, transfers
 
 
 def render_html(report: Report, baseline: Report | None = None) -> str:
@@ -659,7 +699,7 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
     counts = summary_counts(report)
     specs = load_checks()
     sections = _sections(report, comparison)
-    http_requests, tls_handshakes = _request_counts(report)
+    http_requests, tls_handshakes, zone_requests = _request_counts(report)
     data = guide()
     context: dict[str, Any] = {
         "report": report,
@@ -692,7 +732,9 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
         "baseline_at": report_time(comparison.baseline.scanned_at) if comparison else "",
         "http_requests": http_requests,
         "tls_handshakes": tls_handshakes,
-        "limits": method_limits(exposure_ran(report), dns_ran(report)),
+        "zone_requests": zone_requests,
+        "zone_transfer_ran": zone_transfer_ran(report),
+        "limits": method_limits(exposure_ran(report), dns_ran(report), zone_transfer_ran(report)),
         "exposure_ran": exposure_ran(report),
         "dns_ran": dns_ran(report),
         "families": check_families(report),

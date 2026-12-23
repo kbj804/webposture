@@ -229,6 +229,11 @@ def dns_ran(report: Report) -> bool:
     return any(finding.id.startswith("DNS-") for finding in report.findings)
 
 
+def zone_transfer_ran(report: Report) -> bool:
+    """True when the report holds a verdict of the zone transfer check (``scan --exposure``)."""
+    return any(finding.id == "DNS-04" for finding in report.findings)
+
+
 @cache
 def _environment() -> Environment:
     env = Environment(
@@ -278,6 +283,7 @@ def render_markdown(report: Report) -> str:
         "user_agent": USER_AGENT,
         "exposure_ran": exposure_ran(report),
         "dns_ran": dns_ran(report),
+        "zone_transfer_ran": zone_transfer_ran(report),
     }
     text = _environment().get_template(f"{get_language()}/report.md.j2").render(context)
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"

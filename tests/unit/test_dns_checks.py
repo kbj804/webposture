@@ -559,7 +559,8 @@ def test_scan_runs_the_dns_checks_without_touching_the_request_list(store: Domai
     assert by_id["DNS-01"].status is Status.FAIL
     assert by_id["DNS-02"].status is Status.UNKNOWN  # the fake zone has no address record
     assert all(request.method in ("GET", "TLS") for request in report.requests)
-    assert not [item for item in report.skipped if item.id.startswith("DNS-")]
+    # Only the zone transfer check, which has to be asked for, is left out.
+    assert [item.id for item in report.skipped if item.id.startswith("DNS-")] == ["DNS-04"]
     # The DNS checks come after the other default checks and before the exposure checks.
     order = [check_id.split("-")[0] for check_id in load_checks()]
     assert order.index("DNS") > order.index("PQC")

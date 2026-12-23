@@ -6,7 +6,7 @@ The four checks EXP-01 to EXP-04 look at whether things that should not be visib
 
 ## Checks that run only when asked for
 
-The other checks are decided from TLS handshakes and requests for the first page. The exposure checks send requests to paths the site did not link to. A firewall or a security operations team may record such requests as probing for vulnerabilities. For that reason the exposure checks are not part of the default scan and run only when asked for, as in `webposture scan example.com --exposure`. The report of a scan that did not ask for them lists the four checks under "Checks not run". Not run does not mean pass.
+The other checks are decided from TLS handshakes and requests for the first page. The exposure checks send requests to paths the site did not link to. A firewall or a security operations team may record such requests as probing for vulnerabilities. For that reason the exposure checks are not part of the default scan and run only when asked for, as in `webposture scan example.com --exposure`. The report of a scan that did not ask for them lists the four checks under "Checks not run". Not run does not mean pass. The same option also runs the DNS zone transfer check (DNS-04), which is explained in the [check guide: DNS](dns.md#dns-04-dns-zone-transfer-restriction).
 
 The exposure checks keep their requests within the following limits.
 

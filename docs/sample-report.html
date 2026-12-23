@@ -215,8 +215,8 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Scanned at</th><td>2027-01-04 01:45 (UTC)</td></tr>
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
     <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.4)</td></tr>
-    <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A. The DNS checks were made by lookups at two public DNS resolvers (Cloudflare, Google), and no request was sent to the scanned server for them.</td></tr>
-    <tr><th scope="row">Checks</th><td>24 (TLS, security headers, cookies, post-quantum, DNS), 4 not run</td></tr>
+    <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A. The DNS checks (DNS-01 to DNS-03) were made by lookups at two public DNS resolvers (Cloudflare, Google), and no request was sent to the scanned server for them.</td></tr>
+    <tr><th scope="row">Checks</th><td>24 (TLS, security headers, cookies, post-quantum, DNS), 5 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
     <tr><th scope="row">Performed by</th><td class="fill" contenteditable="true" aria-label="Performed by"></td></tr>
     <tr><th scope="row">Reviewed by (person responsible)</th><td class="fill" contenteditable="true" aria-label="Reviewed by (person responsible)"></td></tr>
@@ -1567,6 +1567,7 @@ tls {
 <table>
   <thead><tr><th class="nowrap">ID</th><th>Check</th><th>Reason</th></tr></thead>
   <tbody>
+    <tr><td class="nowrap">DNS-04</td><td>DNS zone transfer restriction</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends one zone transfer request to each name server of the domain.</td></tr>
     <tr><td class="nowrap">EXP-01</td><td>Directory listing</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
     <tr><td class="nowrap">EXP-02</td><td>Repository and environment files</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
     <tr><td class="nowrap">EXP-03</td><td>Default and status pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
@@ -1578,7 +1579,7 @@ tls {
   <li>Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.</li>
   <li>Redirects to another host are not followed. Requests go only to the host whose ownership was verified.</li>
   <li>The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for them to the scanned server or to the domain&#39;s name servers. When the two resolvers answer differently, the verdict is &#34;Could not check&#34;.</li>
-  <li>DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) and whether zone transfers are allowed are not checked.</li>
+  <li>DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) are not checked. Whether zone transfers are allowed (DNS-04) is checked only when asked for (scan --exposure), and was not checked in this scan.</li>
   <li>For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.</li>
   <li>For HDR-06, a request was sent with an <code>Origin</code> header naming an origin that does not exist, and the server&#39;s response was examined.</li>
   <li>Policies set with an HTML <code>meta</code> tag are not checked.</li>

@@ -305,7 +305,7 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
     assert "| 취약 | 11 (상 1, 중 5, 하 5) |" in text
     assert "| 양호 | 13 |" in text
-    assert "| 미점검 | 4 |" in text
+    assert "| 미점검 | 5 |" in text
     assert "| EXP-04 | 관리자 페이지 노출 | 요청한 경우에만 실행하는 점검입니다." in text
     assert "- 양자내성 준비도: 100점 (A 등급)" in text
     assert "**100점, A 등급**입니다." in text
@@ -380,7 +380,7 @@ def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> No
     text = render_markdown(scan(store, handler))
     table = text.split("## 항목별 결과")[1].split("## 양자내성 준비도")[0]
     rows = [line for line in table.splitlines() if line.startswith("| ") and "-0" in line[:9]]
-    rows = [row for row in rows if not row.startswith("| EXP-")]
+    rows = [row for row in rows if not row.startswith(("| EXP-", "| DNS-04"))]
     assert len(rows) == 24
     for row in rows:
         # Seven columns: every pipe that came from the server must be escaped.
@@ -571,7 +571,7 @@ def test_explain_shows_the_remediation() -> None:
     assert "Apache 예시:" in result.output
     assert "Header always set Strict-Transport-Security" in result.output
     assert "Caddy 예시:" in result.output
-    assert "KISA 웹 항목(관련): SN" in result.output
+    assert "KISA 항목(관련): SN" in result.output
 
 
 def test_explain_for_an_application_fix_has_no_server_example() -> None:

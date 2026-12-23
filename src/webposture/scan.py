@@ -34,6 +34,7 @@ from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_cert import CertObservation, TlsCertProbe
 from webposture.probes.tls_hello import TlsHelloObservation, TlsHelloProbe
 from webposture.probes.tls_wire import HYBRID_GROUPS
+from webposture.probes.zone_transfer import ZoneTransferObservation, ZoneTransferProbe
 from webposture.scoring.pqc_score import PqcInputs, PqcScore, score
 
 HttpCheck = Callable[[HttpObservation], Finding]
@@ -63,6 +64,9 @@ DNS_CHECKS: dict[str, DnsCheck] = {
     "DNS-03": dns.check_dnssec_algorithms,
 }
 """Checks answered by public DNS resolvers. They send nothing to the scanned server."""
+
+ZONE_TRANSFER_CHECK = "DNS-04"
+"""Asks the name servers of the domain themselves, so it only runs with ``--exposure``."""
 
 ExposureCheck = Callable[[ExposureObservation], Finding]
 
@@ -113,6 +117,9 @@ class ProbeSet:
     """Asks public resolvers, not the server. A probe set without it lists the DNS checks
     as not run."""
 
+    zone_transfer: Probe | None = None
+    """Asks the name servers of the domain. Only started together with the exposure checks."""
+
     exposure: Probe | None = None
     """Only started when the scan is asked for the exposure checks."""
 
@@ -125,6 +132,7 @@ def default_probes() -> ProbeSet:
         tls_hello=TlsHelloProbe(budget=budget),
         tls_cert=TlsCertProbe(budget=budget),
         dns=DnsProbe(),
+        zone_transfer=ZoneTransferProbe(budget=budget),
         exposure=ExposureProbe(budget=budget),
     )
 
@@ -153,6 +161,24 @@ def dns_not_run() -> list[SkippedCheck]:
         for check_id in checks
         if check_id in DNS_CHECKS
     ]
+
+
+def zone_transfer_not_run(asked: bool) -> SkippedCheck:
+    """DNS-04 as "not run", so that its absence is not read as a pass."""
+    if asked:
+        reason = tr(
+            "이 실행에서는 네임서버에 영역 전송을 요청하지 않았습니다.",
+            "This run sent no zone transfer request to the name servers.",
+        )
+    else:
+        reason = tr(
+            "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 "
+            "도메인의 네임서버마다 영역 전송을 한 번 요청하여 확인합니다.",
+            "This check runs only when it is asked for. With `--exposure`, `webposture scan` "
+            "sends one zone transfer request to each name server of the domain.",
+        )
+    title = load_checks()[ZONE_TRANSFER_CHECK].title
+    return SkippedCheck(id=ZONE_TRANSFER_CHECK, title=title, reason=reason)
 
 
 def evaluate_exposure(observed: ExposureObservation) -> list[Finding]:
@@ -325,9 +351,10 @@ def run_scan(
 
     The DNS checks (DNS-01 to DNS-03) ask public resolvers and send nothing to the server.
 
-    ``exposure_checks`` adds EXP-01 to EXP-04, which ask for paths beyond the first page.
-    They run last, so a server that starts refusing the scan because of them cannot spoil
-    the other verdicts. Without it the report lists them as not run.
+    ``exposure_checks`` adds EXP-01 to EXP-04, which ask for paths beyond the first page,
+    and DNS-04, which asks each name server of the domain for a zone transfer. The exposure
+    checks run last, so a server that starts refusing the scan because of them cannot spoil
+    the other verdicts. Without ``exposure_checks`` the report lists the five as not run.
 
     Raises:
         ScanFailedError: nothing answered on port 80 or 443.
@@ -384,6 +411,14 @@ def run_scan(
         results.append(dns_result)
     else:
         skipped = dns_not_run()
+    if exposure_checks and probe_set.zone_transfer is not None:
+        transfer_result = observe(probe_set.zone_transfer)
+        transfer = ZoneTransferObservation.from_observation(transfer_result)
+        by_id[ZONE_TRANSFER_CHECK] = dns.check_zone_transfer(transfer)
+        results.append(transfer_result)
+        requests.extend(transfer.requests)
+    else:
+        skipped.append(zone_transfer_not_run(exposure_checks))
     if exposure_checks and probe_set.exposure is not None:
         exposure_result = observe(probe_set.exposure)
         exposed = ExposureObservation.from_observation(exposure_result)

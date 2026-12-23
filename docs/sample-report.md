@@ -20,7 +20,7 @@ English | [한국어](sample-report.ko.md)
 | Pass | 9 |
 | Could not check | 0 |
 | Not applicable | 2 |
-| Not run | 4 |
+| Not run | 5 |
 
 - Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
 
@@ -68,6 +68,7 @@ The checks below were not decided. This does not mean they passed.
 
 | ID | Check | Reason |
 | --- | --- | --- |
+| DNS-04 | DNS zone transfer restriction | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends one zone transfer request to each name server of the domain. |
 | EXP-01 | Directory listing | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
 | EXP-02 | Repository and environment files | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
 | EXP-03 | Default and status pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
@@ -449,7 +450,7 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 - Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
 - Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
 - The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for them to the scanned server or to the domain's name servers. When the two resolvers answer differently, the verdict is "Could not check".
-- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) and whether zone transfers are allowed are not checked.
+- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) are not checked. Whether zone transfers are allowed (DNS-04) is checked only when asked for (scan --exposure), and was not checked in this scan.
 - For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
 - For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.
 - Policies set with an HTML `meta` tag are not checked.
