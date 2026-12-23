@@ -215,8 +215,8 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">점검 일시</th><td>2027-01-04 10:45 (KST)</td></tr>
     <tr><th scope="row">소유 인증</th><td>DNS TXT 레코드 확인됨 (2027-01-04 10:30 KST)</td></tr>
     <tr><th scope="row">점검 도구</th><td>webposture 0.4.0 (점검 기준 0.4)</td></tr>
-    <tr><th scope="row">점검 방법</th><td>외부에서 로그인 없이 수행한 원격 자동 점검입니다. HTTP GET 요청 3회와 TLS 핸드셰이크 22회를 보냈으며 응답 본문은 읽지 않았습니다. 전송한 요청은 부록 A에 모두 기록되어 있습니다.</td></tr>
-    <tr><th scope="row">점검 항목</th><td>21개 (TLS, 보안 헤더, 쿠키, 양자내성), 미점검 4개</td></tr>
+    <tr><th scope="row">점검 방법</th><td>외부에서 로그인 없이 수행한 원격 자동 점검입니다. HTTP GET 요청 3회와 TLS 핸드셰이크 22회를 보냈으며 응답 본문은 읽지 않았습니다. 전송한 요청은 부록 A에 모두 기록되어 있습니다. DNS 항목은 공개 DNS 리졸버 두 곳(Cloudflare, Google)에 조회하여 확인했으며, 점검 대상 서버에는 이를 위한 요청을 보내지 않았습니다.</td></tr>
+    <tr><th scope="row">점검 항목</th><td>24개 (TLS, 보안 헤더, 쿠키, 양자내성, DNS), 미점검 4개</td></tr>
     <tr><th scope="row">대조 기준</th><td>KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」, ISMS-P 인증기준</td></tr>
     <tr><th scope="row">점검자</th><td class="fill" contenteditable="true" aria-label="점검자"></td></tr>
     <tr><th scope="row">확인자(책임자)</th><td class="fill" contenteditable="true" aria-label="확인자(책임자)"></td></tr>
@@ -230,16 +230,16 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 
 <h2 id="summary">2. 결과 요약</h2>
 <div class="tiles">
-  <div class="tile t-fail"><div class="value">11</div><div class="label">취약 (상 1, 중 5, 하 5)</div></div>
+  <div class="tile t-fail"><div class="value">13</div><div class="label">취약 (상 1, 중 5, 하 7)</div></div>
   <div class="tile t-pass"><div class="value">9</div><div class="label">양호</div></div>
   <div class="tile t-unknown"><div class="value">0</div><div class="label">점검 불가</div></div>
-  <div class="tile"><div class="value">1</div><div class="label">해당 없음</div></div>
+  <div class="tile"><div class="value">2</div><div class="label">해당 없음</div></div>
   <div class="tile"><div class="value">40</div><div class="label">양자내성 준비도 (D 등급)</div></div>
 </div>
-<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="판정별 항목 수: 취약 11, 양호 9, 점검 불가 0, 해당 없음 1">
-  <rect fill="#b42318" x="0" y="0" width="524" height="12"></rect>
-  <rect fill="#067647" x="524" y="0" width="429" height="12"></rect>
-  <rect fill="#98a2b3" x="953" y="0" width="47" height="12"></rect>
+<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="판정별 항목 수: 취약 13, 양호 9, 점검 불가 0, 해당 없음 2">
+  <rect fill="#b42318" x="0" y="0" width="542" height="12"></rect>
+  <rect fill="#067647" x="542" y="0" width="375" height="12"></rect>
+  <rect fill="#98a2b3" x="917" y="0" width="83" height="12"></rect>
 </svg>
 <h3>판정을 읽기 전에 알아야 할 사항</h3>
 <ul>
@@ -260,6 +260,8 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><td class="nowrap"><a href="#HDR-07">HDR-07</a></td><td>브라우저 기능 권한 정책</td><td class="nowrap">하</td><td>Permissions-Policy 헤더가 없습니다.</td></tr>
     <tr><td class="nowrap"><a href="#HDR-08">HDR-08</a></td><td>교차 출처 창 분리</td><td class="nowrap">하</td><td>Cross-Origin-Opener-Policy 헤더가 없습니다.</td></tr>
     <tr><td class="nowrap"><a href="#CKY-03">CKY-03</a></td><td>쿠키 SameSite</td><td class="nowrap">하</td><td>SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: <code>sessionid</code>(SameSite 없음).</td></tr>
+    <tr><td class="nowrap"><a href="#DNS-01">DNS-01</a></td><td>CAA 레코드</td><td class="nowrap">하</td><td><code>www.example.com</code>부터 <code>com</code>까지 CAA 레코드가 없습니다. 이 도메인의 인증서를 발급할 수 있는 인증기관이 제한되어 있지 않습니다.</td></tr>
+    <tr><td class="nowrap"><a href="#DNS-02">DNS-02</a></td><td>DNSSEC 서명</td><td class="nowrap">하</td><td><code>example.com</code>은(는) DNSSEC으로 서명되어 있지 않습니다. 상위 영역에 DS 레코드가 없습니다.</td></tr>
   </tbody>
 </table>
 <p class="small">중요도 순으로 정렬했습니다. 조치 방법은 항목별 상세 결과에, 조치 계획을 적는 표는 7장에 있습니다.</p>
@@ -268,7 +270,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <p>2026-12-21 10:30 (KST)에 수행한 이전 점검 결과와 비교했습니다. 이전 점검은 webposture 0.4.0(점검 기준 0.4)로 수행했습니다.</p>
 <div class="tiles">
   <div class="tile t-pass"><div class="value">3</div><div class="label">조치됨 (취약에서 양호로)</div></div>
-  <div class="tile t-fail"><div class="value">11</div><div class="label">계속 취약</div></div>
+  <div class="tile t-fail"><div class="value">13</div><div class="label">계속 취약</div></div>
   <div class="tile t-fail"><div class="value">0</div><div class="label">새로 취약</div></div>
   <div class="tile"><div class="value">0</div><div class="label">이전 점검에 없던 항목</div></div>
   <div class="tile"><div class="value">40 → 40</div><div class="label">양자내성 준비도</div></div>
@@ -419,6 +421,27 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr>
       <td class="nowrap"><a href="#PQC-02">PQC-02</a></td>
       <td>하이브리드 우선 선택</td>
+      <td class="nowrap"><span class="badge s-not_applicable">해당 없음</span></td>
+      <td class="nowrap"><span class="badge s-not_applicable">해당 없음</span></td>
+      <td class="nowrap"><span class="badge c-unchanged">변화 없음</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#DNS-01">DNS-01</a></td>
+      <td>CAA 레코드</td>
+      <td class="nowrap"><span class="badge s-fail">취약</span></td>
+      <td class="nowrap"><span class="badge s-fail">취약</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">계속 취약</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#DNS-02">DNS-02</a></td>
+      <td>DNSSEC 서명</td>
+      <td class="nowrap"><span class="badge s-fail">취약</span></td>
+      <td class="nowrap"><span class="badge s-fail">취약</span></td>
+      <td class="nowrap"><span class="badge c-still_failing">계속 취약</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#DNS-03">DNS-03</a></td>
+      <td>DNSSEC 알고리즘</td>
       <td class="nowrap"><span class="badge s-not_applicable">해당 없음</span></td>
       <td class="nowrap"><span class="badge s-not_applicable">해당 없음</span></td>
       <td class="nowrap"><span class="badge c-unchanged">변화 없음</span></td>
@@ -608,24 +631,24 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td class="num">2</td>
       <td class="num">4</td>
       <td class="num">0</td>
-      <td class="num">1</td>
+      <td class="num">2</td>
       <td><a href="#TLS-04">TLS-04</a> 전방향 안전성, <a href="#PQC-01">PQC-01</a> 하이브리드 키 교환</td>
     </tr>
     <tr>
       <td><strong>2.7.2</strong> 암호키 관리</td>
-      <td class="num">0</td>
+      <td class="num">1</td>
       <td class="num">2</td>
       <td class="num">0</td>
       <td class="num">0</td>
-      <td>-</td>
+      <td><a href="#DNS-01">DNS-01</a> CAA 레코드</td>
     </tr>
     <tr>
       <td><strong>2.10.3</strong> 공개서버 보안</td>
-      <td class="num">9</td>
+      <td class="num">10</td>
       <td class="num">3</td>
       <td class="num">0</td>
       <td class="num">0</td>
-      <td><a href="#TLS-07">TLS-07</a> HSTS, <a href="#HDR-01">HDR-01</a> 콘텐츠 보안 정책, <a href="#HDR-03">HDR-03</a> 클릭재킹 방지, <a href="#HDR-04">HDR-04</a> 리퍼러 정책, <a href="#HDR-05">HDR-05</a> 서버 정보 노출, <a href="#HDR-07">HDR-07</a> 브라우저 기능 권한 정책, <a href="#HDR-08">HDR-08</a> 교차 출처 창 분리, <a href="#CKY-01">CKY-01</a> 쿠키 Secure, <a href="#CKY-03">CKY-03</a> 쿠키 SameSite</td>
+      <td><a href="#TLS-07">TLS-07</a> HSTS, <a href="#HDR-01">HDR-01</a> 콘텐츠 보안 정책, <a href="#HDR-03">HDR-03</a> 클릭재킹 방지, <a href="#HDR-04">HDR-04</a> 리퍼러 정책, <a href="#HDR-05">HDR-05</a> 서버 정보 노출, <a href="#HDR-07">HDR-07</a> 브라우저 기능 권한 정책, <a href="#HDR-08">HDR-08</a> 교차 출처 창 분리, <a href="#CKY-01">CKY-01</a> 쿠키 Secure, <a href="#CKY-03">CKY-03</a> 쿠키 SameSite, <a href="#DNS-02">DNS-02</a> DNSSEC 서명</td>
     </tr>
   </tbody>
 </table>
@@ -1219,6 +1242,80 @@ tls {
     </dl>
   </div>
 </article>
+<article class="check is-fail" id="DNS-01">
+  <h3><span class="id">DNS-01</span> <span class="grow">CAA 레코드</span> <span class="small">중요도 하</span> <span class="badge s-fail">취약</span></h3>
+  <div class="body">
+    <dl>
+      <dt>판정 기준</dt><dd>호스트 이름에 적용되는 CAA 레코드가 인증서를 발급할 수 있는 인증기관을 지정합니다.</dd>
+      <dt>점검 결과</dt><dd><code>www.example.com</code>부터 <code>com</code>까지 CAA 레코드가 없습니다. 이 도메인의 인증서를 발급할 수 있는 인증기관이 제한되어 있지 않습니다.</dd>
+      <dt>관측 값</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">resolvers</th><td class="mono">Cloudflare, Google</td></tr>
+            <tr><th scope="row" class="mono">resolver_errors</th><td class="mono">없음</td></tr>
+            <tr><th scope="row" class="mono">asked</th><td class="mono">www.example.com, example.com, com</td></tr>
+            <tr><th scope="row" class="mono">found_at</th><td class="mono">없음</td></tr>
+            <tr><th scope="row" class="mono">alias</th><td class="mono">없음</td></tr>
+            <tr><th scope="row" class="mono">records</th><td class="mono">없음</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>관련 기준</dt>
+      <dd>
+        ISMS-P: 2.7.2 암호키 관리      </dd>
+      <dt>조치 방법</dt>
+      <dd>
+        <p>도메인의 DNS에 CAA 레코드를 추가하여 인증서를 발급받는 인증기관만 지정하십시오.</p>
+        <p class="small">레코드는 <code>example.com. CAA 0 issue &#34;ca.example.net&#34;</code> 형식이며, 값에는 인증기관이 문서로 안내하는 식별 이름을 넣습니다. 현재 인증서를 발급한 인증기관과 자동 갱신에 사용하는 인증기관을 먼저 확인하십시오. 목록에 없는 인증기관은 발급과 갱신을 거부합니다. CDN이나 호스팅 업체가 인증서를 대신 발급하는 경우에는 그 업체가 안내하는 인증기관을 포함해야 합니다. CAA 레코드는 하위 이름에도 적용되므로 하위 도메인이 다른 인증기관을 사용하는지도 확인하십시오.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check is-fail" id="DNS-02">
+  <h3><span class="id">DNS-02</span> <span class="grow">DNSSEC 서명</span> <span class="small">중요도 하</span> <span class="badge s-fail">취약</span></h3>
+  <div class="body">
+    <dl>
+      <dt>판정 기준</dt><dd>도메인이 DNSSEC으로 서명되어 있고 호스트의 주소 응답이 검증됩니다.</dd>
+      <dt>점검 결과</dt><dd><code>example.com</code>은(는) DNSSEC으로 서명되어 있지 않습니다. 상위 영역에 DS 레코드가 없습니다.</dd>
+      <dt>관측 값</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">resolvers</th><td class="mono">Cloudflare, Google</td></tr>
+            <tr><th scope="row" class="mono">resolver_errors</th><td class="mono">없음</td></tr>
+            <tr><th scope="row" class="mono">domain</th><td class="mono">example.com</td></tr>
+            <tr><th scope="row" class="mono">ds_records</th><td class="mono">0</td></tr>
+            <tr><th scope="row" class="mono">address_type</th><td class="mono">A</td></tr>
+            <tr><th scope="row" class="mono">address_authenticated</th><td class="mono">아니요</td></tr>
+            <tr><th scope="row" class="mono">address_aliases</th><td class="mono">없음</td></tr>
+            <tr><th scope="row" class="mono">validation_fails</th><td class="mono">아니요</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>관련 기준</dt>
+      <dd>
+        ISMS-P: 2.10.3 공개서버 보안      </dd>
+      <dt>조치 방법</dt>
+      <dd>
+        <p>DNS 서비스에서 DNSSEC 서명을 켜고, 도메인 등록업체를 통해 상위 영역에 DS 레코드를 등록하십시오.</p>
+        <p class="small">두 단계가 모두 필요합니다. DS 레코드가 영역의 서명 키와 일치하지 않으면 서명을 검증하는 DNS를 사용하는 방문자가 사이트에 접속하지 못하므로, DNS 서비스가 안내하는 값을 그대로 등록하고 등록 후 다시 점검하십시오. DNS 서비스나 등록업체를 변경할 때는 해당 업체의 DNSSEC 이전 절차를 따르십시오. 호스트 이름이 별칭(CNAME)으로 다른 업체의 이름을 가리키면 그 영역의 서명 여부는 해당 업체가 정합니다.</p>
+      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="DNS-03">
+  <h3><span class="id">DNS-03</span> <span class="grow">DNSSEC 알고리즘</span> <span class="small">중요도 하</span> <span class="badge s-not_applicable">해당 없음</span></h3>
+  <div class="body">
+    <dl>
+      <dt>판정 기준</dt><dd>DNSSEC 서명과 위임에 사용하지 않도록 정해진 알고리즘을 사용하지 않습니다.</dd>
+      <dt>점검 결과</dt><dd><code>example.com</code>이(가) DNSSEC으로 서명되어 있지 않아 확인할 알고리즘이 없습니다. DNS-02를 참고하십시오.</dd>
+      <dt>관련 기준</dt>
+      <dd>
+        ISMS-P: 2.7.1 암호정책 적용      </dd>
+    </dl>
+  </div>
+</article>
 <div class="note">
   <p>설정 예시의 <code>example.com</code>과 파일 경로는 실제 값으로 바꾸십시오. 설정을 변경한 뒤에는 서버 설정을 다시 불러오고 재점검하여 결과를 확인하십시오.</p>
 </div>
@@ -1349,6 +1446,26 @@ tls {
       <td class="fill" contenteditable="true" aria-label="조치 결과와 확인일"></td>
       <td class="fill" contenteditable="true" aria-label="비고"></td>
     </tr>
+    <tr>
+      <td><a href="#DNS-01">DNS-01</a> CAA 레코드</td>
+      <td class="nowrap">하</td>
+      <td>도메인의 DNS에 CAA 레코드를 추가하여 인증서를 발급받는 인증기관만 지정하십시오.</td>
+      <td class="fill" contenteditable="true" aria-label="조치 구분"></td>
+      <td class="fill" contenteditable="true" aria-label="담당자"></td>
+      <td class="fill" contenteditable="true" aria-label="완료 예정일"></td>
+      <td class="fill" contenteditable="true" aria-label="조치 결과와 확인일"></td>
+      <td class="fill" contenteditable="true" aria-label="비고"></td>
+    </tr>
+    <tr>
+      <td><a href="#DNS-02">DNS-02</a> DNSSEC 서명</td>
+      <td class="nowrap">하</td>
+      <td>DNS 서비스에서 DNSSEC 서명을 켜고, 도메인 등록업체를 통해 상위 영역에 DS 레코드를 등록하십시오.</td>
+      <td class="fill" contenteditable="true" aria-label="조치 구분"></td>
+      <td class="fill" contenteditable="true" aria-label="담당자"></td>
+      <td class="fill" contenteditable="true" aria-label="완료 예정일"></td>
+      <td class="fill" contenteditable="true" aria-label="조치 결과와 확인일"></td>
+      <td class="fill" contenteditable="true" aria-label="비고"></td>
+    </tr>
   </tbody>
 </table>
 <p class="small">조치를 마친 뒤 <code>webposture scan www.example.com --format html --baseline &lt;이 점검의 JSON 결과&gt;</code>로 다시 점검하면, 항목별로 조치 여부를 보여 주는 비교표가 리포트에 추가됩니다. 비교하려면 이번 점검 결과를 JSON으로도 저장해 두어야 합니다.</p>
@@ -1414,7 +1531,7 @@ tls {
 
 <h2 id="appendix">9. 부록</h2>
 <h3 id="appendix-requests">A. 전송한 요청</h3>
-<p>HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 다음 User-Agent로 찾을 수 있습니다. <code>webposture/0.4.0 (+https://github.com/kbj804/webposture)</code></p>
+<p>HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 다음 User-Agent로 찾을 수 있습니다. <code>webposture/0.4.0 (+https://github.com/kbj804/webposture)</code> DNS 항목의 조회는 공개 DNS 리졸버로 보냈으며 이 표에 포함되지 않습니다.</p>
 <table>
   <thead><tr><th class="num">순서</th><th>요청</th><th class="nowrap">접속한 주소</th><th>결과</th></tr></thead>
   <tbody>
@@ -1460,6 +1577,8 @@ tls {
 <ul>
   <li>첫 페이지의 응답 헤더로 판정합니다. 로그인 이후 페이지, 다른 경로, 다른 하위 도메인은 점검하지 않았습니다.</li>
   <li>다른 호스트로 가는 리다이렉트는 따라가지 않습니다. 소유 인증을 확인한 호스트에만 요청을 보냅니다.</li>
+  <li>DNS 항목(DNS-01부터 DNS-03)은 공개 DNS 리졸버 두 곳(Cloudflare, Google)에 DNS over HTTPS로 조회하여 판정했습니다. 이 항목을 위해 점검 대상 서버나 도메인의 네임서버에 보낸 요청은 없습니다. 두 리졸버의 응답이 다르면 점검 불가로 판정합니다.</li>
+  <li>DNS-01은 호스트 이름에서 상위 이름으로 올라가며 처음 나오는 CAA 레코드를 확인했습니다. 서버가 사용 중인 인증서의 발급 인증기관이 레코드에 포함되어 있는지는 대조하지 않았습니다. DNS-02의 검증 여부는 두 리졸버의 판단이며, DNS-03은 등록 도메인의 DS와 DNSKEY 레코드만 확인했습니다. 메일 관련 레코드(SPF, DMARC 등)와 영역 전송 허용 여부는 점검하지 않습니다.</li>
   <li>쿠키는 이름과 속성만 확인했습니다. 쿠키 값은 저장하지 않습니다. CKY-02의 세션 쿠키는 쿠키 이름으로 추정합니다.</li>
   <li>HDR-06은 요청에 <code>Origin</code> 헤더로 존재하지 않는 출처를 넣어 서버의 응답을 확인했습니다.</li>
   <li>HTML의 <code>meta</code> 태그로 지정한 정책은 점검하지 않습니다.</li>
@@ -1473,6 +1592,7 @@ tls {
 <ul>
   <li>판정 기준과 기준 매핑은 webposture의 <code>checks.yaml</code> 0.4 버전입니다. 점검 항목의 중요도(상, 중, 하)는 webposture가 정한 값입니다.</li>
   <li>KISA 항목 코드, 이름, 중요도, 쪽 번호는 과학기술정보통신부·한국인터넷진흥원(KISA) 「2026 주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」(2025-12-24 게시) 원문에서 확인했습니다. 3장 웹 서비스와 10장 Web Application(웹)의 항목을 사용합니다.</li>
+  <li>DNS 항목(DNS-01부터 DNS-03)에 대응하는 KISA 가이드 항목은 없습니다. 판정은 RFC 8659(CAA), RFC 9904와 RFC 9905(DNSSEC 알고리즘)를 근거로 합니다.</li>
   <li>ISMS-P 번호와 이름은 KISA 「정보보호 및 개인정보보호 관리체계 인증기준 안내서」(2023.11)에서 확인했습니다. 인증기준 고시의 원문은 직접 대조하지 못했습니다.</li>
   <li>같은 결과를 JSON으로 받으려면 <code>webposture scan www.example.com --format json</code>을 실행하십시오. JSON 결과는 <code>webposture report</code>로 다시 HTML이나 Markdown으로 만들 수 있습니다.</li>
 </ul>

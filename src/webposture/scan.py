@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from webposture import __version__
 from webposture.checks import (
     cookies,
+    dns,
     exposure,
     headers,
     load_checks,
@@ -26,6 +27,7 @@ from webposture.i18n import get_language, tr
 from webposture.models import Finding, Observation, Report, SkippedCheck, Status
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes import Probe, run_probe
+from webposture.probes.dns import DnsObservation, DnsProbe
 from webposture.probes.exposure import ExposureObservation, ExposureProbe
 from webposture.probes.http import HttpObservation, HttpProbe
 from webposture.probes.limits import RequestBudget
@@ -52,6 +54,15 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
     "CKY-03": cookies.check_same_site,
 }
 TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-08", "PQC-01", "PQC-02")
+
+DnsCheck = Callable[[DnsObservation], Finding]
+
+DNS_CHECKS: dict[str, DnsCheck] = {
+    "DNS-01": dns.check_caa,
+    "DNS-02": dns.check_dnssec,
+    "DNS-03": dns.check_dnssec_algorithms,
+}
+"""Checks answered by public DNS resolvers. They send nothing to the scanned server."""
 
 ExposureCheck = Callable[[ExposureObservation], Finding]
 
@@ -98,6 +109,10 @@ class ProbeSet:
     http: Probe
     tls_hello: Probe
     tls_cert: Probe
+    dns: Probe | None = None
+    """Asks public resolvers, not the server. A probe set without it lists the DNS checks
+    as not run."""
+
     exposure: Probe | None = None
     """Only started when the scan is asked for the exposure checks."""
 
@@ -109,6 +124,7 @@ def default_probes() -> ProbeSet:
         http=HttpProbe(budget=budget),
         tls_hello=TlsHelloProbe(budget=budget),
         tls_cert=TlsCertProbe(budget=budget),
+        dns=DnsProbe(),
         exposure=ExposureProbe(budget=budget),
     )
 
@@ -117,6 +133,25 @@ def evaluate_http(observed: HttpObservation) -> list[Finding]:
     """Run every HTTP-based check, in the order of ``checks.yaml``."""
     return [
         HTTP_CHECKS[check_id](observed) for check_id in load_checks() if check_id in HTTP_CHECKS
+    ]
+
+
+def evaluate_dns(observed: DnsObservation) -> list[Finding]:
+    """Run every DNS check, in the order of ``checks.yaml``."""
+    return [DNS_CHECKS[check_id](observed) for check_id in load_checks() if check_id in DNS_CHECKS]
+
+
+def dns_not_run() -> list[SkippedCheck]:
+    """The DNS checks as "not run", for a probe set that has no DNS probe."""
+    reason = tr(
+        "이 실행에서는 DNS 조회를 수행하지 않았습니다.",
+        "This run made no DNS lookups.",
+    )
+    checks = load_checks()
+    return [
+        SkippedCheck(id=check_id, title=checks[check_id].title, reason=reason)
+        for check_id in checks
+        if check_id in DNS_CHECKS
     ]
 
 
@@ -288,6 +323,8 @@ def run_scan(
     ``on_probe`` is called with the name of each probe just before it starts, so that a
     caller can show how far the scan has come.
 
+    The DNS checks (DNS-01 to DNS-03) ask public resolvers and send nothing to the server.
+
     ``exposure_checks`` adds EXP-01 to EXP-04, which ask for paths beyond the first page.
     They run last, so a server that starts refusing the scan because of them cannot spoil
     the other verdicts. Without it the report lists them as not run.
@@ -336,6 +373,17 @@ def run_scan(
     results = [http_result, hello_result, cert_result]
     requests = [*http.requests, *hello.requests, *cert.requests]
     skipped: list[SkippedCheck] = []
+    if probe_set.dns is not None:
+        dns_result = observe(probe_set.dns)
+        by_id.update(
+            {
+                finding.id: finding
+                for finding in evaluate_dns(DnsObservation.from_observation(dns_result))
+            }
+        )
+        results.append(dns_result)
+    else:
+        skipped = dns_not_run()
     if exposure_checks and probe_set.exposure is not None:
         exposure_result = observe(probe_set.exposure)
         exposed = ExposureObservation.from_observation(exposure_result)
@@ -343,7 +391,7 @@ def run_scan(
         results.append(exposure_result)
         requests.extend(exposed.requests)
     else:
-        skipped = exposure_not_run()
+        skipped.extend(exposure_not_run())
     findings = [by_id[check_id] for check_id in load_checks() if check_id in by_id]
 
     inputs = pqc_inputs(hello, cert, by_id["TLS-06"])

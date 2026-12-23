@@ -94,6 +94,8 @@ The result is the report as text. `markdown` is the same report that `webposture
 
 With `exposure`, at most 40 more GET requests go to a fixed list of 25 paths beyond the first page. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The report of a scan without it lists the four checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
+The DNS checks (DNS-01 to DNS-03) are judged, as on the command line, from lookups at two public DNS resolvers, and no argument concerns them.
+
 The server does not write the report to a file. Saving it is left to the client.
 
 A scan that did not run is returned as an error result with the reason: the domain is not verified, the TXT record can no longer be confirmed, the host points to a non-public address, the scan log cannot be written, or nothing answered on ports 80 and 443. An error result means that there is no scan result.

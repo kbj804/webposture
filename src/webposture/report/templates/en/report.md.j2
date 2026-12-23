@@ -156,7 +156,7 @@ No check failed, so there is nothing to fix.
 
 ### Requests sent
 
-{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.
+{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.{% if dns_ran %} The lookups of the DNS checks went to public DNS resolvers and are not in this table.{% endif +%}
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -174,6 +174,10 @@ No check failed, so there is nothing to fix.
 - Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
 {% endif %}
 - Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
+{% if dns_ran %}
+- The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for them to the scanned server or to the domain's name servers. When the two resolvers answer differently, the verdict is "Could not check".
+- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) and whether zone transfers are allowed are not checked.
+{% endif %}
 - For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
 - For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.
 - Policies set with an HTML `meta` tag are not checked.
@@ -187,6 +191,9 @@ No check failed, so there is nothing to fix.
 
 - The verdict criteria and the mapping to standards are version {{ report.standards_version }} of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
 - The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk.{% if kisa_legend %} Codes used in this report: {{ kisa_legend | join(", ") }}.{% endif +%}
+{% if dns_ran %}
+- No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their verdicts rest on RFC 8659 (CAA) and on RFC 9904 and RFC 9905 (DNSSEC algorithms).
+{% endif %}
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment.{% if isms_legend %} Numbers used in this report: {{ isms_legend | join(", ") }}.{% endif +%}
 - Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.
 

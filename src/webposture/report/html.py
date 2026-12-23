@@ -33,6 +33,7 @@ from webposture.models import Finding, Report, Severity, Status, severity_label,
 from webposture.report.render import (
     Fix,
     _names,
+    dns_ran,
     exposure_ran,
     fail_breakdown,
     fixes_for,
@@ -488,7 +489,52 @@ def _scope_limits(exposure: bool) -> list[str]:
     ]
 
 
-def method_limits(exposure: bool = False) -> list[str]:
+def _dns_limits() -> list[str]:
+    """How the DNS checks were made and what they leave out."""
+    return [
+        tr(
+            "DNS 항목(DNS-01부터 DNS-03)은 공개 DNS 리졸버 두 곳(Cloudflare, Google)에 DNS "
+            "over HTTPS로 조회하여 판정했습니다. 이 항목을 위해 점검 대상 서버나 도메인의 "
+            "네임서버에 보낸 요청은 없습니다. 두 리졸버의 응답이 다르면 점검 불가로 판정합니다.",
+            "The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over "
+            "HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for "
+            "them to the scanned server or to the domain's name servers. When the two "
+            'resolvers answer differently, the verdict is "Could not check".',
+        ),
+        tr(
+            "DNS-01은 호스트 이름에서 상위 이름으로 올라가며 처음 나오는 CAA 레코드를 "
+            "확인했습니다. 서버가 사용 중인 인증서의 발급 인증기관이 레코드에 포함되어 있는지는 "
+            "대조하지 않았습니다. DNS-02의 검증 여부는 두 리졸버의 판단이며, DNS-03은 등록 "
+            "도메인의 DS와 DNSKEY 레코드만 확인했습니다. 메일 관련 레코드(SPF, DMARC 등)와 "
+            "영역 전송 허용 여부는 점검하지 않습니다.",
+            "DNS-01 looked for the first CAA records found when climbing from the host name "
+            "to its parent names. Whether the authority that issued the certificate in use is "
+            "among them was not compared. Whether an answer validates (DNS-02) is the "
+            "judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY "
+            "records of the registrable domain. Mail records (SPF, DMARC and the like) and "
+            "whether zone transfers are allowed are not checked.",
+        ),
+    ]
+
+
+def check_families(report: Report) -> str:
+    """The families of checks the report holds verdicts for, as one line."""
+    families = (
+        ("TLS-", "TLS"),
+        ("HDR-", tr("보안 헤더", "security headers")),
+        ("CKY-", tr("쿠키", "cookies")),
+        ("PQC-", tr("양자내성", "post-quantum")),
+        ("DNS-", "DNS"),
+        ("EXP-", tr("노출", "exposure")),
+    )
+    return ", ".join(
+        name
+        for prefix, name in families
+        if any(finding.id.startswith(prefix) for finding in report.findings)
+    )
+
+
+def method_limits(exposure: bool = False, dns: bool = False) -> list[str]:
     """What the scan looked at and what it did not, as in the Markdown report."""
     return [
         *_scope_limits(exposure),
@@ -498,6 +544,7 @@ def method_limits(exposure: bool = False) -> list[str]:
             "Redirects to another host are not followed. Requests go only to the host whose "
             "ownership was verified.",
         ),
+        *(_dns_limits() if dns else []),
         tr(
             "쿠키는 이름과 속성만 확인했습니다. 쿠키 값은 저장하지 않습니다. CKY-02의 세션 "
             "쿠키는 쿠키 이름으로 추정합니다.",
@@ -645,8 +692,10 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
         "baseline_at": report_time(comparison.baseline.scanned_at) if comparison else "",
         "http_requests": http_requests,
         "tls_handshakes": tls_handshakes,
-        "limits": method_limits(exposure_ran(report)),
+        "limits": method_limits(exposure_ran(report), dns_ran(report)),
         "exposure_ran": exposure_ran(report),
+        "dns_ran": dns_ran(report),
+        "families": check_families(report),
         "exposure_only_codes": exposure_only_codes(report),
         "sections": sections,
         "number": {anchor: index for index, (anchor, _) in enumerate(sections, start=1)},

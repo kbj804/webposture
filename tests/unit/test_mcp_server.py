@@ -16,7 +16,15 @@ from typing import Any
 import anyio
 import httpx
 import pytest
-from conftest import NOW, FakeResolver, StaticProbe, good_cert, good_hello, verified_target
+from conftest import (
+    NOW,
+    FakeResolver,
+    StaticProbe,
+    good_cert,
+    good_dns,
+    good_hello,
+    verified_target,
+)
 from mcp import Client, StdioServerParameters, stdio_client
 from mcp.types import CallToolResult, TextContent
 from test_scan_report import probe_set, weak_site
@@ -430,6 +438,7 @@ def test_only_one_scan_runs_at_a_time(store: DomainStore, monkeypatch: pytest.Mo
             http=SlowProbe(),
             tls_hello=StaticProbe("tls_hello", good_hello()),
             tls_cert=StaticProbe("tls_cert", good_cert()),
+            dns=StaticProbe("dns", good_dns()),
         )
 
     issue = threading.Lock()

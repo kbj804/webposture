@@ -356,6 +356,32 @@ items:
     note: 지금은 하이브리드 그룹을 지원하지만 기존 그룹을 먼저 선택합니다. 순서만 바꾸면 됩니다.
     action_en: "Put the hybrid group ahead of the classical groups in the key exchange group list."
     note_en: "The server supports a hybrid group now but selects a classical group first. Only the order needs to change."
+  dns_caa:
+    action: 도메인의 DNS에 CAA 레코드를 추가하여 인증서를 발급받는 인증기관만 지정하십시오.
+    note: >-
+      레코드는 `example.com. CAA 0 issue "ca.example.net"` 형식이며, 값에는 인증기관이 문서로 안내하는 식별 이름을 넣습니다.
+      현재 인증서를 발급한 인증기관과 자동 갱신에 사용하는 인증기관을 먼저 확인하십시오. 목록에 없는 인증기관은 발급과 갱신을 거부합니다.
+      CDN이나 호스팅 업체가 인증서를 대신 발급하는 경우에는 그 업체가 안내하는 인증기관을 포함해야 합니다.
+      CAA 레코드는 하위 이름에도 적용되므로 하위 도메인이 다른 인증기관을 사용하는지도 확인하십시오.
+    action_en: "Add CAA records to the domain's DNS that name only the certification authorities you get certificates from."
+    note_en: "A record has the form `example.com. CAA 0 issue \"ca.example.net\"`, and the value is the identifier the certification authority documents. First find out which authority issued the current certificate and which one automatic renewal uses: an authority that is not listed refuses to issue or renew. When a CDN or hosting provider obtains the certificate for you, the authorities it names have to be included. CAA records apply to names below them as well, so check whether subdomains use another authority."
+  dnssec_signing:
+    action: DNS 서비스에서 DNSSEC 서명을 켜고, 도메인 등록업체를 통해 상위 영역에 DS 레코드를 등록하십시오.
+    note: >-
+      두 단계가 모두 필요합니다. DS 레코드가 영역의 서명 키와 일치하지 않으면 서명을 검증하는 DNS를 사용하는 방문자가 사이트에 접속하지 못하므로,
+      DNS 서비스가 안내하는 값을 그대로 등록하고 등록 후 다시 점검하십시오.
+      DNS 서비스나 등록업체를 변경할 때는 해당 업체의 DNSSEC 이전 절차를 따르십시오.
+      호스트 이름이 별칭(CNAME)으로 다른 업체의 이름을 가리키면 그 영역의 서명 여부는 해당 업체가 정합니다.
+    action_en: "Turn on DNSSEC signing at your DNS service, and have the DS record published in the parent zone through your domain registrar."
+    note_en: "Both steps are needed. When the DS record does not match the zone's signing key, visitors whose DNS validates signatures cannot reach the site, so publish exactly the values your DNS service gives you and scan again afterwards. When you change DNS service or registrar, follow that provider's procedure for moving a signed zone. When the host name is an alias (CNAME) for a name at another provider, whether that zone is signed is up to that provider."
+  dnssec_algorithms:
+    action: 영역의 서명 알고리즘을 ECDSAP256SHA256(13), ED25519(15), RSASHA256(8) 가운데 하나로 교체하고, DS 레코드는 SHA-256 다이제스트(2)로 등록하십시오.
+    note: >-
+      알고리즘 교체는 새 알고리즘의 키와 서명을 추가하고, 상위 영역의 DS 레코드를 교체한 뒤, 이전 키를 제거하는 순서로 진행합니다.
+      순서가 어긋나면 DNSSEC 검증이 실패하여 방문자가 사이트에 접속하지 못할 수 있습니다.
+      관리형 DNS 서비스를 사용하면 해당 서비스의 알고리즘 변경 절차를 따르십시오.
+    action_en: "Move the zone to one of the signing algorithms ECDSAP256SHA256 (13), ED25519 (15) or RSASHA256 (8), and publish the DS record with a SHA-256 digest (2)."
+    note_en: "An algorithm change adds keys and signatures of the new algorithm, then replaces the DS record in the parent zone, then removes the old keys. In the wrong order DNSSEC validation fails and visitors may be unable to reach the site. With a managed DNS service, follow that service's procedure for changing the algorithm."
   directory_listing:
     action: 웹 서버의 디렉터리 목록 기능을 끄십시오.
     nginx: |

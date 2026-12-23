@@ -17,13 +17,13 @@ webposture is an open source Python tool that checks only domains whose ownershi
 
 ```text
 $ webposture scan www.example.com
-Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 9, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
+Scan of www.example.com finished. Fail 13 (High 1, Medium 5, Low 7), pass 9, could not check 0, not applicable 2. Post-quantum readiness: 40 points (grade D).
 Report: report.md
 ```
 
 The report answers four questions.
 
-**What was found?** Each of the 21 checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the 21 rows:
+**What was found?** Each of the 24 checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the 24 rows:
 
 <!-- sample-report:begin -->
 
@@ -110,7 +110,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 ## What it does
 
 1. Ownership verification: confirms that the domain is yours with a DNS TXT record. Unverified domains are refused.
-2. Checks: TLS configuration, security headers, cookies and post-quantum readiness. When asked, also files and pages that are exposed to the outside. Only TLS handshakes and read-only requests such as GET and HEAD are used.
+2. Checks: TLS configuration, security headers, cookies, post-quantum readiness and DNS settings (CAA, DNSSEC). When asked, also files and pages that are exposed to the outside. Only TLS handshakes and read-only requests such as GET and HEAD are sent to the server, and the DNS settings are looked up at public DNS resolvers.
 3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria, as Markdown, JSON or HTML.
 
 ## Principles
@@ -168,10 +168,12 @@ webposture mcp                         # run the MCP server (needs the mcp extra
 3. One more request to the same address with an `Origin` header, to see the CORS response.
 4. About 25 TLS ClientHellos, each changing one condition, to see which TLS versions, weak suites, RSA key exchange and key exchange groups the server accepts. It reads the server's first answer and closes the connection.
 5. One ordinary TLS handshake to check the validity of the certificate and its key type.
+6. Lookups over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google) for the CAA records and the state of DNSSEC. They are not requests to the server and are not part of the connection count above.
 
 During a scan the following rules apply.
 
 - It connects only to the IP addresses confirmed during ownership verification. Redirects to another host are not followed and are recorded in the report.
+- The lookups of the DNS checks go only to the two public resolvers that ownership verification uses. The domain's name servers are not contacted directly, and no zone transfer is requested.
 - It connects to the server directly, without a proxy, so that it sees the server's own configuration and not a proxy's view of it. On a network with no direct outbound connections, scanning does not work.
 - It does not read the response body of the first page. For cookies it reads names and attributes and does not store values. The exposure checks read only the start of a response body, compare it with fixed marks, and do not store what was read.
 - A scan is limited to 100 connections, at no more than 5 per second.
@@ -280,7 +282,7 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-The default scan decides 21 checks from TLS handshakes and requests for the first page only. The four exposure checks run only when asked for and send requests to a fixed list of paths beyond the first page. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
+The default scan has 24 checks. Twenty-one are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The four exposure checks run only when asked for and send requests to a fixed list of paths beyond the first page. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |
@@ -288,9 +290,10 @@ The default scan decides 21 checks from TLS handshakes and requests for the firs
 | Headers (8) | CSP, MIME sniffing protection, clickjacking protection, referrer policy, server banner, CORS, permissions policy, cross-origin opener policy |
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
+| DNS (3) | CAA records, DNSSEC signing, DNSSEC algorithms |
 | Exposure (4, on request) | Directory listing, repository and environment files, default and status pages, administrator pages |
 
-The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (DI directory indexing, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure). Of these, WEB-04, WEB-07, WEB-13, DI and AE are covered only when the exposure checks are run. The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
+The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (DI directory indexing, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure). Of these, WEB-04, WEB-07, WEB-13, DI and AE are covered only when the exposure checks are run. The guide has no item that corresponds to the DNS checks, which are judged on the basis of internet standards (RFC 8659, RFC 9904, RFC 9905). The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
 
 ## Post-quantum readiness score
 
@@ -326,6 +329,8 @@ Not verified or not supported as of v0.3:
 - The header and cookie checks look at the first page only. Cookies set after a login and headers on other paths are not seen.
 - The exposure checks look at 25 fixed paths only. Other directories the site actually uses, backup files under other names, and administrator pages at other addresses and ports are not seen. EXP-04 cannot tell whether access restrictions or a second authentication factor apply.
 - The marks the exposure checks judge by were confirmed against the real output and the distributed files of nginx 1.24, Apache 2.4.58, Caddy 2.6.2, PHP 8.3 and Tomcat 10.1, and the checks were run against nginx, Apache and Caddy servers on a local machine (`tests/lab`). The listing pages of IIS, lighttpd and later versions of Caddy were not confirmed on real servers, and the exposure checks have not yet been run against a service in operation.
+- The DNS checks are judged from the answers of two public resolvers (Cloudflare, Google). The authorities named in the CAA records are not compared with the authority that issued the certificate the server uses. Whether zone transfers are allowed (U-50 and W-25 of the KISA guide) and mail records (SPF, DMARC and the like) are not checked.
+- The DNS checks were tested with in-memory resolvers and with mock answers in DNS over HTTPS format. They have not yet been run against the answers of the real public resolvers.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
 - The HTML report was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
 - The criteria of KISA guide items shown in the HTML report are gists written by webposture, not the guide's wording.
@@ -339,8 +344,7 @@ Not verified or not supported as of v0.3:
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
-| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`) | Planned |
-| v0.5 | DNS checks | Planned |
+| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC) | Planned |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

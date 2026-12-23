@@ -11,7 +11,7 @@ CLI / 스킬 / MCP
 ownership.guard.require_verified()   ← 관문은 여기 한 곳
       │  VerifiedTarget
       ▼
-probes  (관측: TLS 핸드셰이크, GET/HEAD)
+probes  (관측: TLS 핸드셰이크, GET/HEAD, 공개 DNS 조회)
       │  Observation
       ▼
 checks  (판정: 양호 / 취약 / 해당 없음 / 점검 불가)
@@ -38,7 +38,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
 | `src/webposture/i18n.py` | 출력 언어: 감지, `tr()`, `localize()` |
 | `src/webposture/ownership/` | 토큰, DNS 확인, 저장소, 관문 |
-| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, 요청 상한 |
+| `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, DNS 프로브, 노출 프로브, 요청 상한 |
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
@@ -63,6 +63,16 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 2xx 응답의 본문 앞부분만 읽습니다(파일 512바이트, 페이지 64KB). 읽은 바이트는 `MARKS`의 표식과 메모리에서 대조한 뒤 버리며, 관측 결과에는 일치한 표식의 이름만 남습니다. gzip 본문은 상한을 두고 풀고, 그 밖의 부호화는 읽지 않습니다.
 - 다른 프로브가 끝난 뒤 마지막에 실행합니다. 서버가 이 프로브의 요청을 차단하더라도 앞선 판정에 영향을 주지 않습니다.
 
+## DNS 프로브의 제약
+
+- `dns` 프로브는 점검 대상 서버에 연결하지 않습니다. 모든 질문은 공개 리졸버 두 곳(Cloudflare, Google)에 DNS over HTTPS로 보냅니다. 소유 인증이 사용하는 리졸버 목록(`ownership.dns_verify.DOH_RESOLVERS`)을 그대로 사용하며, 리졸버를 변경하는 옵션은 없습니다. 조회에는 환경 변수의 프록시와 인증서 설정을 사용하지 않습니다.
+- 질문에는 DNSSEC 데이터 요청(DO 비트)과 검증 결과 요청(AD 비트)을 넣습니다. 주소 질문에 리졸버가 SERVFAIL로 응답하면 검증을 끈 질문(CD 비트)을 한 번 더 보내어 네임서버의 장애와 DNSSEC 검증 실패를 구분합니다.
+- CAA 레코드는 호스트 이름에서 최상위 도메인까지 올라가며 레코드가 있는 이름이 나올 때까지 조회합니다. RFC 8659가 정한, 인증기관이 적용할 레코드를 찾는 순서입니다.
+- 리졸버 한 곳에 보내는 질문은 `MAX_LOOKUPS`(12개)를 넘지 않습니다. 이 조회는 서버에 대한 연결이 아니므로 `RequestBudget`과 리포트의 요청 목록에 포함되지 않습니다.
+- 관측 결과에는 판정에 필요한 값만 남깁니다(CAA 속성, 키 태그, 알고리즘 번호, RSA 키의 길이). DNS에서 받은 문자열은 길이를 제한하여 보관하고, 요약 문장에는 `checks.quote()`로 감싸 넣습니다.
+- 판정은 응답한 리졸버의 답이 모두 같을 때에만 내립니다. 답이 서로 다르면 점검 불가로 판정합니다(`checks/dns.py`).
+- `ProbeSet`에 `dns` 프로브가 없으면 DNS 항목은 `skipped`에 기재됩니다.
+
 ## TLS 프로브의 제약
 
 - `tls_hello`는 직접 구성한 ClientHello를 전송하고 서버의 첫 응답(ServerHello, HelloRetryRequest, alert)만 읽은 뒤 연결을 종료합니다. 핸드셰이크를 완료하지 않으므로 사용자 컴퓨터의 OpenSSL이 지원하는 기능에 영향을 받지 않습니다. 바이트를 구성하고 해석하는 코드는 `probes/tls_wire.py`에 있습니다.
@@ -86,7 +96,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 
 | 파일 | 내용 |
 | --- | --- |
-| `checks.yaml` | 25개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
+| `checks.yaml` | 28개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
 | `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. `kisa_web.yaml`에는 가이드의 웹 관련 두 분야(코드, 중요도)와, 점검이 참조하는 항목의 쪽 번호, 판단 기준의 요지, 점검으로 확인할 수 있는 범위도 기록. 확인 근거를 주석에 기록 |
 | `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
 | `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |

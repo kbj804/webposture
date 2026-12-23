@@ -11,7 +11,14 @@ from pathlib import Path
 
 import httpx
 import pytest
-from conftest import PUBLIC_ADDRESS, StaticProbe, good_cert, good_hello, verified_target
+from conftest import (
+    PUBLIC_ADDRESS,
+    StaticProbe,
+    good_cert,
+    good_dns,
+    good_hello,
+    verified_target,
+)
 from typer.testing import CliRunner
 
 import webposture.cli
@@ -289,6 +296,7 @@ def test_the_contents_of_an_exposed_file_go_nowhere(store: DomainStore) -> None:
         ),
         tls_hello=StaticProbe("tls_hello", good_hello()),
         tls_cert=StaticProbe("tls_cert", good_cert()),
+        dns=StaticProbe("dns", good_dns()),
         exposure=ExposureProbe(
             budget=RequestBudget(sleep=lambda _s: None), transport=httpx.MockTransport(recorder)
         ),
@@ -715,6 +723,7 @@ def scan(store: DomainStore, handler: Handler, *, exposure: bool) -> tuple[Repor
         http=HttpProbe(budget=budget, transport=transport),
         tls_hello=StaticProbe("tls_hello", good_hello()),
         tls_cert=StaticProbe("tls_cert", good_cert()),
+        dns=StaticProbe("dns", good_dns()),
         exposure=ExposureProbe(budget=budget, transport=transport),
     )
     started: list[str] = []
@@ -735,7 +744,7 @@ def test_a_scan_without_the_option_sends_nothing_beyond_the_first_page(
     report, recorder = scan(store, site(), exposure=False)
 
     assert set(recorder.paths) == {"/"}
-    assert recorder.started == ["http", "tls_hello", "tls_cert"]  # type: ignore[attr-defined]
+    assert recorder.started == ["http", "tls_hello", "tls_cert", "dns"]  # type: ignore[attr-defined]
     assert not any(finding.id.startswith("EXP-") for finding in report.findings)
     assert [item.id for item in report.skipped] == ["EXP-01", "EXP-02", "EXP-03", "EXP-04"]
     assert all("--exposure" in item.reason for item in report.skipped)
@@ -752,7 +761,13 @@ def test_a_scan_without_the_option_sends_nothing_beyond_the_first_page(
 def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore) -> None:
     report, recorder = scan(store, site({"/images/": html(NGINX_LISTING)}), exposure=True)
 
-    assert recorder.started == ["http", "tls_hello", "tls_cert", "exposure"]  # type: ignore[attr-defined]
+    assert recorder.started == [  # type: ignore[attr-defined]
+        "http",
+        "tls_hello",
+        "tls_cert",
+        "dns",
+        "exposure",
+    ]
     assert [finding.id for finding in report.findings] == list(load_checks())
     assert report.skipped == []
     by_id = {finding.id: finding for finding in report.findings}
@@ -772,7 +787,7 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
     assert "노출 점검은 첫 페이지 밖의 정해진 경로만 확인합니다" in markdown
     assert "미점검" not in markdown
     page = render_html(report)
-    assert "양자내성, 노출" in page
+    assert "양자내성, DNS, 노출" in page
     assert "디렉터리 인덱싱" in page
     assert "관리자 페이지 노출" in page
 
@@ -793,6 +808,7 @@ def test_a_probe_set_without_the_probe_lists_the_checks_as_not_run(store: Domain
         ),
         tls_hello=StaticProbe("tls_hello", good_hello()),
         tls_cert=StaticProbe("tls_cert", good_cert()),
+        dns=StaticProbe("dns", good_dns()),
     )
     report = run_scan(verified_target(store), probes=probes, exposure_checks=True)
     assert [item.id for item in report.skipped] == list(EXPOSURE_CHECKS)
@@ -841,6 +857,7 @@ def run_command(
             http=HttpProbe(budget=budget, transport=transport),
             tls_hello=StaticProbe("tls_hello", good_hello()),
             tls_cert=StaticProbe("tls_cert", good_cert()),
+            dns=StaticProbe("dns", good_dns()),
             exposure=ExposureProbe(budget=budget, transport=transport),
         )
 

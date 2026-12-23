@@ -12,11 +12,18 @@ import pytest
 
 from webposture.i18n import ENV_VAR, set_language
 from webposture.models import Observation, RequestRecord
-from webposture.ownership.dns_verify import DnsLookupError
+from webposture.ownership.dns_verify import DnsLookupError, DnsRecord, DnsReply
 from webposture.ownership.domain import parse_target
 from webposture.ownership.guard import VerifiedTarget, require_verified
 from webposture.ownership.store import HOME_ENV, DomainStore
 from webposture.ownership.token import record_value
+from webposture.probes.dns import (
+    CaaRecord,
+    DnskeyRecord,
+    DnsObservation,
+    DsRecord,
+    ResolverView,
+)
 from webposture.probes.http import HttpExchange, HttpObservation
 from webposture.probes.tls_cert import CertObservation, ChainCertificate
 from webposture.probes.tls_hello import TlsHelloObservation
@@ -45,6 +52,48 @@ class FakeResolver:
         if self.fail:
             raise DnsLookupError(f"{self.name}: timeout")
         return self.records.get(name, [])
+
+
+def dns_reply(
+    *records: tuple[str, str, str], authenticated: bool = False, rcode: str = "NOERROR"
+) -> DnsReply:
+    """A resolver's reply. Each record is ``(owner, type, data in presentation format)``."""
+    return DnsReply(
+        rcode=rcode,
+        authenticated=authenticated,
+        records=tuple(DnsRecord(*record) for record in records),
+    )
+
+
+class FakeRecordResolver:
+    """In-memory resolver for the DNS probe. A question without an entry has no records.
+
+    ``zone`` maps ``(name, type)`` to a reply or to an exception to raise. An entry under
+    ``(name, type, "cd")`` answers the same question asked with checking disabled.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        zone: dict[tuple[str, ...], DnsReply | Exception] | None = None,
+        *,
+        fail: bool = False,
+    ):
+        self.name = name
+        self.zone = zone or {}
+        self.fail = fail
+        self.queries: list[tuple[str, str, bool]] = []
+
+    def query(self, name: str, rdtype: str, *, checking_disabled: bool = False) -> DnsReply:
+        self.queries.append((name, rdtype, checking_disabled))
+        if self.fail:
+            raise DnsLookupError(f"{self.name}: timeout")
+        answer = self.zone.get((name, rdtype, "cd")) if checking_disabled else None
+        if answer is None:
+            answer = self.zone.get((name, rdtype), dns_reply())
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 @pytest.fixture
@@ -131,7 +180,11 @@ def page(
 class StaticProbe:
     """A probe that returns a prepared observation. Still only runs through the gate."""
 
-    def __init__(self, name: str, data: HttpObservation | TlsHelloObservation | CertObservation):
+    def __init__(
+        self,
+        name: str,
+        data: HttpObservation | TlsHelloObservation | CertObservation | DnsObservation,
+    ):
         self.name = name
         self._data = data
 
@@ -197,3 +250,48 @@ def good_cert(**overrides: Any) -> CertObservation:
     }
     values.update(overrides)
     return CertObservation(**values)
+
+
+def dns_view(resolver: str = "Cloudflare", **overrides: Any) -> ResolverView:
+    """One resolver's view of a signed domain with CAA records."""
+    values: dict[str, Any] = {
+        "resolver": resolver,
+        "caa_asked": ["example.com"],
+        "caa_found_at": "example.com",
+        "caa": [CaaRecord(flags=0, tag="issue", value="ca.example.net")],
+        "ds": [DsRecord(key_tag=2371, algorithm=13, digest_type=2)],
+        "dnskey": [
+            DnskeyRecord(flags=257, algorithm=13),
+            DnskeyRecord(flags=256, algorithm=13),
+        ],
+        "address_type": "A",
+        "address_rcode": "NOERROR",
+        "address_authenticated": True,
+    }
+    values.update(overrides)
+    return ResolverView(**values)
+
+
+def good_dns(
+    host: str = "example.com", domain: str = "example.com", **overrides: Any
+) -> DnsObservation:
+    """A signed domain with CAA records, as two resolvers that agree see it."""
+    return DnsObservation(
+        host=host,
+        domain=domain,
+        views=[dns_view(name, **overrides) for name in ("Cloudflare", "Google")],
+        lookups=8,
+    )
+
+
+def unsigned_dns(host: str = "example.com", domain: str = "example.com") -> DnsObservation:
+    """A domain without CAA records and without DNSSEC: the common case."""
+    return good_dns(
+        host,
+        domain,
+        caa_found_at=None,
+        caa=[],
+        ds=[],
+        dnskey=[],
+        address_authenticated=False,
+    )

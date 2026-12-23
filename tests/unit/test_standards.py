@@ -6,31 +6,33 @@ import yaml
 from webposture.checks import get_check, load_checks
 from webposture.probes.tls_hello import HYBRID_GROUPS
 from webposture.report.remediation import load_remediations
-from webposture.scan import EXPOSURE_CHECKS, HTTP_CHECKS, TLS_CHECKS
+from webposture.scan import DNS_CHECKS, EXPOSURE_CHECKS, HTTP_CHECKS, TLS_CHECKS
 
 
 def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_25_checks_in_five_families() -> None:
+def test_there_are_28_checks_in_six_families() -> None:
     checks = load_checks()
-    assert len(checks) == 25
+    assert len(checks) == 28
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
         "TLS": 8,
         "HDR": 8,
         "CKY": 3,
         "PQC": 2,
+        "DNS": 3,
         "EXP": 4,
     }
 
 
 def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
-    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *EXPOSURE_CHECKS]
+    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *DNS_CHECKS, *EXPOSURE_CHECKS]
     assert sorted(run_by) == sorted(load_checks())
     # The exposure checks are the ones a scan only runs when asked, and they come last.
     assert list(load_checks())[-4:] == list(EXPOSURE_CHECKS)
+    assert list(load_checks())[-7:-4] == list(DNS_CHECKS)
 
 
 def test_every_reference_points_at_a_known_item() -> None:
@@ -42,6 +44,20 @@ def test_every_reference_points_at_a_known_item() -> None:
         assert set(spec.kisa_web) | set(spec.kisa_web_related) <= set(kisa)
         assert not set(spec.kisa_web) & set(spec.kisa_web_related)
         assert spec.remediation
+
+
+def test_dns_checks_map_to_no_item_of_the_kisa_guide() -> None:
+    # The guide's DNS items (U-49 to U-51, W-25, W-32) look inside a DNS server. Nothing in
+    # it covers CAA or DNSSEC, so the mapping stays empty instead of pointing at a near miss.
+    checks = load_checks()
+    for check_id in DNS_CHECKS:
+        assert checks[check_id].kisa_web == []
+        assert checks[check_id].kisa_web_related == []
+    assert [checks[check_id].isms_p for check_id in DNS_CHECKS] == [
+        ["2.7.2"],
+        ["2.10.3"],
+        ["2.7.1"],
+    ]
 
 
 def test_remediation_keys_are_unique() -> None:

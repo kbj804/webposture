@@ -11,7 +11,7 @@ CLI / skill / MCP
 ownership.guard.require_verified()   ← the only gate
       │  VerifiedTarget
       ▼
-probes  (observe: TLS handshakes, GET/HEAD)
+probes  (observe: TLS handshakes, GET/HEAD, public DNS lookups)
       │  Observation
       ▼
 checks  (decide: pass / fail / not applicable / could not check)
@@ -38,7 +38,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
 | `src/webposture/i18n.py` | Output language: detection, `tr()`, `localize()` |
 | `src/webposture/ownership/` | Tokens, DNS checks, store, gate |
-| `src/webposture/probes/` | TLS ClientHello, certificate and HTTP probes, request limit |
+| `src/webposture/probes/` | TLS ClientHello, certificate, HTTP, DNS and exposure probes, request limit |
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
@@ -63,6 +63,16 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 - It reads only the start of a 2xx body (512 bytes for a file, 64 KB for a page). The bytes are compared in memory with the marks in `MARKS` and then discarded, and the observation keeps only the name of the mark that matched. A gzip body is inflated with a cap, and other content codings are left unread.
 - It runs last, after the other probes. A server that blocks its requests cannot affect the earlier decisions.
 
+## Constraints on the DNS probe
+
+- The `dns` probe makes no connection to the scanned server. Every question goes to two public resolvers (Cloudflare, Google) over DNS over HTTPS. It uses the resolver list of ownership verification (`ownership.dns_verify.DOH_RESOLVERS`) as it is, and no option changes the resolvers. The lookups ignore proxy and certificate settings from the environment.
+- A question asks for DNSSEC data (the DO bit) and for the validation result (the AD bit). When a resolver answers SERVFAIL to the address question, the question is sent once more with checking disabled (the CD bit), to tell a failure of the name servers from a failure of DNSSEC validation.
+- CAA records are looked up from the host name up to the top-level domain, until a name has records. That is the order RFC 8659 sets for a certification authority to find the records that apply.
+- One resolver is asked at most `MAX_LOOKUPS` (12) questions. The lookups are not connections to the server, so they are outside `RequestBudget` and the list of requests in the report.
+- An observation keeps only the values a verdict needs (CAA properties, key tags, algorithm numbers, the length of RSA keys). Strings received from the DNS are stored with a length limit and go into summary sentences through `checks.quote()`.
+- A verdict is given only when every resolver that answered says the same. When the answers differ, the verdict is "could not check" (`checks/dns.py`).
+- When a `ProbeSet` has no `dns` probe, the DNS checks are listed under `skipped`.
+
 ## Constraints on the TLS probes
 
 - `tls_hello` sends a hand-built ClientHello, reads only the server's first answer (ServerHello, HelloRetryRequest or an alert) and closes the connection. It does not complete the handshake, so it is not affected by what the OpenSSL on the user's machine supports. The code that builds and parses the bytes is in `probes/tls_wire.py`.
@@ -86,7 +96,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 25 checks |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 28 checks |
 | `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |

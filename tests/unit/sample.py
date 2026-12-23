@@ -14,11 +14,19 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from conftest import PUBLIC_ADDRESS, StaticProbe, good_cert, good_hello, verified_target
+from conftest import (
+    PUBLIC_ADDRESS,
+    StaticProbe,
+    good_cert,
+    good_hello,
+    unsigned_dns,
+    verified_target,
+)
 
 from webposture.i18n import Language, get_language, tr
 from webposture.models import Report, RequestRecord
 from webposture.ownership.store import DomainStore
+from webposture.probes.dns import DnsObservation
 from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_wire import CLASSIC_GROUPS, INVENTORY_GROUPS, PROBED_GROUPS
@@ -96,6 +104,14 @@ def sample_baseline(store: DomainStore) -> Report:
     return _sample(store, _site_before, EARLIER_SCAN_AT)
 
 
+def _dns(host: str) -> DnsObservation:
+    """A domain without CAA records and without DNSSEC, which is what most domains are."""
+    observed = unsigned_dns(host, "example.com")
+    for view in observed.views:
+        view.caa_asked = [host, "example.com", "com"]
+    return observed
+
+
 def _sample(store: DomainStore, site: Any, now: datetime) -> Report:
     host = "www.example.com"
     hello = good_hello(
@@ -167,6 +183,7 @@ def _sample(store: DomainStore, site: Any, now: datetime) -> Report:
         http=HttpProbe(budget=RequestBudget(min_interval=0), transport=httpx.MockTransport(site)),
         tls_hello=StaticProbe("tls_hello", hello),
         tls_cert=StaticProbe("tls_cert", cert),
+        dns=StaticProbe("dns", _dns(host)),
     )
     report = run_scan(verified_target(store, host), probes=probes, now=now)
     assert report.language == get_language()

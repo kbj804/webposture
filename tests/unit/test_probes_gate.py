@@ -58,7 +58,13 @@ def test_every_probe_takes_a_verified_target() -> None:
             if cls.__module__ == module.__name__ and hasattr(cls, "run"):
                 probe_classes.append(cls)
 
-    assert {cls.name for cls in probe_classes} == {"http", "tls_hello", "tls_cert", "exposure"}
+    assert {cls.name for cls in probe_classes} == {
+        "http",
+        "tls_hello",
+        "tls_cert",
+        "dns",
+        "exposure",
+    }
     for cls in probe_classes:
         hints = inspect.get_annotations(cls.run, eval_str=True)
         assert hints["target"] is VerifiedTarget, f"{cls.__name__}.run must take a VerifiedTarget"

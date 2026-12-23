@@ -1,8 +1,10 @@
 from pathlib import Path
 from typing import Any
 
+import dns.flags
 import dns.message
 import dns.rcode
+import dns.rdatatype
 import dns.rrset
 import httpx
 import pytest
@@ -156,3 +158,105 @@ def test_doh_ignores_proxy_and_ca_settings_from_the_environment(
 
     assert values == ["v"]
     assert created and all(client.trust_env is False for client in created)
+
+
+# --- DohResolver.query, used by the DNS checks -------------------------------------------
+
+
+def _reply(
+    request: httpx.Request,
+    *rrsets: tuple[str, str, list[str]],
+    rcode: dns.rcode.Rcode = dns.rcode.NOERROR,
+    authenticated: bool = False,
+) -> httpx.Response:
+    query = dns.message.from_wire(request.content)
+    response = dns.message.make_response(query)
+    response.set_rcode(rcode)
+    if authenticated:
+        response.flags |= dns.flags.AD
+    for owner, rdtype, values in rrsets:
+        response.answer.append(dns.rrset.from_text_list(owner, 60, "IN", rdtype, values))
+    return httpx.Response(
+        200, content=response.to_wire(), headers={"content-type": "application/dns-message"}
+    )
+
+
+def test_query_asks_for_dnssec_data_and_reports_the_ad_flag() -> None:
+    seen: list[dns.message.Message] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dns.message.from_wire(request.content))
+        return _reply(
+            request,
+            ("example.com.", "CAA", ['0 issue "ca.example.net"']),
+            authenticated=True,
+        )
+
+    reply = _doh(httpx.MockTransport(handler)).query("example.com", "CAA")
+
+    assert reply.rcode == "NOERROR"
+    assert reply.authenticated is True
+    assert [(record.name, record.rdtype, record.text) for record in reply.records] == [
+        ("example.com", "CAA", '0 issue "ca.example.net"')
+    ]
+    question = seen[0]
+    assert question.id == 0
+    assert question.ednsflags & dns.flags.DO
+    assert question.flags & dns.flags.AD
+    assert not question.flags & dns.flags.CD
+    assert question.question[0].rdtype == dns.rdatatype.CAA
+
+
+def test_query_sets_the_cd_bit_only_when_asked() -> None:
+    seen: list[dns.message.Message] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dns.message.from_wire(request.content))
+        return _reply(request, ("example.com.", "A", ["93.184.216.34"]))
+
+    reply = _doh(httpx.MockTransport(handler)).query("example.com", "A", checking_disabled=True)
+
+    assert seen[0].flags & dns.flags.CD
+    assert reply.authenticated is False
+    assert reply.records[0].text == "93.184.216.34"
+
+
+def test_query_keeps_aliases_and_drops_signatures() -> None:
+    signature = (
+        "A 13 3 300 20270201000000 20270101000000 2371 example.com. "
+        "oJB1W6WNGv+ldvQ3WDG0MQkg5IEhjRip8WTrPYGv07h108dUKGMeDPKijVCHX3DDKdfb+v6oB9wfuh3DTJXUAfI="
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _reply(
+            request,
+            ("WWW.example.com.", "CNAME", ["site.cdn.example.net."]),
+            ("site.cdn.example.net.", "A", ["93.184.216.34"]),
+            ("site.cdn.example.net.", "RRSIG", [signature]),
+        )
+
+    reply = _doh(httpx.MockTransport(handler)).query("www.example.com", "A")
+
+    assert [(record.name, record.rdtype) for record in reply.records] == [
+        ("www.example.com", "CNAME"),
+        ("site.cdn.example.net", "A"),
+    ]
+
+
+@pytest.mark.parametrize("rcode", [dns.rcode.SERVFAIL, dns.rcode.NXDOMAIN, dns.rcode.REFUSED])
+def test_query_returns_a_response_code_instead_of_raising(rcode: dns.rcode.Rcode) -> None:
+    transport = httpx.MockTransport(lambda request: _reply(request, rcode=rcode))
+    reply = _doh(transport).query("example.com", "DS")
+    assert reply.rcode == dns.rcode.to_text(rcode)
+    assert reply.records == ()
+
+
+def test_query_raises_when_the_resolver_cannot_be_asked() -> None:
+    with pytest.raises(DnsLookupError):
+        _doh(httpx.MockTransport(lambda request: httpx.Response(503))).query("example.com", "DS")
+    with pytest.raises(DnsLookupError):
+        _doh(httpx.MockTransport(lambda request: httpx.Response(200, content=b"x"))).query(
+            "example.com", "DS"
+        )
+    with pytest.raises(DnsLookupError):
+        _doh(httpx.MockTransport(lambda request: _reply(request))).query("bad..name", "DS")

@@ -4,6 +4,9 @@ The resolvers are fixed on purpose. If they could be changed by an option or an
 environment variable, a fake resolver would be an easy way around ownership verification.
 For the same reason the lookup ignores proxy and CA settings from the environment: it
 connects straight to the resolver and trusts only the certifi bundle.
+
+The DNS checks (:mod:`webposture.probes.dns`) ask the same two resolvers, through
+:meth:`DohResolver.query`, so a scan talks to no resolver that ownership does not use.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from typing import Protocol
 
 import certifi
 import dns.exception
+import dns.flags
 import dns.message
 import dns.rcode
 import dns.rdatatype
@@ -42,8 +46,36 @@ class TxtResolver(Protocol):
 
 
 @dataclass(frozen=True)
+class DnsRecord:
+    """One record from the answer section of a reply, in presentation format."""
+
+    name: str
+    """Owner name, lower-case and without the closing dot."""
+
+    rdtype: str
+    """Record type as text, such as ``CAA`` or ``CNAME``."""
+
+    text: str
+    """The record data as a zone file would show it, such as ``0 issue "ca.example"``."""
+
+
+@dataclass(frozen=True)
+class DnsReply:
+    """What a resolver answered to one question."""
+
+    rcode: str
+    """Response code as text: ``NOERROR``, ``NXDOMAIN``, ``SERVFAIL`` and so on."""
+
+    authenticated: bool
+    """The AD flag: the resolver validated the whole answer with DNSSEC."""
+
+    records: tuple[DnsRecord, ...] = ()
+    """Every record of the answer section except signatures, aliases (CNAME) included."""
+
+
+@dataclass(frozen=True)
 class DohResolver:
-    """RFC 8484 DNS over HTTPS client for TXT lookups."""
+    """RFC 8484 DNS over HTTPS client."""
 
     name: str
     endpoint: str
@@ -53,6 +85,57 @@ class DohResolver:
 
     def txt(self, name: str) -> list[str]:
         query = dns.message.make_query(name, dns.rdatatype.TXT)
+        answer = self._exchange(query)
+
+        rcode = answer.rcode()
+        if rcode == dns.rcode.NXDOMAIN:
+            return []
+        if rcode != dns.rcode.NOERROR:
+            raise DnsLookupError(f"{self.name}: {dns.rcode.to_text(rcode)}")
+
+        values: list[str] = []
+        for rrset in answer.answer:
+            if rrset.rdtype != dns.rdatatype.TXT:
+                continue
+            for rdata in rrset:
+                values.append(b"".join(rdata.strings).decode("utf-8", errors="replace"))
+        return values
+
+    def query(self, name: str, rdtype: str, *, checking_disabled: bool = False) -> DnsReply:
+        """Ask for ``rdtype`` records of ``name`` and say whether the answer was validated.
+
+        The question asks for DNSSEC data (the DO bit) and for the validation result (the
+        AD bit). ``checking_disabled`` sets the CD bit, which tells the resolver to answer
+        even when validation fails. A response code other than NOERROR is returned, not
+        raised: for the DNS checks a SERVFAIL is a fact to look at.
+
+        Raises:
+            DnsLookupError: the resolver could not be reached or its reply was not DNS.
+        """
+        try:
+            query = dns.message.make_query(name, rdtype, want_dnssec=True)
+        except (dns.exception.DNSException, ValueError) as exc:
+            raise DnsLookupError(f"{self.name}: {exc}") from exc
+        query.flags |= dns.flags.AD
+        if checking_disabled:
+            query.flags |= dns.flags.CD
+        answer = self._exchange(query)
+
+        records: list[DnsRecord] = []
+        for rrset in answer.answer:
+            if rrset.rdtype == dns.rdatatype.RRSIG:
+                continue
+            owner = rrset.name.to_text(omit_final_dot=True).lower()
+            kind = dns.rdatatype.to_text(rrset.rdtype)
+            records.extend(DnsRecord(owner, kind, rdata.to_text()) for rdata in rrset)
+        return DnsReply(
+            rcode=dns.rcode.to_text(answer.rcode()),
+            authenticated=bool(answer.flags & dns.flags.AD),
+            records=tuple(records),
+        )
+
+    def _exchange(self, query: dns.message.Message) -> dns.message.Message:
+        """Send one question to the resolver and parse its reply."""
         query.id = 0  # RFC 8484 section 4.1: use ID 0 so HTTP caches can work.
         headers = {
             "content-type": _DNS_MESSAGE,
@@ -70,23 +153,9 @@ class DohResolver:
             ) as client:
                 response = client.post(self.endpoint, content=query.to_wire(), headers=headers)
                 response.raise_for_status()
-            answer = dns.message.from_wire(response.content)
+            return dns.message.from_wire(response.content)
         except (httpx.HTTPError, dns.exception.DNSException) as exc:
             raise DnsLookupError(f"{self.name}: {exc}") from exc
-
-        rcode = answer.rcode()
-        if rcode == dns.rcode.NXDOMAIN:
-            return []
-        if rcode != dns.rcode.NOERROR:
-            raise DnsLookupError(f"{self.name}: {dns.rcode.to_text(rcode)}")
-
-        values: list[str] = []
-        for rrset in answer.answer:
-            if rrset.rdtype != dns.rdatatype.TXT:
-                continue
-            for rdata in rrset:
-                values.append(b"".join(rdata.strings).decode("utf-8", errors="replace"))
-        return values
 
 
 def _tls_context() -> ssl.SSLContext:
@@ -94,10 +163,13 @@ def _tls_context() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=certifi.where())
 
 
-DEFAULT_RESOLVERS: tuple[TxtResolver, ...] = (
+DOH_RESOLVERS: tuple[DohResolver, ...] = (
     DohResolver("Cloudflare", "https://cloudflare-dns.com/dns-query"),
     DohResolver("Google", "https://dns.google/dns-query"),
 )
+"""The two public resolvers webposture asks. Both validate DNSSEC."""
+
+DEFAULT_RESOLVERS: tuple[TxtResolver, ...] = DOH_RESOLVERS
 
 
 @dataclass(frozen=True)

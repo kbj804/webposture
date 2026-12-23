@@ -16,10 +16,10 @@ English | [한국어](sample-report.ko.md)
 
 | Verdict | Checks |
 | --- | --- |
-| Fail | 11 (High 1, Medium 5, Low 5) |
+| Fail | 13 (High 1, Medium 5, Low 7) |
 | Pass | 9 |
 | Could not check | 0 |
-| Not applicable | 1 |
+| Not applicable | 2 |
 | Not run | 4 |
 
 - Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
@@ -58,6 +58,9 @@ English | [한국어](sample-report.ko.md)
 | CKY-03 | Cookie SameSite | Fail | Low | There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite). | CF (related), CC (related) | 2.10.3 |
 | PQC-01 | Hybrid key exchange | Fail | High | No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1. |  | 2.7.1 |
 | PQC-02 | Hybrid preferred | Not applicable | Medium | No hybrid group is supported, so there is no preference to check. Fix PQC-01 first. |  | 2.7.1 |
+| DNS-01 | CAA records | Fail | Low | There is no CAA record from `www.example.com` up to `com`. Which certification authorities may issue certificates for this domain is not restricted. |  | 2.7.2 |
+| DNS-02 | DNSSEC signing | Fail | Low | `example.com` is not signed with DNSSEC. The parent zone has no DS record for it. |  | 2.10.3 |
+| DNS-03 | DNSSEC algorithms | Not applicable | Low | `example.com` is not signed with DNSSEC, so there is no algorithm to check. See DNS-02. |  | 2.7.1 |
 
 ### Checks not run
 
@@ -388,6 +391,18 @@ Set SameSite=Lax or SameSite=Strict on cookies.
 
 For a cookie that must have SameSite=None because of a feature embedded in other sites, make an exception and record the reason.
 
+### [DNS-01] CAA records
+
+Add CAA records to the domain's DNS that name only the certification authorities you get certificates from.
+
+A record has the form `example.com. CAA 0 issue "ca.example.net"`, and the value is the identifier the certification authority documents. First find out which authority issued the current certificate and which one automatic renewal uses: an authority that is not listed refuses to issue or renew. When a CDN or hosting provider obtains the certificate for you, the authorities it names have to be included. CAA records apply to names below them as well, so check whether subdomains use another authority.
+
+### [DNS-02] DNSSEC signing
+
+Turn on DNSSEC signing at your DNS service, and have the DS record published in the parent zone through your domain registrar.
+
+Both steps are needed. When the DS record does not match the zone's signing key, visitors whose DNS validates signatures cannot reach the site, so publish exactly the values your DNS service gives you and scan again afterwards. When you change DNS service or registrar, follow that provider's procedure for moving a signed zone. When the host name is an alias (CNAME) for a name at another provider, whether that zone is signed is up to that provider.
+
 Notes on applying the examples:
 
 - In nginx, if a lower block (such as `location`) has any `add_header` of its own, the `add_header` settings of the enclosing block do not apply. With nginx 1.29.3 or later, `add_header_inherit merge;` makes the lower block inherit them.
@@ -399,7 +414,7 @@ Notes on applying the examples:
 
 ### Requests sent
 
-Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.4.0 (+https://github.com/kbj804/webposture)`.
+Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.4.0 (+https://github.com/kbj804/webposture)`. The lookups of the DNS checks went to public DNS resolvers and are not in this table.
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -433,6 +448,8 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 - Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
 - Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
+- The DNS checks (DNS-01 to DNS-03) were judged from lookups made over DNS over HTTPS at two public DNS resolvers (Cloudflare, Google). No request was sent for them to the scanned server or to the domain's name servers. When the two resolvers answer differently, the verdict is "Could not check".
+- DNS-01 looked for the first CAA records found when climbing from the host name to its parent names. Whether the authority that issued the certificate in use is among them was not compared. Whether an answer validates (DNS-02) is the judgement of the two resolvers, and DNS-03 looked only at the DS and DNSKEY records of the registrable domain. Mail records (SPF, DMARC and the like) and whether zone transfers are allowed are not checked.
 - For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
 - For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.
 - Policies set with an HTML `meta` tag are not checked.
@@ -446,6 +463,7 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 - The verdict criteria and the mapping to standards are version 0.4 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
 - The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk. Codes used in this report: WEB-21 HTTP redirection, SN Plaintext data transmission, WEB-20 Enable SSL/TLS, XS Cross-site scripting, IL Information leakage, WEB-16 Restrict server information in response headers, CC Cookie tampering, CF Cross-site request forgery (CSRF).
+- No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their verdicts rest on RFC 8659 (CAA) and on RFC 9904 and RFC 9905 (DNSSEC algorithms).
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment. Numbers used in this report: 2.7.1 Application of cryptographic policy, 2.7.2 Cryptographic key management, 2.10.3 Public server security.
 - Severity (High, Medium, Low) is assigned by webposture. The English names of KISA and ISMS-P items are webposture's translations, not official ones.
 
