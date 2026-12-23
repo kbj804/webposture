@@ -2,7 +2,7 @@ English | [한국어](README.ko.md)
 
 # Check guide
 
-This guide explains the 20 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
+This guide explains the 24 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
 
 Server configuration examples for the fixes are not part of this guide. They are provided by the scan report and by the `webposture explain <check ID>` command.
 
@@ -14,6 +14,7 @@ Server configuration examples for the fixes are not part of this guide. They are
 | [Headers](headers.md) | HDR-01 to HDR-08 | Security response headers that instruct the browser |
 | [Cookies](cookies.md) | CKY-01 to CKY-03 | Protective attributes of the cookies that carry the signed-in state |
 | [Post-quantum](pqc.md) | PQC-01, PQC-02 | Key exchange prepared for quantum computers |
+| [Exposure](exposure.md) | EXP-01 to EXP-04 | Files and pages that should not be visible from outside. Run only when asked for |
 
 ## How each check is explained
 
@@ -45,6 +46,7 @@ Every check is explained in the same order. The order follows the layout the KIS
 | Fail | The pass criterion is not met |
 | Could not check | No basis for a judgment was obtained, because the server did not answer, for example. It is not treated as a failure |
 | Not applicable | There is nothing to check, for example when the first page sets no cookie |
+| Not run | The check was not run. The exposure checks (EXP-01 to EXP-04) run only when asked for, and the report of a scan that did not ask for them lists them as not run. It does not mean pass |
 
 Severity (high, medium, low) is a value set by webposture. It can differ from the importance the KISA guide gives its items. The mapping between checks and KISA and ISMS-P items is webposture's interpretation, and an item marked "related" means that the check does not test that item's criterion directly but looks at a setting that reduces the same risk.
 
@@ -91,6 +93,10 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 | [CKY-03](cookies.md#cky-03-cookie-samesite) | Cookie SameSite | Low | Limits sending cookies with requests that start from other sites |
 | [PQC-01](pqc.md#pqc-01-hybrid-key-exchange) | Hybrid key exchange | High | Supports a key exchange method prepared for quantum computers |
 | [PQC-02](pqc.md#pqc-02-hybrid-preferred) | Hybrid preferred | Medium | Chooses the post-quantum method first for actual connections |
+| [EXP-01](exposure.md#exp-01-directory-listing) | Directory listing | Medium | Does not show the list of files in a directory to the outside |
+| [EXP-02](exposure.md#exp-02-repository-and-environment-files) | Repository and environment files | High | Keeps source code repositories and environment files from being downloaded from outside |
+| [EXP-03](exposure.md#exp-03-default-and-status-pages) | Default and status pages | Medium | Does not show the status pages and examples of the server software to the outside |
+| [EXP-04](exposure.md#exp-04-administrator-pages) | Administrator pages | Medium | No administrator login page answers from outside at an address that is easy to guess |
 
 ## Basis and limits
 

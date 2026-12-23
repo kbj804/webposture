@@ -87,9 +87,12 @@ The server instructions, which the client passes to the model, describe this ord
 | --- | --- |
 | `host` (required) | Host to scan, such as `example.com` or `www.example.com`. A URL is reduced to its host. IP addresses are refused |
 | `format` | `markdown` (default) or `json` |
+| `exposure` | When `true`, the exposure checks (EXP-01 to EXP-04) run as well. The default is `false` |
 | `lang` | `ko` or `en` |
 
 The result is the report as text. `markdown` is the same report that `webposture scan` writes to `report.md`: results by check, the fix for each failed check, the post-quantum readiness score and the list of requests sent. `json` is the same data that `webposture scan --format json` writes, with `schema_version` identifying the format. The JSON form carries the key of each fix, not its text, so `explain_check` supplies the fixes.
+
+With `exposure`, at most 40 more GET requests go to a fixed list of 25 paths beyond the first page. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The report of a scan without it lists the four checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
 The server does not write the report to a file. Saving it is left to the client.
 

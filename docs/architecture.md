@@ -51,8 +51,17 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 
 - It connects only to `target.addresses`. The URL uses the IP address, and the host name is passed in the `Host` header and the TLS SNI. The certificate is verified against the host name.
 - It follows only HTTPS redirects on the same host, up to three. Redirects to another host, another port or HTTP are not followed and are recorded in `external_redirect`.
-- It does not read response bodies. Cookie values are removed at the observation stage, and only the headers used for decisions are kept.
+- It does not read response bodies. Cookie values are removed at the observation stage, and only the headers used for decisions are kept. Only the exposure probe reads the start of a body.
 - Every connection goes through `probes.limits.RequestBudget`. The limit is 100 connections per scan and 5 per second.
+
+## Constraints on the exposure probe
+
+- The `exposure` probe runs only for `run_scan(exposure_checks=True)` (`--exposure` on the command line, the `exposure` argument of the MCP `scan` tool). The report of a scan without it lists EXP-01 to EXP-04 under `skipped`, with the reason.
+- The paths it requests are fixed in `PATHS` in `probes/exposure.py` (25 of them). Changing the list changes what a scan sends, so a test checks that it matches the table in `docs/checks/exposure.md`.
+- It first requests one path that cannot exist, to see how the site answers a missing page. An administrator path that answers the same way is not taken as an administrator page.
+- It never sends more than `MAX_REQUESTS` (40) and uses the same `RequestBudget` as the other probes. It stops on a 429 answer or after three unanswered requests in a row, and paths it did not reach become "could not check" in the decision.
+- It reads only the start of a 2xx body (512 bytes for a file, 64 KB for a page). The bytes are compared in memory with the marks in `MARKS` and then discarded, and the observation keeps only the name of the mark that matched. A gzip body is inflated with a cap, and other content codings are left unread.
+- It runs last, after the other probes. A server that blocks its requests cannot affect the earlier decisions.
 
 ## Constraints on the TLS probes
 
@@ -62,7 +71,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 - Answers fall into three classes: accepted, explicitly refused (an alert or a closed connection) and unknown (a timeout or an answer that is not TLS). Unknown becomes "could not check" in the decision.
 - If any "refused" came from a closed connection, a control check runs at the end. The ClientHello that was answered at the start is sent again, and if there is no answer the probe treats this as rate limiting and marks all of those results as unknown.
 - `tls_cert` verifies the certificate with an ordinary handshake. The trust store is the Mozilla root list from `certifi`. If verification fails, it reads the certificate with an unverified handshake.
-- The three probes share one request limit (`scan.default_probes`).
+- All probes share one request limit (`scan.default_probes`).
 
 ## Decision rules
 
@@ -77,7 +86,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 20 checks |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 24 checks |
 | `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |

@@ -5,7 +5,10 @@ Two kinds of test, both skipped when the server is not installed:
 * every example is put into a minimal configuration and given to the server's own
   configuration check (``nginx -t``, ``apache2 -t``, ``caddy adapt``);
 * the examples are applied together to a server on loopback, and a whole webposture scan
-  must then judge the checks they are meant to fix as passing.
+  must then judge the checks they are meant to fix as passing;
+* a site with a directory listing, a ``.git`` directory, a ``.env`` file and a login page is
+  served by each server, and the exposure checks must fail on it and pass once the examples
+  are applied.
 
 Run by hand: see README.md. Nothing here leaves the machine.
 """
@@ -16,7 +19,9 @@ import re
 import shutil
 import socket
 import subprocess
+import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +29,11 @@ import pytest
 import unit_helpers
 from tls_servers import Authority
 
+import webposture.probes.exposure
 import webposture.probes.http
 from webposture.models import Status
 from webposture.ownership.store import DomainStore
+from webposture.probes.exposure import ExposureProbe
 from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_cert import TlsCertProbe
@@ -63,6 +70,7 @@ FIXED_BY_EXAMPLES = (
     "HDR-07",
     "HDR-08",
 )
+EXPOSURE = ("EXP-01", "EXP-02", "EXP-03", "EXP-04")
 
 
 def examples(server: str) -> dict[str, str]:
@@ -132,6 +140,8 @@ def scan_local(
     monkeypatch: pytest.MonkeyPatch,
     authority: Authority,
     routes: dict[int, int],
+    *,
+    exposure: bool = False,
 ) -> dict[str, Status]:
     real_create_connection = socket.create_connection
 
@@ -142,13 +152,15 @@ def scan_local(
 
     monkeypatch.setattr(socket, "create_connection", routed)
     monkeypatch.setattr(webposture.probes.http, "trusted_context", authority.client_context)
+    monkeypatch.setattr(webposture.probes.exposure, "trusted_context", authority.client_context)
     budget = RequestBudget(min_interval=0)
     probes = ProbeSet(
         http=HttpProbe(budget=budget),
         tls_hello=TlsHelloProbe(budget=budget),
         tls_cert=TlsCertProbe(budget=budget, context_factory=authority.client_context),
+        exposure=ExposureProbe(budget=budget),
     )
-    report = run_scan(unit_helpers.verified_target(store), probes=probes)
+    report = run_scan(unit_helpers.verified_target(store), probes=probes, exposure_checks=exposure)
     for finding in report.findings:
         print(f"{finding.id} {finding.status.value}: {finding.summary}")
     return {finding.id: finding.status for finding in report.findings}
@@ -157,6 +169,33 @@ def scan_local(
 def assert_fixed(status: dict[str, Status]) -> None:
     not_fixed = {key: status[key].value for key in FIXED_BY_EXAMPLES if status[key] != Status.PASS}
     assert not not_fixed, not_fixed
+
+
+@pytest.fixture
+def exposed_site() -> Iterator[Path]:
+    """A document root with the things the exposure checks look for.
+
+    It is not under pytest's own temporary directory, which only its owner may enter: Apache
+    serves files as another user.
+    """
+    with tempfile.TemporaryDirectory(prefix="webposture-site-") as name:
+        root = Path(name)
+        for directory in ("images", ".git", "admin"):
+            (root / directory).mkdir()
+        (root / "index.html").write_text("ok")
+        (root / "images" / "logo.txt").write_text("logo")
+        (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+        (root / ".env").write_text("DB_PASSWORD=not-a-real-password\n")
+        (root / "admin" / "index.html").write_text(
+            '<html><body><form method="post"><input type="password" name="p"></form></body></html>'
+        )
+        for path in (root, *root.rglob("*")):
+            path.chmod(0o755 if path.is_dir() else 0o644)
+        yield root
+
+
+def exposure_of(status: dict[str, Status]) -> dict[str, str]:
+    return {key: status[key].value for key in EXPOSURE}
 
 
 # --- nginx -------------------------------------------------------------------------------
@@ -170,7 +209,13 @@ def nginx_openssl() -> tuple[int, int]:
 
 
 def nginx_conf(
-    directory: Path, certificate: tuple[Path, Path], site: str, blocks: str, secure: int
+    directory: Path,
+    certificate: tuple[Path, Path],
+    site: str,
+    blocks: str,
+    secure: int,
+    *,
+    fallback: str = 'location / { return 200 "ok"; }',
 ) -> Path:
     cert, key = certificate
     conf = directory / "nginx.conf"
@@ -195,7 +240,7 @@ http {{
         ssl_certificate {cert};
         ssl_certificate_key {key};
 {site}
-        location / {{ return 200 "ok"; }}
+        {fallback}
     }}
 }}
 """
@@ -294,6 +339,69 @@ def test_a_bare_nginx_fails_the_checks_the_examples_fix(
         assert status[key] == Status.FAIL, key
 
 
+def nginx_exposure(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    site: str,
+) -> dict[str, str]:
+    authority, files = certificate
+    plain, secure = free_port(), free_port()
+    # The listing is switched on for the whole server, the way an inherited setting would be.
+    blocks = f"""
+    autoindex on;
+    server {{
+        listen 127.0.0.1:{plain};
+        return 301 https://$host$request_uri;
+    }}
+"""
+    conf = nginx_conf(tmp_path, files, site, blocks, secure, fallback="")
+    process = subprocess.Popen(["nginx", "-c", str(conf)], stderr=subprocess.DEVNULL)
+    try:
+        wait_for(secure, process, tmp_path / "error.log")
+        routes = {80: plain, 443: secure}
+        return exposure_of(scan_local(store, monkeypatch, authority, routes, exposure=True))
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+@needs_nginx
+def test_nginx_exposure_checks_fail_on_an_exposed_site(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    status = nginx_exposure(tmp_path, store, monkeypatch, certificate, f"root {exposed_site};")
+    # nginx itself has no status page, manual or examples at the paths of EXP-03.
+    assert status == {"EXP-01": "fail", "EXP-02": "fail", "EXP-03": "pass", "EXP-04": "fail"}
+
+
+@needs_nginx
+def test_nginx_examples_fix_the_exposure_checks(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    found = examples("nginx")
+    site = "\n".join(
+        [
+            f"root {exposed_site};",
+            found["directory_listing"],
+            found["repository_files"],
+            found["default_pages"],
+            found["admin_pages"],
+        ]
+    )
+    status = nginx_exposure(tmp_path, store, monkeypatch, certificate, site)
+    assert set(status.values()) == {"pass"}, status
+
+
 # --- Apache ------------------------------------------------------------------------------
 
 
@@ -306,15 +414,29 @@ def apache_conf(
     blocks: str,
     plain: int,
     secure: int,
+    root: Path | None = None,
 ) -> Path:
     assert APACHE_MODULES is not None
     cert, key = certificate
-    www = directory / "www"
-    www.mkdir(exist_ok=True)
-    (www / "index.html").write_text("ok")
-    for path in (directory, www, www / "index.html"):
-        path.chmod(0o755)
-    modules = ["mpm_event", "authz_core", "ssl", "headers", "alias", "dir", "socache_shmcb"]
+    www = root or directory / "www"
+    if root is None:
+        www.mkdir(exist_ok=True)
+        (www / "index.html").write_text("ok")
+        for path in (directory, www, www / "index.html"):
+            path.chmod(0o755)
+    modules = [
+        "mpm_event",
+        "authz_core",
+        "authz_host",
+        "ssl",
+        "headers",
+        "alias",
+        "dir",
+        "socache_shmcb",
+        "autoindex",
+        "status",
+        "info",
+    ]
     load = "\n".join(
         f"LoadModule {name}_module {APACHE_MODULES}/mod_{name}.so"
         for name in modules
@@ -429,6 +551,81 @@ def test_apache_examples_fix_the_checks(
         process.wait(timeout=10)
 
 
+# What a server with these features left on looks like: listings, and both built-in pages.
+APACHE_EXPOSED = """
+Options +Indexes
+<Location "/server-status">
+    SetHandler server-status
+</Location>
+<Location "/server-info">
+    SetHandler server-info
+</Location>
+"""
+
+
+def apache_exposure(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    root: Path,
+    site: str,
+) -> dict[str, str]:
+    assert APACHE is not None
+    authority, files = certificate
+    plain, secure = free_port(), free_port()
+    conf = apache_conf(
+        tmp_path, files, top="", site=site, blocks="", plain=plain, secure=secure, root=root
+    )
+    process = subprocess.Popen([APACHE, "-f", str(conf), "-DFOREGROUND"], stderr=subprocess.DEVNULL)
+    try:
+        wait_for(secure, process, tmp_path / "error.log")
+        routes = {80: plain, 443: secure}
+        return exposure_of(scan_local(store, monkeypatch, authority, routes, exposure=True))
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+@needs_apache
+def test_apache_exposure_checks_fail_on_an_exposed_site(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    status = apache_exposure(
+        tmp_path, store, monkeypatch, certificate, exposed_site, APACHE_EXPOSED
+    )
+    assert set(status.values()) == {"fail"}, status
+
+
+@needs_apache
+def test_apache_examples_fix_the_exposure_checks(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    found = examples("apache")
+    # The scan comes from loopback, which "Require local" lets in on purpose. The test
+    # refuses everyone instead, so that it shows the two Location blocks taking effect.
+    assert "Require local" in found["default_pages"]
+    site = "\n".join(
+        [
+            APACHE_EXPOSED,
+            found["directory_listing"].replace("/var/www/html", str(exposed_site)),
+            found["repository_files"],
+            found["default_pages"].replace("Require local", "Require all denied"),
+            found["admin_pages"],
+        ]
+    )
+    status = apache_exposure(tmp_path, store, monkeypatch, certificate, exposed_site, site)
+    assert set(status.values()) == {"pass"}, status
+
+
 # --- Caddy -------------------------------------------------------------------------------
 
 
@@ -520,6 +717,82 @@ def test_caddy_examples_fix_the_checks(
     finally:
         process.terminate()
         process.wait(timeout=10)
+
+
+def caddy_exposure(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    site: str,
+) -> dict[str, str]:
+    authority, files = certificate
+    certificate_line = with_paths(examples("caddy")["cert_validity"], files).splitlines()[-1]
+    caddyfile = tmp_path / "Caddyfile"
+    caddyfile.write_text(
+        "{\n    admin off\n    default_bind 127.0.0.1\n}\n"
+        f"example.com {{\n{certificate_line}\n{site}\n}}\n"
+    )
+    log = tmp_path / "caddy.log"
+    with log.open("wb") as output:
+        process = subprocess.Popen(
+            ["caddy", "run", "--config", str(caddyfile), "--adapter", "caddyfile"],
+            stdout=output,
+            stderr=output,
+            env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        )
+    try:
+        wait_for(443, process, log)
+        wait_for(80, process, log)
+        routes = {80: 80, 443: 443}
+        return exposure_of(scan_local(store, monkeypatch, authority, routes, exposure=True))
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+needs_web_ports = pytest.mark.skipif(
+    not (can_bind(80) and can_bind(443)),
+    reason="ports 80 and 443 on 127.0.0.1 are needed for the Caddy test",
+)
+
+
+@needs_caddy
+@needs_web_ports
+def test_caddy_exposure_checks_fail_on_an_exposed_site(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    site = f"root * {exposed_site}\nfile_server browse"
+    status = caddy_exposure(tmp_path, store, monkeypatch, certificate, site)
+    # Caddy has no status page, manual or examples at the paths of EXP-03.
+    assert status == {"EXP-01": "fail", "EXP-02": "fail", "EXP-03": "pass", "EXP-04": "fail"}
+
+
+@needs_caddy
+@needs_web_ports
+def test_caddy_examples_fix_the_exposure_checks(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    found = examples("caddy")
+    site = "\n".join(
+        [
+            f"root * {exposed_site}",
+            found["directory_listing"],
+            found["repository_files"],
+            found["default_pages"],
+            found["admin_pages"],
+        ]
+    )
+    status = caddy_exposure(tmp_path, store, monkeypatch, certificate, site)
+    assert set(status.values()) == {"pass"}, status
 
 
 def test_at_least_the_examples_exist() -> None:

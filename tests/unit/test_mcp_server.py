@@ -125,7 +125,7 @@ def test_the_six_tools() -> None:
 
 def test_scan_has_no_way_to_skip_verification() -> None:
     tools = {tool.name: tool for tool in session(lambda client: client.list_tools()).tools}
-    assert set(tools["scan"].input_schema["properties"]) == {"host", "format", "lang"}
+    assert set(tools["scan"].input_schema["properties"]) == {"host", "format", "exposure", "lang"}
     assert tools["scan"].input_schema["required"] == ["host"]
     for tool in tools.values():
         for name in tool.input_schema["properties"]:
@@ -328,7 +328,8 @@ def test_scan_returns_json_like_the_cli(verified: list[httpx.Request]) -> None:
     assert report["schema_version"] == SCHEMA_VERSION
     assert report["language"] == "en"
     assert report["host"] == "example.com"
-    assert len(report["findings"]) == len(load_checks())
+    assert len(report["findings"]) + len(report["skipped"]) == len(load_checks())
+    assert [item["id"] for item in report["skipped"]] == ["EXP-01", "EXP-02", "EXP-03", "EXP-04"]
     assert report["pqc_score"] == 100
     assert not HANGUL.search(text(result))
     assert "never-shown-anywhere" not in text(result)

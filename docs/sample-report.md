@@ -20,6 +20,7 @@ English | [한국어](sample-report.ko.md)
 | Pass | 8 |
 | Could not check | 0 |
 | Not applicable | 1 |
+| Not run | 4 |
 
 - Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
 
@@ -56,6 +57,17 @@ English | [한국어](sample-report.ko.md)
 | CKY-03 | Cookie SameSite | Fail | Low | There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite). | CF (related), CC (related) | 2.10.3 |
 | PQC-01 | Hybrid key exchange | Fail | High | No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1. |  | 2.7.1 |
 | PQC-02 | Hybrid preferred | Not applicable | Medium | No hybrid group is supported, so there is no preference to check. Fix PQC-01 first. |  | 2.7.1 |
+
+### Checks not run
+
+The checks below were not decided. This does not mean they passed.
+
+| ID | Check | Reason |
+| --- | --- | --- |
+| EXP-01 | Directory listing | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
+| EXP-02 | Repository and environment files | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
+| EXP-03 | Default and status pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
+| EXP-04 | Administrator pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
 
 ## Post-quantum readiness
 

@@ -15,7 +15,9 @@ Rules the probe keeps:
 - It connects directly. Proxy settings in the environment are ignored, so what it sees is
   the server and not a proxy's view of it.
 - It never follows a redirect to another host. That host has not passed the gate.
-- It does not read response bodies.
+- It does not read response bodies. (The exposure probe, which only runs when it is
+  asked for, reads a bounded prefix through :meth:`_Session.fetch`; see
+  :mod:`webposture.probes.exposure`.)
 - It drops cookie values and keeps only the headers the checks need, so a report can be
   shared without leaking a session.
 """
@@ -23,6 +25,7 @@ Rules the probe keeps:
 from __future__ import annotations
 
 import ssl
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
@@ -295,22 +298,78 @@ def detect_cdn(response: httpx.Response) -> str | None:
     return None
 
 
+def read_prefix(response: httpx.Response, limit: int) -> bytes | None:
+    """At most ``limit`` bytes from the start of the body, or ``None`` when it cannot be read.
+
+    The bytes are taken off the wire as they come. A gzip body is inflated with a cap, so
+    a small response cannot unfold into a large one. Any other content coding is left
+    unread.
+    """
+    coding = response.headers.get("content-encoding", "").strip().lower()
+    if coding not in ("", "identity", "gzip", "x-gzip"):
+        return None
+    inflate = zlib.decompressobj(16 + zlib.MAX_WBITS) if "gzip" in coding else None
+    data = b""
+    try:
+        for chunk in response.iter_raw():
+            if inflate is not None:
+                chunk = inflate.decompress(chunk, limit - len(data))
+            data += chunk
+            if len(data) >= limit:
+                break
+    except (httpx.HTTPError, zlib.error):
+        return None
+    return data[:limit]
+
+
+@dataclass(frozen=True)
+class Fetched:
+    """One answered request."""
+
+    exchange: HttpExchange
+    response: httpx.Response
+    body: bytes | None = None
+    """The first bytes of the body, when they were asked for and could be read. They stay
+    in memory for the caller to match against; nothing stores them."""
+
+
 @dataclass
 class _Session:
     client: httpx.Client
     target: VerifiedTarget
     budget: RequestBudget
-    log: HttpObservation
+    requests: list[RequestRecord]
+    """Every connection is recorded here, answered or not."""
+
     last_secure_path: str = "/"
     _preferred: str | None = None
+    _pinned: bool = False
+
+    def pin(self) -> None:
+        """From now on use only the address that answered last, one connection per request."""
+        self._pinned = self._preferred is not None
 
     def get(
         self, scheme: str, raw_path: str, *, headers: dict[str, str] | None = None
     ) -> tuple[HttpExchange, httpx.Response]:
+        fetched = self.fetch(scheme, raw_path, headers=headers)
+        return fetched.exchange, fetched.response
+
+    def fetch(
+        self,
+        scheme: str,
+        raw_path: str,
+        *,
+        headers: dict[str, str] | None = None,
+        body_limit: int = 0,
+    ) -> Fetched:
+        """Send one GET. ``body_limit`` above zero also reads that many bytes of a 2xx body."""
         addresses = list(self.target.addresses[:MAX_ADDRESSES])
         if self._preferred in addresses:
             addresses.remove(self._preferred)
             addresses.insert(0, self._preferred)
+        if self._pinned:
+            addresses = addresses[:1]
 
         display = _display_url(scheme, self.target.host, raw_path)
         failure: _RequestFailedError | None = None
@@ -318,19 +377,19 @@ class _Session:
         for address in addresses:
             self.budget.spend()
             try:
-                response = self._send(scheme, address, raw_path, headers or {})
+                response, body = self._send(scheme, address, raw_path, headers or {}, body_limit)
             except httpx.HTTPError as exc:
                 message, was_refused = describe_error(exc)
                 refused += int(was_refused)
                 failure = _RequestFailedError(message)
-                self.log.requests.append(
+                self.requests.append(
                     RequestRecord(method="GET", url=display, address=address, error=message)
                 )
                 continue
             self._preferred = address
             if scheme == "https":
                 self.last_secure_path = raw_path
-            self.log.requests.append(
+            self.requests.append(
                 RequestRecord(
                     method="GET", url=display, address=address, status=response.status_code
                 )
@@ -341,7 +400,7 @@ class _Session:
                 status=response.status_code,
                 headers=_kept_headers(response),
             )
-            return exchange, response
+            return Fetched(exchange, response, body)
 
         if failure is None:  # VerifiedTarget always carries an address, so this is a bug guard
             raise _RequestFailedError(
@@ -351,8 +410,8 @@ class _Session:
         raise failure
 
     def _send(
-        self, scheme: str, address: str, raw_path: str, headers: dict[str, str]
-    ) -> httpx.Response:
+        self, scheme: str, address: str, raw_path: str, headers: dict[str, str], body_limit: int
+    ) -> tuple[httpx.Response, bytes | None]:
         # The URL carries the verified address; the host name goes in Host and SNI.
         literal = f"[{address}]" if ":" in address else address
         request = self.client.build_request(
@@ -367,8 +426,15 @@ class _Session:
             extensions={"sni_hostname": self.target.host} if scheme == "https" else {},
         )
         response = self.client.send(request, stream=True)
-        response.close()  # Headers are all the checks need. The body is never read.
-        return response
+        # Headers are all the first-page checks need, so their body is never read. Only a
+        # caller that names a limit gets the start of a successful body.
+        body: bytes | None = None
+        try:
+            if body_limit > 0 and 200 <= response.status_code < 300:
+                body = read_prefix(response, body_limit)
+        finally:
+            response.close()
+        return response, body
 
 
 @dataclass
@@ -394,7 +460,9 @@ class HttpProbe:
             trust_env=False,
             verify=trusted_context(),
         ) as client:
-            session = _Session(client=client, target=target, budget=self.budget, log=observed)
+            session = _Session(
+                client=client, target=target, budget=self.budget, requests=observed.requests
+            )
             try:
                 self._plain(session, observed)
                 self._secure(session, observed)
@@ -446,14 +514,14 @@ class HttpProbe:
             observed.cors_error = exc.message
 
 
-def same_host_path(host: str, raw_path: str, location: str) -> str | None:
-    """Path to request next, or ``None`` when the redirect leaves ``https://host``."""
+def same_host_path(host: str, raw_path: str, location: str, *, scheme: str = "https") -> str | None:
+    """Path to request next, or ``None`` when the redirect leaves ``scheme://host``."""
     try:
-        resolved = httpx.URL(f"https://{host}{raw_path}").join(location)
+        resolved = httpx.URL(f"{scheme}://{host}{raw_path}").join(location)
     except httpx.InvalidURL:
         return None
-    if resolved.scheme != "https" or resolved.host.rstrip(".").lower() != host:
+    if resolved.scheme != scheme or resolved.host.rstrip(".").lower() != host:
         return None
-    if resolved.port not in (None, 443):
+    if resolved.port not in (None, 443 if scheme == "https" else 80):
         return None
     return resolved.raw_path.decode("ascii")

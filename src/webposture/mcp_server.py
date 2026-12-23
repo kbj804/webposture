@@ -353,7 +353,10 @@ def _explain_check(check_id: str) -> CheckExplanation:
 
 
 SCAN_STEPS = 4
-"""The ownership check and the three probes."""
+"""The ownership check and the three probes every scan runs."""
+
+EXPOSURE_STEPS = SCAN_STEPS + 1
+"""One more step when the exposure checks were asked for."""
 
 _scan_lock = threading.Lock()
 """One scan at a time. The limit of 5 connections per second is a promise to whoever runs
@@ -374,11 +377,20 @@ def _probe_step(name: str) -> tuple[int, str] | None:
             ),
         ),
         "tls_cert": (3, tr("인증서를 확인합니다.", "Checking the certificate.")),
+        "exposure": (
+            4,
+            tr(
+                "첫 페이지 밖의 정해진 경로를 확인합니다.",
+                "Checking the fixed list of paths beyond the first page.",
+            ),
+        ),
     }
     return steps.get(name)
 
 
-def _scan(host: str, report_format: str, progress: Callable[[int, str], None]) -> str:
+def _scan(
+    host: str, report_format: str, progress: Callable[[int, str], None], exposure: bool = False
+) -> str:
     """The ``scan`` command of the CLI, without the file: gate, log, probes, report."""
     # The lock is taken before the gate, so that the addresses the gate confirms are fresh
     # when the probes start, however long another scan kept this one waiting.
@@ -416,6 +428,7 @@ def _scan(host: str, report_format: str, progress: Callable[[int, str], None]) -
                 host=target.host,
                 domain=target.domain,
                 addresses=list(target.addresses),
+                exposure=exposure,
                 via="mcp",
             )
         except audit.AuditLogError as exc:
@@ -425,7 +438,7 @@ def _scan(host: str, report_format: str, progress: Callable[[int, str], None]) -
         try:
             # Looked up on the module at call time, like the CLI does, so that tests can
             # put prepared probes in its place.
-            report = webposture.scan.run_scan(target, on_probe=on_probe)
+            report = webposture.scan.run_scan(target, on_probe=on_probe, exposure_checks=exposure)
         except ScanFailedError as exc:
             raise ToolError(str(exc)) from exc
         try:
@@ -436,7 +449,10 @@ def _scan(host: str, report_format: str, progress: Callable[[int, str], None]) -
             # The scan already ran and its start is on record, so the report is still given.
             log.warning("the scan finished, but its end could not be logged: %s", exc)
 
-    progress(SCAN_STEPS, tr("점검을 마쳤습니다.", "The scan is finished."))
+    progress(
+        EXPOSURE_STEPS if exposure else SCAN_STEPS,
+        tr("점검을 마쳤습니다.", "The scan is finished."),
+    )
     return render_json(report) if report_format == "json" else render_markdown(report)
 
 
@@ -496,14 +512,31 @@ async def scan(
             )
         ),
     ] = "markdown",
+    exposure: Annotated[
+        bool,
+        Field(
+            description=(
+                "Also run the exposure checks (EXP-01 to EXP-04). Off by default. When "
+                "true, at most 40 more GET requests go to a fixed list of 25 paths beyond "
+                "the first page (such as /.git/HEAD, /.env, /server-status and /admin/) to "
+                "see whether directory listings, repository and environment files, default "
+                "pages or administrator pages answer from outside. A firewall or an "
+                "intrusion detection system on the site may report these requests, so set "
+                "this only when the user asked for the exposure checks. Without it the "
+                "report lists the four checks as not run."
+            )
+        ),
+    ] = False,
     lang: Lang = None,
 ) -> str:
+    total = EXPOSURE_STEPS if exposure else SCAN_STEPS
+
     def progress(step: int, message: str) -> None:
         # Progress is a courtesy. A client that has gone away must not fail the scan.
         with suppress(Exception):
-            anyio.from_thread.run(ctx.report_progress, step, SCAN_STEPS, message)
+            anyio.from_thread.run(ctx.report_progress, step, total, message)
 
-    return await _answer(lang, lambda: _scan(host, format, progress))
+    return await _answer(lang, lambda: _scan(host, format, progress, exposure))
 
 
 async def list_checks(lang: Lang = None) -> CheckList:

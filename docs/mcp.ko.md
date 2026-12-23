@@ -87,9 +87,12 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 | --- | --- |
 | `host` (필수) | 점검할 호스트. 예: `example.com`, `www.example.com`. URL을 입력하면 호스트만 사용합니다. IP 주소는 거부합니다 |
 | `format` | `markdown`(기본값) 또는 `json` |
+| `exposure` | `true`이면 노출 점검(EXP-01부터 EXP-04까지)을 함께 실행합니다. 기본값은 `false`입니다 |
 | `lang` | `ko` 또는 `en` |
 
 결과는 리포트 본문입니다. `markdown`은 `webposture scan`이 `report.md`에 기록하는 리포트와 같으며, 항목별 결과, 취약 항목의 조치 방법, 양자내성 준비도 점수, 전송한 요청 목록을 포함합니다. `json`은 `webposture scan --format json`이 출력하는 데이터와 같으며, `schema_version`으로 형식을 식별합니다. JSON에는 조치 방법의 본문이 아니라 키가 포함되므로, 조치 방법은 `explain_check`로 확인합니다.
+
+`exposure`를 지정하면 첫 페이지 밖의 정해진 경로 25개에 GET 요청이 최대 40회 추가됩니다. 방화벽이나 보안 관제가 이 요청을 취약점 탐색으로 기록할 수 있으므로, 도구의 설명은 사용자가 노출 점검을 요청한 경우에만 이 인자를 지정하도록 모델에 알립니다. 지정하지 않은 점검의 리포트에는 네 항목이 미점검으로 기재됩니다. 요청하는 경로와 판정 방법은 [점검 항목 해설: 노출](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.ko.md)에 정리했습니다.
 
 서버는 리포트를 파일로 저장하지 않습니다. 저장은 클라이언트가 수행합니다.
 

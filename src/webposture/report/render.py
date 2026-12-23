@@ -219,6 +219,11 @@ def timeline() -> dict[str, Any]:
     return _timeline(get_language())
 
 
+def exposure_ran(report: Report) -> bool:
+    """True when the report holds verdicts of the exposure checks (``scan --exposure``)."""
+    return any(finding.id.startswith("EXP-") for finding in report.findings)
+
+
 @cache
 def _environment() -> Environment:
     env = Environment(
@@ -266,6 +271,7 @@ def render_markdown(report: Report) -> str:
         ),
         "isms_legend": _legend([code for f in report.findings for code in f.isms_p], "isms_p.yaml"),
         "user_agent": USER_AGENT,
+        "exposure_ran": exposure_ran(report),
     }
     text = _environment().get_template(f"{get_language()}/report.md.j2").render(context)
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"

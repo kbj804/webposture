@@ -17,6 +17,7 @@ uv run pytest tests/lab/test_examples.py -s
 
 - Each example is put into a minimal configuration to confirm that it passes the server's configuration test (`nginx -t`, `apache2 -t`, `caddy adapt`).
 - A server with all examples applied is started on `127.0.0.1` and a full scan is run, to confirm that the checks the examples address (TLS-01 through TLS-05, TLS-07, HDR-01 through HDR-05, HDR-07 and HDR-08) are decided as pass. The same checks are also confirmed to fail on an nginx without the examples.
+- A site with a directory listing, a `.git` directory, a `.env` file and a login page is served by nginx, Apache and Caddy and the exposure checks (`--exposure`) are run, to confirm that EXP-01 through EXP-04 are decided as fail and, once the examples are applied, as pass. nginx and Caddy have none of the pages EXP-03 looks for, so EXP-03 is decided as fail on Apache only. The scan connects from `127.0.0.1`, so the test applies the Apache `Require local` example as `Require all denied`.
 - Tests for servers that are not installed are skipped. The Caddy test needs ports 80 and 443 on `127.0.0.1` to be available.
 - For the hybrid group example, when the server's OpenSSL is older than 3.5 or Caddy is older than 2.10, the test confirms only that the example produces an error on that version. Whether the example actually changes PQC-01 to pass has to be confirmed with the Docker servers below.
 

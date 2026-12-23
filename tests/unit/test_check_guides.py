@@ -12,7 +12,7 @@ CHECKS = yaml.safe_load(
     (ROOT / "src" / "webposture" / "standards" / "checks.yaml").read_text(encoding="utf-8")
 )["checks"]
 # Check ID prefix -> the document that explains those checks.
-DOCUMENTS = {"TLS": "tls", "HDR": "headers", "CKY": "cookies", "PQC": "pqc"}
+DOCUMENTS = {"TLS": "tls", "HDR": "headers", "CKY": "cookies", "PQC": "pqc", "EXP": "exposure"}
 LANGUAGES = {
     "en": {
         "suffix": ".md",

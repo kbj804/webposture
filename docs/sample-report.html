@@ -216,7 +216,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
     <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.4)</td></tr>
     <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A.</td></tr>
-    <tr><th scope="row">Checks</th><td>20 (TLS, security headers, cookies, post-quantum)</td></tr>
+    <tr><th scope="row">Checks</th><td>20 (TLS, security headers, cookies, post-quantum), 4 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
     <tr><th scope="row">Performed by</th><td class="fill" contenteditable="true" aria-label="Performed by"></td></tr>
     <tr><th scope="row">Reviewed by (person responsible)</th><td class="fill" contenteditable="true" aria-label="Reviewed by (person responsible)"></td></tr>
@@ -479,7 +479,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       </td>
       <td><span class="badge s-fail">Fail</span></td>
     </tr>
-    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Only the server product and version in the response headers are checked. The response body is not read, so sensitive information on pages, comments, sample pages and backup files are not checked.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: The server product and version in the response headers of the first page are checked. When the exposure checks are run, repository and environment files and default pages on fixed paths are checked as well. Sensitive information and comments shown on pages, and backup files whose names would have to be guessed, are not checked.</td></tr>
     <tr>
       <td><strong>XS</strong> Cross-site scripting<br><span class="small">Web application · guide importance High · p. 711</span></td>
       <td>Good when user input is validated and filtered so that malicious scripts do not run.</td>
@@ -544,6 +544,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <p class="small">Guide importance is the value the guide gives the item and may differ from the severity of a webposture check. The criteria are gists written by webposture, so check the original before citing them in a submission. The mapping of checks to items is webposture&#39;s reading. The English names of the items are webposture&#39;s translations, not official ones.</p>
 <h3>Guide items this scan does not cover</h3>
 <p>The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do.</p>
+<p>The items WEB-04, WEB-07, DI, AE are an exception: when the exposure checks are asked for (scan --exposure), they are checked within a fixed list of paths. The exposure checks were not run in this scan.</p>
 <h4>Chapter 3, Web service: 23 of 26 items not covered</h4>
 <ul class="cols">
   <li><strong>WEB-01</strong> Change the default administrator account name (High)</li>
@@ -1417,7 +1418,16 @@ tls {
   </tbody>
 </table>
 <h3 id="appendix-skipped">B. Checks not run</h3>
-<p>Every check of this version was run.</p>
+<p>The checks below were not judged. That does not mean they pass.</p>
+<table>
+  <thead><tr><th class="nowrap">ID</th><th>Check</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">EXP-01</td><td>Directory listing</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
+    <tr><td class="nowrap">EXP-02</td><td>Repository and environment files</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
+    <tr><td class="nowrap">EXP-03</td><td>Default and status pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
+    <tr><td class="nowrap">EXP-04</td><td>Administrator pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
+  </tbody>
+</table>
 <h3 id="appendix-method">C. Method and limits</h3>
 <ul>
   <li>Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.</li>

@@ -12,11 +12,21 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from webposture import __version__
-from webposture.checks import cookies, headers, load_checks, pqc, quote, standards_version, tls
+from webposture.checks import (
+    cookies,
+    exposure,
+    headers,
+    load_checks,
+    pqc,
+    quote,
+    standards_version,
+    tls,
+)
 from webposture.i18n import get_language, tr
-from webposture.models import Finding, Observation, Report, Status
+from webposture.models import Finding, Observation, Report, SkippedCheck, Status
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes import Probe, run_probe
+from webposture.probes.exposure import ExposureObservation, ExposureProbe
 from webposture.probes.http import HttpObservation, HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_cert import CertObservation, TlsCertProbe
@@ -42,6 +52,16 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
     "CKY-03": cookies.check_same_site,
 }
 TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "PQC-01", "PQC-02")
+
+ExposureCheck = Callable[[ExposureObservation], Finding]
+
+EXPOSURE_CHECKS: dict[str, ExposureCheck] = {
+    "EXP-01": exposure.check_directory_listing,
+    "EXP-02": exposure.check_repository_files,
+    "EXP-03": exposure.check_default_pages,
+    "EXP-04": exposure.check_admin_pages,
+}
+"""Checks that only run when the scan is asked for them (``--exposure``)."""
 
 
 _HEADER_DISPLAY = {
@@ -78,6 +98,8 @@ class ProbeSet:
     http: Probe
     tls_hello: Probe
     tls_cert: Probe
+    exposure: Probe | None = None
+    """Only started when the scan is asked for the exposure checks."""
 
 
 def default_probes() -> ProbeSet:
@@ -87,6 +109,7 @@ def default_probes() -> ProbeSet:
         http=HttpProbe(budget=budget),
         tls_hello=TlsHelloProbe(budget=budget),
         tls_cert=TlsCertProbe(budget=budget),
+        exposure=ExposureProbe(budget=budget),
     )
 
 
@@ -94,6 +117,31 @@ def evaluate_http(observed: HttpObservation) -> list[Finding]:
     """Run every HTTP-based check, in the order of ``checks.yaml``."""
     return [
         HTTP_CHECKS[check_id](observed) for check_id in load_checks() if check_id in HTTP_CHECKS
+    ]
+
+
+def evaluate_exposure(observed: ExposureObservation) -> list[Finding]:
+    """Run every exposure check, in the order of ``checks.yaml``."""
+    return [
+        EXPOSURE_CHECKS[check_id](observed)
+        for check_id in load_checks()
+        if check_id in EXPOSURE_CHECKS
+    ]
+
+
+def exposure_not_run() -> list[SkippedCheck]:
+    """The exposure checks as "not run", so that their absence is not read as a pass."""
+    reason = tr(
+        "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 "
+        "첫 페이지 밖의 정해진 경로에 요청을 보내 확인합니다.",
+        "This check runs only when it is asked for. With `--exposure`, `webposture scan` "
+        "sends requests to a fixed list of paths beyond the first page.",
+    )
+    checks = load_checks()
+    return [
+        SkippedCheck(id=check_id, title=checks[check_id].title, reason=reason)
+        for check_id in checks
+        if check_id in EXPOSURE_CHECKS
     ]
 
 
@@ -232,11 +280,16 @@ def run_scan(
     probes: ProbeSet | None = None,
     now: datetime | None = None,
     on_probe: Callable[[str], None] | None = None,
+    exposure_checks: bool = False,
 ) -> Report:
     """Scan ``target`` and return the report.
 
     ``on_probe`` is called with the name of each probe just before it starts, so that a
     caller can show how far the scan has come.
+
+    ``exposure_checks`` adds EXP-01 to EXP-04, which ask for paths beyond the first page.
+    They run last, so a server that starts refusing the scan because of them cannot spoil
+    the other verdicts. Without it the report lists them as not run.
 
     Raises:
         ScanFailedError: nothing answered on port 80 or 443.
@@ -278,15 +331,25 @@ def run_scan(
 
     by_id = {finding.id: finding for finding in evaluate_http(http)}
     by_id.update({finding.id: finding for finding in evaluate_tls(hello, cert, moment)})
+
+    results = [http_result, hello_result, cert_result]
+    requests = [*http.requests, *hello.requests, *cert.requests]
+    skipped: list[SkippedCheck] = []
+    if exposure_checks and probe_set.exposure is not None:
+        exposure_result = observe(probe_set.exposure)
+        exposed = ExposureObservation.from_observation(exposure_result)
+        by_id.update({finding.id: finding for finding in evaluate_exposure(exposed)})
+        results.append(exposure_result)
+        requests.extend(exposed.requests)
+    else:
+        skipped = exposure_not_run()
     findings = [by_id[check_id] for check_id in load_checks() if check_id in by_id]
 
     inputs = pqc_inputs(hello, cert, by_id["TLS-06"])
     readiness = score(inputs) if inputs is not None else None
 
     notes = notes_for(http, hello, readiness)
-    notes.extend(
-        result.error for result in (http_result, hello_result, cert_result) if result.error
-    )
+    notes.extend(result.error for result in results if result.error)
     return Report(
         language=get_language(),
         tool_version=__version__,
@@ -296,7 +359,8 @@ def run_scan(
         scanned_at=moment,
         ownership_checked_at=target.checked_at,
         findings=findings,
-        requests=[*http.requests, *hello.requests, *cert.requests],
+        skipped=skipped,
+        requests=requests,
         notes=notes,
         cdn=http.cdn,
         pqc_score=readiness.points if readiness else None,

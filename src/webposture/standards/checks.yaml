@@ -2,7 +2,8 @@
 #
 # - severity(high/medium/low, 리포트에는 상/중/하로 표시)는 webposture가 정한 값이다. KISA 가이드의 중요도와는 다를 수 있다.
 # - kisa_web: KISA "주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드"의 항목 코드.
-#   3장 웹 서비스(WEB-16, WEB-20, WEB-21)와 10장 Web Application(영문 두 글자)의 코드를 쓴다.
+#   3장 웹 서비스(WEB-04, WEB-07, WEB-13, WEB-16, WEB-20, WEB-21)와 10장 Web Application(영문 두 글자)의
+#   코드를 쓴다.
 #   kisa_web_related는 그 항목의 판정 기준은 아니지만 같은 위험을 줄이는 설정이라는 뜻이다.
 # - isms_p: ISMS-P 인증기준 번호(isms_p.yaml 참고). 이 연결은 webposture의 해석이며
 #   인증 심사 판단을 대신하지 않는다.
@@ -23,6 +24,20 @@
 #   kisa_web_related로 잇는다.
 # - 쿠키 속성: 가이드는 XS의 조치 방법에 HttpOnly·Secure·SameSite를, CF의 조치 방법에 SameSite를,
 #   CC의 조치 방법에 HttpOnly·Secure·SameSite를 든다. 판단 기준은 아니므로 kisa_web_related다.
+# - 노출 점검(EXP-01~04)은 요청한 경우에만 실행한다(scan --exposure). 정해진 경로만 확인하므로
+#   양호는 "그 경로에서는 발견되지 않음"을 뜻한다.
+#   - WEB-04(디렉터리 리스팅 방지)의 판단 기준은 "디렉터리 리스팅이 설정되지 않음", DI(디렉터리
+#     인덱싱)의 판단 기준은 "디렉터리 파일 리스트가 노출되지 않음"이고 EXP-01이 그대로 본다.
+#   - IL(정보 누출)의 판단 기준은 "서비스 운영과 서버 구조를 파악할 수 있는 불필요한 정보가 노출되지
+#     않음"이고, 점검 방법에 초기 샘플 페이지와 백업 파일이 들어 있다. 저장소·환경 파일(EXP-02)과
+#     기본 설치 페이지(EXP-03)가 열려 있으면 이 기준에 어긋나므로 kisa_web으로 잇는다.
+#   - WEB-07(불필요한 파일 제거)의 판단 기준은 "기본으로 생성되는 불필요한 파일·디렉터리가 없음"이고
+#     사례가 Apache manual, Tomcat docs다. EXP-03이 그대로 본다. 저장소·환경 파일은 기본으로 생성되는
+#     파일이 아니므로 EXP-02는 kisa_web_related다.
+#   - WEB-13(설정 파일 노출 제한)의 판단 기준은 DB 연결 파일의 접근 권한과 스크립트 매핑이며 서버
+#     안에서 확인하는 항목이다. .env가 열려 있으면 같은 정보가 노출되므로 EXP-02를 kisa_web_related로 잇는다.
+#   - AE(관리자 페이지 노출)의 판단 기준은 "유추하기 쉬운 URL로 관리자 페이지 접근이 불가능"이고
+#     EXP-04가 정해진 경로 여덟 개로 본다.
 version: "0.4"
 checks:
   - id: TLS-01
@@ -197,3 +212,40 @@ checks:
     severity: medium
     isms_p: ["2.7.1"]
     remediation: pqc_hybrid_preference
+  - id: EXP-01
+    title: 디렉터리 목록 노출
+    title_en: "Directory listing"
+    pass_criteria: 확인한 디렉터리 경로에서 파일 목록이 표시되지 않습니다.
+    pass_criteria_en: "No file listing is shown on the directory paths checked."
+    severity: medium
+    kisa_web: [WEB-04, DI]
+    isms_p: ["2.10.3"]
+    remediation: directory_listing
+  - id: EXP-02
+    title: 저장소·환경 파일 노출
+    title_en: "Repository and environment files"
+    pass_criteria: .git, .svn, .env, .DS_Store 파일을 외부에서 내려받을 수 없습니다.
+    pass_criteria_en: "The .git, .svn, .env and .DS_Store files cannot be downloaded from outside."
+    severity: high
+    kisa_web: [IL]
+    kisa_web_related: [WEB-07, WEB-13]
+    isms_p: ["2.10.3"]
+    remediation: repository_files
+  - id: EXP-03
+    title: 기본 설치 페이지 노출
+    title_en: "Default and status pages"
+    pass_criteria: 서버 소프트웨어의 상태 페이지, phpinfo, 기본 매뉴얼과 예제가 외부에 표시되지 않습니다.
+    pass_criteria_en: "Status pages of the server software, phpinfo, and the default manual and examples are not shown to the outside."
+    severity: medium
+    kisa_web: [WEB-07, IL]
+    isms_p: ["2.10.3"]
+    remediation: default_pages
+  - id: EXP-04
+    title: 관리자 페이지 노출
+    title_en: "Administrator pages"
+    pass_criteria: 유추하기 쉬운 관리자 경로에서 로그인 화면이나 인증 요청이 외부에 응답하지 않습니다.
+    pass_criteria_en: "No login form or authentication prompt answers from outside on administrator paths that are easy to guess."
+    severity: medium
+    kisa_web: [AE]
+    isms_p: ["2.6.3", "2.10.3"]
+    remediation: admin_pages

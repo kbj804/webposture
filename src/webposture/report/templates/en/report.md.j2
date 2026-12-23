@@ -156,7 +156,7 @@ No check failed, so there is nothing to fix.
 
 ### Requests sent
 
-Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.
+{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -166,7 +166,13 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 ### Method and limits
 
+{% if exposure_ran %}
+- Apart from the exposure checks (EXP-01 to EXP-04), verdicts rest on the response headers of the first page. Pages behind a login and other subdomains were not checked.
+- The exposure checks look only at a fixed list of paths beyond the first page. A pass means nothing was found on those paths. It does not mean that no other path has the same problem. No file names were guessed, no links were followed, and no login was attempted.
+- EXP-04 only looks at whether a login form or an authentication prompt answers from outside. Whether access restrictions or a second authentication factor apply cannot be seen, so a Fail verdict needs a final judgement on how the page is operated.
+{% else %}
 - Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
+{% endif %}
 - Redirects to another host are not followed. Requests go only to the host whose ownership was verified.
 - For cookies only names and attributes were read. Cookie values are not stored. For CKY-02, session cookies are identified by name, which is an estimate.
 - For HDR-06, a request was sent with an `Origin` header naming an origin that does not exist, and the server's response was examined.

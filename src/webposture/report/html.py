@@ -33,6 +33,7 @@ from webposture.models import Finding, Report, Severity, Status, severity_label,
 from webposture.report.render import (
     Fix,
     _names,
+    exposure_ran,
     fail_breakdown,
     fixes_for,
     group_lines,
@@ -262,6 +263,24 @@ def kisa_coverage(report: Report) -> list[AreaCoverage]:
     return areas
 
 
+def exposure_only_codes(report: Report) -> list[str]:
+    """Guide items the report leaves out only because the exposure checks were not run."""
+    if exposure_ran(report):
+        return []
+    touched = {
+        code
+        for finding in report.findings
+        for code in (*finding.kisa_web, *finding.kisa_web_related)
+    }
+    wanted = {
+        code
+        for check_id, spec in load_checks().items()
+        if check_id.startswith("EXP-")
+        for code in spec.kisa_web
+    }
+    return [code for code in _guide_order() if code in wanted - touched]
+
+
 # --- ISMS-P --------------------------------------------------------------------------------
 
 
@@ -429,15 +448,50 @@ def bar_segments(counts: dict[str, int]) -> list[tuple[str, int, int]]:
     return segments
 
 
-def method_limits() -> list[str]:
-    """What the scan looked at and what it did not, as in the Markdown report."""
+def _scope_limits(exposure: bool) -> list[str]:
+    """Which pages the verdicts rest on. Longer when the exposure checks ran."""
+    if not exposure:
+        return [
+            tr(
+                "첫 페이지의 응답 헤더로 판정합니다. 로그인 이후 페이지, 다른 경로, 다른 하위 "
+                "도메인은 점검하지 않았습니다.",
+                "Verdicts rest on the response headers of the first page. Pages behind a "
+                "login, other paths and other subdomains were not checked.",
+            )
+        ]
     return [
         tr(
-            "첫 페이지의 응답 헤더로 판정합니다. 로그인 이후 페이지, 다른 경로, 다른 하위 "
-            "도메인은 점검하지 않았습니다.",
-            "Verdicts rest on the response headers of the first page. Pages behind a login, "
-            "other paths and other subdomains were not checked.",
+            "노출 점검(EXP-01부터 EXP-04)을 제외한 항목은 첫 페이지의 응답 헤더로 판정합니다. "
+            "로그인 이후 페이지와 다른 하위 도메인은 점검하지 않았습니다.",
+            "Apart from the exposure checks (EXP-01 to EXP-04), verdicts rest on the response "
+            "headers of the first page. Pages behind a login and other subdomains were not "
+            "checked.",
         ),
+        tr(
+            "노출 점검은 첫 페이지 밖의 정해진 경로만 확인합니다. 양호는 그 경로에서 발견되지 "
+            "않았음을 뜻하며, 다른 경로에 같은 문제가 없음을 뜻하지 않습니다. 파일 이름을 "
+            "추측하거나 링크를 따라가지 않았고, 로그인은 시도하지 않았습니다.",
+            "The exposure checks look only at a fixed list of paths beyond the first page. A "
+            "pass means nothing was found on those paths. It does not mean that no other path "
+            "has the same problem. No file names were guessed, no links were followed, and no "
+            "login was attempted.",
+        ),
+        tr(
+            "EXP-04는 로그인 화면이나 인증 요청이 외부에 응답하는지만 확인합니다. 접근 제한이나 "
+            "2차 인증의 적용 여부는 확인할 수 없으므로, 취약 판정은 운용 상황을 확인하여 최종 "
+            "판단해야 합니다.",
+            "EXP-04 only looks at whether a login form or an authentication prompt answers "
+            "from outside. Whether access restrictions or a second authentication factor "
+            "apply cannot be seen, so a Fail verdict needs a final judgement on how the page "
+            "is operated.",
+        ),
+    ]
+
+
+def method_limits(exposure: bool = False) -> list[str]:
+    """What the scan looked at and what it did not, as in the Markdown report."""
+    return [
+        *_scope_limits(exposure),
         tr(
             "다른 호스트로 가는 리다이렉트는 따라가지 않습니다. 소유 인증을 확인한 호스트에만 "
             "요청을 보냅니다.",
@@ -591,7 +645,9 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
         "baseline_at": report_time(comparison.baseline.scanned_at) if comparison else "",
         "http_requests": http_requests,
         "tls_handshakes": tls_handshakes,
-        "limits": method_limits(),
+        "limits": method_limits(exposure_ran(report)),
+        "exposure_ran": exposure_ran(report),
+        "exposure_only_codes": exposure_only_codes(report),
         "sections": sections,
         "number": {anchor: index for index, (anchor, _) in enumerate(sections, start=1)},
         "title_of": dict(sections),

@@ -6,23 +6,31 @@ import yaml
 from webposture.checks import get_check, load_checks
 from webposture.probes.tls_hello import HYBRID_GROUPS
 from webposture.report.remediation import load_remediations
-from webposture.scan import HTTP_CHECKS
+from webposture.scan import EXPOSURE_CHECKS, HTTP_CHECKS, TLS_CHECKS
 
 
 def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_20_checks_in_four_families() -> None:
+def test_there_are_24_checks_in_five_families() -> None:
     checks = load_checks()
-    assert len(checks) == 20
+    assert len(checks) == 24
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
         "TLS": 7,
         "HDR": 8,
         "CKY": 3,
         "PQC": 2,
+        "EXP": 4,
     }
+
+
+def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
+    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *EXPOSURE_CHECKS]
+    assert sorted(run_by) == sorted(load_checks())
+    # The exposure checks are the ones a scan only runs when asked, and they come last.
+    assert list(load_checks())[-4:] == list(EXPOSURE_CHECKS)
 
 
 def test_every_reference_points_at_a_known_item() -> None:

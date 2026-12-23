@@ -527,6 +527,21 @@ def scan(
             case_sensitive=False,
         ),
     ] = None,
+    exposure: Annotated[
+        bool,
+        typer.Option(
+            "--exposure",
+            help=tr(
+                "노출 점검(EXP-01~04)을 함께 실행합니다. 첫 페이지 밖의 정해진 경로 25개에 "
+                "GET 요청을 최대 40회 보내 디렉터리 목록, 저장소·환경 파일, 기본 설치 페이지, "
+                "관리자 페이지가 외부에 응답하는지 확인합니다.",
+                "Also run the exposure checks (EXP-01 to EXP-04). At most 40 GET requests go "
+                "to a fixed list of 25 paths beyond the first page, to see whether directory "
+                "listings, repository and environment files, default pages or administrator "
+                "pages answer from outside.",
+            ),
+        ),
+    ] = False,
     lang: LangOption = None,
 ) -> None:
     try:
@@ -563,6 +578,7 @@ def scan(
             host=target.host,
             domain=target.domain,
             addresses=list(target.addresses),
+            exposure=exposure,
         )
     except audit.AuditLogError as exc:
         raise _fail(
@@ -570,7 +586,7 @@ def scan(
             ExitCode.SCAN_FAILED,
         ) from exc
     try:
-        report = run_scan(target)
+        report = run_scan(target, exposure_checks=exposure)
     except ScanFailedError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
     try:
