@@ -95,7 +95,7 @@ uvx webposture scan example.com           # 점검 후 report.md 생성
 
 마지막 명령의 출력과 리포트의 내용은 [점검 결과물](#점검-결과물)에서 확인할 수 있습니다.
 
-v0.1은 첫 공개 버전입니다. 판정 로직은 테스트 서버에서 확인했으나 실제 서비스를 점검한 사례는 아직 적습니다. 결과가 예상과 다르면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주십시오. 확인하지 못한 사항은 [알려진 한계](#알려진-한계)에 정리했습니다.
+webposture는 초기 단계(0.x)의 도구입니다. 판정 로직은 테스트 서버에서 확인했으나 실제 서비스를 점검한 사례는 아직 적습니다. 결과가 예상과 다르면 [이슈](https://github.com/kbj804/webposture/issues)로 알려 주십시오. 확인하지 못한 사항은 [알려진 한계](#알려진-한계)에 정리했습니다.
 
 ## 활용 사례
 
@@ -273,7 +273,7 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 
 ## MCP 서버
 
-`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 점검을 도구로 호출할 수 있습니다. 0.4.0에 포함되며, 0.4.0은 아직 배포하지 않았습니다. `mcp` 추가 의존성이 필요합니다.
+`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 점검을 도구로 호출할 수 있습니다. 0.4.0부터 제공하며 `mcp` 추가 의존성이 필요합니다.
 
 ```bash
 # Claude Code
@@ -323,7 +323,7 @@ KISA 항목 코드는 「2026 주요정보통신기반시설 기술적 취약점
 
 ## 알려진 한계
 
-v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.4 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
@@ -335,6 +335,7 @@ v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 - DNS 항목은 공개 리졸버 두 곳(Cloudflare, Google)의 응답으로 판정합니다. CAA 레코드에 지정된 인증기관과 서버가 사용 중인 인증서의 발급 인증기관은 대조하지 않습니다. 메일 관련 레코드(SPF, DMARC 등)는 점검하지 않습니다.
 - 영역 전송 점검(DNS-04)은 점검을 실행한 주소에서 본 결과입니다. 전송이 허용된 대상의 목록과 네임서버 목록에 등록되지 않은 서버는 확인하지 못하며, 외부의 TCP 53번 포트로 나가는 연결이 차단된 네트워크에서는 점검 불가로 판정됩니다. 모의 네임서버와 로컬 TCP 서버로 테스트했으며, 실제 네임서버를 대상으로 실행한 사례는 아직 없습니다.
 - DNS 항목은 모의 리졸버와 DNS over HTTPS 형식의 모의 응답으로 테스트했습니다. 실제 공개 리졸버의 응답으로 실행한 사례는 아직 없습니다.
+- 인증서 체인의 CA 키 점검(TLS-08)은 로컬에서 생성한 인증기관의 인증서로 구동한 TLS 서버로 테스트했습니다. 공인 인증서를 사용하는 운영 중인 사이트를 대상으로 실행한 사례는 아직 없습니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
 - HTML 리포트는 구조와 이스케이프를 테스트로 확인하고 PDF 쪽으로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 못했습니다.
 - HTML 리포트에 표기하는 KISA 가이드 항목의 판단 기준은 webposture가 옮겨 적은 요지이며 가이드의 문장 그대로가 아닙니다.
@@ -348,7 +349,7 @@ v0.3 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.1 | 소유 인증, 18개 점검, 양자내성 준비도 점수, 한국어 리포트, 서버별 조치 방법, Claude 스킬 | 공개 |
 | v0.2 | 영어 리포트와 명령 출력(`--lang`), JSON의 언어 중립 코드 | 공개 |
 | v0.3 | 키 교환 그룹 목록 확대(ML-KEM 단독, 초안 및 폐기 그룹), Permissions-Policy와 Cross-Origin-Opener-Policy 점검, HSTS preload 조건 안내, 제품 정보 헤더 확대 | 공개 |
-| v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트, 노출 점검(`--exposure`), DNS 점검(CAA, DNSSEC, 영역 전송) | 예정 |
+| v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트, 노출 점검(`--exposure`), DNS 점검(CAA, DNSSEC, 영역 전송), 인증서 체인의 CA 키 점검 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

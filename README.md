@@ -95,7 +95,7 @@ uvx webposture scan example.com           # scans and writes report.md
 
 The output of the last command and the content of the report are shown under [What a scan produces](#what-a-scan-produces).
 
-v0.1 is the first public release. The verdict logic was checked against test servers, but few real services have been scanned so far. If a result is not what you expect, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified is listed under [Known limitations](#known-limitations).
+webposture is at an early stage (0.x). The verdict logic was checked against test servers, but few real services have been scanned so far. If a result is not what you expect, please open an [issue](https://github.com/kbj804/webposture/issues). What has not been verified is listed under [Known limitations](#known-limitations).
 
 ## Use cases
 
@@ -273,7 +273,7 @@ The skill also refuses unverified domains. It includes a rule against scanning t
 
 ## MCP server
 
-`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is part of 0.4.0, which has not been released yet, and needs the `mcp` extra.
+`webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is available from 0.4.0 and needs the `mcp` extra.
 
 ```bash
 # Claude Code
@@ -323,7 +323,7 @@ The method is verified by tests that start OpenSSL 3.5 servers in several config
 
 ## Known limitations
 
-Not verified or not supported as of v0.3:
+Not verified or not supported as of v0.4:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
@@ -335,6 +335,7 @@ Not verified or not supported as of v0.3:
 - The DNS checks are judged from the answers of two public resolvers (Cloudflare, Google). The authorities named in the CAA records are not compared with the authority that issued the certificate the server uses. Mail records (SPF, DMARC and the like) are not checked.
 - The zone transfer check (DNS-04) is the view from the address the scan ran on. The list of hosts allowed to transfer, and servers that are not in the list of name servers, cannot be checked, and on a network that blocks outbound connections to TCP port 53 the verdict is "could not check". It was tested with in-memory name servers and a local TCP server, and has not yet been run against real name servers.
 - The DNS checks were tested with in-memory resolvers and with mock answers in DNS over HTTPS format. They have not yet been run against the answers of the real public resolvers.
+- The check of the CA keys in the certificate chain (TLS-08) was tested against TLS servers started with certificates from a certification authority created locally. It has not yet been run against a site in operation that uses a public certificate.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
 - The HTML report was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
 - The criteria of KISA guide items shown in the HTML report are gists written by webposture, not the guide's wording.
@@ -348,7 +349,7 @@ Not verified or not supported as of v0.3:
 | v0.1 | Ownership verification, 18 checks, post-quantum readiness score, Korean report, per-server fixes, Claude skill | Released |
 | v0.2 | English report and command output (`--lang`), language-neutral codes in JSON | Released |
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
-| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC, zone transfer) | Planned |
+| v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC, zone transfer), check of the CA keys in the certificate chain | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

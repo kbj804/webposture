@@ -4,7 +4,7 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
-## [0.4.0] - 미공개 (unreleased)
+## [0.4.0] - 2026-12-23
 
 MCP 서버와 HTML 리포트, 요청한 경우에만 실행하는 다섯 항목(노출 점검 네 항목과 DNS 영역 전송 점검), 그리고 기본 점검에 포함되는 네 항목(인증서 체인의 CA 키를 확인하는 TLS-08과 DNS 점검 세 항목)을 추가한 버전입니다. 기본 점검은 20개에서 24개 항목이 되었으며, 기존 20개 항목의 판정 기준과 JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다. 결과의 `findings`에 네 항목이 추가되므로, 기존 사이트를 다시 점검하면 취약 개수가 늘어날 수 있습니다. `--exposure`를 지정하지 않은 결과에는 노출 점검 네 항목과 영역 전송 점검이 미점검(`skipped`)으로 기재됩니다. KISA 가이드 항목과의 대응에 웹 서비스 분야를 추가하여 점검 기준 버전이 0.4가 되었으며, 리포트와 JSON에 표기되는 KISA 코드가 일부 항목에서 늘어납니다.
 

@@ -2,7 +2,7 @@
 
 [English](mcp.md) | 한국어
 
-`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/)(MCP) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 이 명령을 실행하고 webposture의 점검을 도구로 호출하므로, "example.com의 보안 설정을 점검해 줘"와 같은 요청을 대화 안에서 처리할 수 있습니다. 서버는 webposture 0.4.0에 포함되며, 0.4.0은 아직 배포하지 않았습니다.
+`webposture mcp`는 [Model Context Protocol](https://modelcontextprotocol.io/)(MCP) 서버를 실행합니다. Claude Code나 Claude Desktop 같은 MCP 클라이언트가 이 명령을 실행하고 webposture의 점검을 도구로 호출하므로, "example.com의 보안 설정을 점검해 줘"와 같은 요청을 대화 안에서 처리할 수 있습니다. 서버는 webposture 0.4.0부터 제공합니다.
 
 서버는 새로운 점검 경로를 추가하지 않습니다. 모든 도구는 명령줄과 같은 소유 인증 관문, 요청 제한, 점검 기록을 거칩니다.
 
