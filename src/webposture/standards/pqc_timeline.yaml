@@ -4,7 +4,7 @@
 # basis는 이 줄을 무엇으로 확인했는지다. "원문"은 발표한 기관의 문서를 직접 읽었다는 뜻이고,
 # "보도"는 그 발표를 다룬 기사로만 확인했다는 뜻이다.
 # _en이 붙은 키는 영어 리포트에 쓰는 같은 내용이다. 문서 이름의 영어 표기는 webposture가 옮긴 것이다.
-as_of: 2026-12-22
+as_of: 2026-12-23
 milestones:
   - source: 국정원·과기정통부 범국가 양자내성암호 전환 마스터플랜
     source_en: "National Intelligence Service and Ministry of Science and ICT, national master plan for the transition to post-quantum cryptography"
@@ -39,5 +39,12 @@ milestones:
     published: "2026-10"
     summary: RSA, ECDSA, EdDSA, DH·ECDH·MQV 같은 양자에 취약한 공개키 암호는 2030년 이후 사용 자제(deprecated), 2035년 이후 금지(disallowed)
     summary_en: "Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035"
+    basis: 원문
+    basis_en: original
+  - source: Google 보안 블로그 'Keeping HTTPS Connections Safe in Chrome'
+    source_en: "Google security blog, 'Keeping HTTPS Connections Safe in Chrome'"
+    published: "2026-12-03"
+    summary: Chrome은 2027년 3월 15일부터 공인 인증서 체인에서 ECDSA P-256 키의 CA 인증서를 신뢰하지 않을 계획. 인증서의 양자내성 전환은 Merkle Tree Certificates(MTC)로 진행할 예정
+    summary_en: "Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC)"
     basis: 원문
     basis_en: original

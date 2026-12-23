@@ -216,7 +216,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
     <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.4)</td></tr>
     <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A.</td></tr>
-    <tr><th scope="row">Checks</th><td>20 (TLS, security headers, cookies, post-quantum), 4 not run</td></tr>
+    <tr><th scope="row">Checks</th><td>21 (TLS, security headers, cookies, post-quantum), 4 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
     <tr><th scope="row">Performed by</th><td class="fill" contenteditable="true" aria-label="Performed by"></td></tr>
     <tr><th scope="row">Reviewed by (person responsible)</th><td class="fill" contenteditable="true" aria-label="Reviewed by (person responsible)"></td></tr>
@@ -231,15 +231,15 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <h2 id="summary">2. Summary</h2>
 <div class="tiles">
   <div class="tile t-fail"><div class="value">11</div><div class="label">Fail (High 1, Medium 5, Low 5)</div></div>
-  <div class="tile t-pass"><div class="value">8</div><div class="label">Pass</div></div>
+  <div class="tile t-pass"><div class="value">9</div><div class="label">Pass</div></div>
   <div class="tile t-unknown"><div class="value">0</div><div class="label">Could not check</div></div>
   <div class="tile"><div class="value">1</div><div class="label">Not applicable</div></div>
   <div class="tile"><div class="value">40</div><div class="label">Post-quantum readiness (grade D)</div></div>
 </div>
-<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="Checks by verdict: fail 11, pass 8, could not check 0, not applicable 1">
-  <rect fill="#b42318" x="0" y="0" width="550" height="12"></rect>
-  <rect fill="#067647" x="550" y="0" width="400" height="12"></rect>
-  <rect fill="#98a2b3" x="950" y="0" width="50" height="12"></rect>
+<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="Checks by verdict: fail 11, pass 9, could not check 0, not applicable 1">
+  <rect fill="#b42318" x="0" y="0" width="524" height="12"></rect>
+  <rect fill="#067647" x="524" y="0" width="429" height="12"></rect>
+  <rect fill="#98a2b3" x="953" y="0" width="47" height="12"></rect>
 </svg>
 <h3>Read before the verdicts</h3>
 <ul>
@@ -324,6 +324,13 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td class="nowrap"><span class="badge s-fail">Fail</span></td>
       <td class="nowrap"><span class="badge s-fail">Fail</span></td>
       <td class="nowrap"><span class="badge c-still_failing">Still failing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-08">TLS-08</a></td>
+      <td>CA keys in the certificate chain</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
     </tr>
     <tr>
       <td class="nowrap"><a href="#HDR-01">HDR-01</a></td>
@@ -599,7 +606,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr>
       <td><strong>2.7.1</strong> Application of cryptographic policy</td>
       <td class="num">2</td>
-      <td class="num">3</td>
+      <td class="num">4</td>
       <td class="num">0</td>
       <td class="num">1</td>
       <td><a href="#TLS-04">TLS-04</a> Forward secrecy, <a href="#PQC-01">PQC-01</a> Hybrid key exchange</td>
@@ -808,6 +815,26 @@ SSLHonorCipherOrder off</code></pre>
         <pre><code>header Strict-Transport-Security &#34;max-age=31536000&#34;</code></pre>
         <p class="small">Add includeSubDomains only when every subdomain is served over HTTPS. Once the header is sent, browsers remember it for max-age, so testing with a short value first is an option.</p>
       </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-08">
+  <h3><span class="id">TLS-08</span> <span class="grow">CA keys in the certificate chain</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>No CA certificate in the certificate chain has an ECDSA P-256 key.</dd>
+      <dt>Result</dt><dd>No CA certificate in the chain has an ECDSA P-256 key: <code>Example CA</code> (intermediate, ECDSA P-384), <code>Example Root</code> (root, RSA 4096).</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">ca_certificates</th><td class="mono">[{&#34;subject&#34;: &#34;Example CA&#34;, &#34;key&#34;: &#34;ECDSA P-384&#34;, &#34;root&#34;: false}, {&#34;subject&#34;: &#34;Example Root&#34;, &#34;key&#34;: &#34;RSA 4096&#34;, &#34;root&#34;: true}]</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
     </dl>
   </div>
 </article>
@@ -1372,7 +1399,7 @@ tls {
 </table>
 <p class="small">One TLS 1.3 ClientHello is sent per group to see whether it is supported. PQC-01 and the score count only the three hybrid groups of RFC 10024. The other post-quantum groups are shown for reference. Code points are the decimal values of the IANA &#34;TLS Supported Groups&#34; registry.</p>
 <h3>Migration timeline</h3>
-<p class="small">The timeline as of 2026-12-22. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
+<p class="small">The timeline as of 2026-12-23. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
 <table>
   <thead><tr><th>Source</th><th class="nowrap">Published</th><th>Summary</th><th class="nowrap">Checked in</th></tr></thead>
   <tbody>
@@ -1381,6 +1408,7 @@ tls {
     <tr><td>National Intelligence Service, transition target adjusted in the draft &#39;Cryptographic Security Standards&#39;</td><td class="nowrap">2026-11-16</td><td>For critical systems such as state secrets and infrastructure, the transition target moves up from 2035 to 2031 (per the draft, to be finalized in the first half of 2027)</td><td class="nowrap">press</td></tr>
     <tr><td>RFC 10024 (hybrid key exchange in TLS 1.3)</td><td class="nowrap">2026-08</td><td>Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024</td><td class="nowrap">original</td></tr>
     <tr><td>NIST IR 8547, final</td><td class="nowrap">2026-10</td><td>Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035</td><td class="nowrap">original</td></tr>
+    <tr><td>Google security blog, &#39;Keeping HTTPS Connections Safe in Chrome&#39;</td><td class="nowrap">2026-12-03</td><td>Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC)</td><td class="nowrap">original</td></tr>
   </tbody>
 </table>
 

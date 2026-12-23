@@ -10,6 +10,7 @@ from conftest import NOW, good_cert, good_hello
 
 from webposture.checks import pqc, tls
 from webposture.models import Status
+from webposture.probes.tls_cert import ChainCertificate
 from webposture.scan import evaluate_tls, pqc_inputs
 from webposture.scoring.pqc_score import Grade, score
 
@@ -143,6 +144,97 @@ def test_certificate_key(key_type: str, bits: int | None, expected: Status) -> N
     assert finding.status is expected
 
 
+# --- TLS-08 ---------------------------------------------------------------------------
+
+P256_INTERMEDIATE = ChainCertificate(
+    subject="Example ECC CA 1", key_type="ECDSA", key_bits=256, curve="secp256r1"
+)
+P384_INTERMEDIATE = ChainCertificate(
+    subject="Example ECC CA 2", key_type="ECDSA", key_bits=384, curve="secp384r1"
+)
+RSA_ROOT = ChainCertificate(subject="Example Root R1", key_type="RSA", key_bits=4096, root=True)
+P256_ROOT = ChainCertificate(
+    subject="Example Root E1", key_type="ECDSA", key_bits=256, curve="secp256r1", root=True
+)
+
+
+def test_chain_without_p256_ca_key_passes() -> None:
+    finding = tls.check_chain_ca_keys(good_cert(chain=[P384_INTERMEDIATE, RSA_ROOT]), NOW)
+    assert finding.status is PASS
+    assert "`Example ECC CA 2` (중간, ECDSA P-384)" in finding.summary
+    assert "`Example Root R1` (루트, RSA 4096)" in finding.summary
+    assert finding.observed["ca_certificates"] == [
+        {"subject": "Example ECC CA 2", "key": "ECDSA P-384", "root": False},
+        {"subject": "Example Root R1", "key": "RSA 4096", "root": True},
+    ]
+
+
+def test_p256_leaf_key_is_not_a_ca_key() -> None:
+    """The announced action is about CA keys. A P-256 server key does not fail this check."""
+    cert = good_cert(key_type="ECDSA", key_bits=256, curve="secp256r1")
+    assert tls.check_chain_ca_keys(cert, NOW).status is PASS
+
+
+def test_p256_intermediate_fails_and_names_the_certificate() -> None:
+    # good_cert expires on 2027-03-25, after the date the browsers announced.
+    finding = tls.check_chain_ca_keys(good_cert(chain=[P256_INTERMEDIATE, RSA_ROOT]), NOW)
+    assert finding.status is FAIL
+    assert "`Example ECC CA 1` (중간, ECDSA P-256)" in finding.summary
+    assert "Example Root R1" not in finding.summary
+    assert "2027-03-15" in finding.summary
+    assert "만료일(2027-03-25)이 그 날짜 이후" in finding.summary
+    assert finding.observed["p256_ca"] == ["Example ECC CA 1"]
+
+
+def test_p256_root_fails_too() -> None:
+    finding = tls.check_chain_ca_keys(good_cert(chain=[P384_INTERMEDIATE, P256_ROOT]), NOW)
+    assert finding.status is FAIL
+    assert "`Example Root E1` (루트, ECDSA P-256)" in finding.summary
+
+
+def test_p256_ca_remark_follows_the_expiry_of_the_certificate() -> None:
+    chain = [P256_INTERMEDIATE, RSA_ROOT]
+    soon = good_cert(chain=chain, not_after=NOW + timedelta(days=30))
+    finding = tls.check_chain_ca_keys(soon, NOW)
+    assert finding.status is FAIL
+    assert "그 전에 만료됩니다(2027-02-03)" in finding.summary
+
+    # After the date there is nothing left to plan around.
+    later = NOW + timedelta(days=120)
+    finding = tls.check_chain_ca_keys(good_cert(chain=chain, not_after=later), later)
+    assert finding.status is FAIL
+    assert "만료" not in finding.summary
+
+
+def test_p256_ca_summary_in_english(english: None) -> None:
+    finding = tls.check_chain_ca_keys(good_cert(chain=[P256_INTERMEDIATE, RSA_ROOT]), NOW)
+    assert "`Example ECC CA 1` (intermediate, ECDSA P-256)" in finding.summary
+    assert "expires after that date (2027-03-25)" in finding.summary
+
+
+def test_chain_is_unknown_without_a_verified_path() -> None:
+    refused = good_cert(verified=False, verify_code=10, chain=None)
+    finding = tls.check_chain_ca_keys(refused, NOW)
+    assert finding.status is UNKNOWN and "TLS-05" in finding.summary
+
+    unreadable = tls.check_chain_ca_keys(good_cert(chain=None), NOW)
+    assert unreadable.status is UNKNOWN and "읽지 못해" in unreadable.summary
+
+    silent = good_cert(verified=None, key_type=None, error="연결을 거부했습니다", chain=None)
+    finding = tls.check_chain_ca_keys(silent, NOW)
+    assert finding.status is UNKNOWN and "연결을 거부했습니다" in finding.summary
+
+
+def test_chain_with_no_ca_certificate_is_not_applicable() -> None:
+    assert tls.check_chain_ca_keys(good_cert(chain=[]), NOW).status is NA
+
+
+def test_chain_verdict_does_not_change_the_readiness_score() -> None:
+    """P-384 and RSA are not post-quantum, so TLS-08 stays out of the score."""
+    with_p256 = good_cert(chain=[P256_INTERMEDIATE, P256_ROOT])
+    assert readiness(good_hello(), with_p256) == readiness(good_hello(), good_cert())
+
+
 # --- PQC-01, PQC-02 ---------------------------------------------------------------------
 
 
@@ -221,6 +313,7 @@ def test_everything_is_unknown_when_port_443_is_unreachable() -> None:
         "TLS-04",
         "TLS-05",
         "TLS-06",
+        "TLS-08",
         "PQC-01",
         "PQC-02",
     ]

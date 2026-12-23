@@ -51,7 +51,7 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
     "CKY-02": cookies.check_http_only,
     "CKY-03": cookies.check_same_site,
 }
-TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "PQC-01", "PQC-02")
+TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-08", "PQC-01", "PQC-02")
 
 ExposureCheck = Callable[[ExposureObservation], Finding]
 
@@ -153,6 +153,7 @@ def evaluate_tls(hello: TlsHelloObservation, cert: CertObservation, now: datetim
         tls.check_forward_secrecy(hello),
         tls.check_certificate(cert, now),
         tls.check_certificate_key(cert),
+        tls.check_chain_ca_keys(cert, now),
         pqc.check_hybrid_support(hello, cert),
         pqc.check_hybrid_preference(hello, cert),
     ]

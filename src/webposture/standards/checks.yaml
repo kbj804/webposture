@@ -24,6 +24,12 @@
 #   kisa_web_related로 잇는다.
 # - 쿠키 속성: 가이드는 XS의 조치 방법에 HttpOnly·Secure·SameSite를, CF의 조치 방법에 SameSite를,
 #   CC의 조치 방법에 HttpOnly·Secure·SameSite를 든다. 판단 기준은 아니므로 kisa_web_related다.
+# - TLS-08(인증서 체인의 CA 키)은 KISA 가이드에 대응하는 항목이 없다. 근거는 브라우저 업체의 공지다.
+#   Chrome Root Program(2026-12-04, CCADB 공개 목록)과 Google 보안 블로그(2026-12-03)는 2027-03-15부터
+#   Chrome Root Store의 루트로 이어지는 체인에서 ECDSA P-256 키의 CA 인증서(루트, 하위 CA, 교차
+#   인증서)를 신뢰하지 않겠다고 공지했고, Mozilla(2026-12-10, dev-security-policy)도 Firefox에 같은
+#   날짜를 공지했다. 서버 인증서(가입자) 키는 대상이 아니므로 이 항목에서 보지 않는다.
+#   중요도를 상으로 둔 것은 그 날짜 이후의 결과(브라우저 경고 화면)가 TLS-05의 취약과 같기 때문이다.
 # - 노출 점검(EXP-01~04)은 요청한 경우에만 실행한다(scan --exposure). 정해진 경로만 확인하므로
 #   양호는 "그 경로에서는 발견되지 않음"을 뜻한다.
 #   - WEB-04(디렉터리 리스팅 방지)의 판단 기준은 "디렉터리 리스팅이 설정되지 않음", DI(디렉터리
@@ -102,6 +108,14 @@ checks:
     kisa_web_related: [SN]
     isms_p: ["2.10.3"]
     remediation: hsts
+  - id: TLS-08
+    title: 인증서 체인의 CA 키
+    title_en: "CA keys in the certificate chain"
+    pass_criteria: 인증서 체인의 CA 인증서에 ECDSA P-256 키가 없습니다.
+    pass_criteria_en: "No CA certificate in the certificate chain has an ECDSA P-256 key."
+    severity: high
+    isms_p: ["2.7.1"]
+    remediation: chain_ca_keys
   - id: HDR-01
     title: 콘텐츠 보안 정책
     title_en: "Content Security Policy"

@@ -86,7 +86,7 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 24 checks |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 25 checks |
 | `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |

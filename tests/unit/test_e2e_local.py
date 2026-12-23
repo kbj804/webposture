@@ -99,11 +99,13 @@ def test_full_scan_over_loopback(store: DomainStore, local_site: Authority) -> N
     report = run_scan(verified_target(store), probes=probes)
     status = {finding.id: finding.status for finding in report.findings}
 
-    assert len(report.findings) == 20
+    assert len(report.findings) == 21
     for check_id in ("TLS-01", "TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-07"):
         assert status[check_id] is Status.PASS, (check_id, report.findings)
     for check_id in ("HDR-01", "HDR-02", "HDR-03", "HDR-04", "HDR-06", "HDR-07", "HDR-08"):
         assert status[check_id] is Status.PASS, check_id
+    # The throwaway CA that signed the local certificate has a P-256 key: a real finding.
+    assert status["TLS-08"] is Status.FAIL
     # Python's http.server announces itself as "BaseHTTP/0.6 Python/3.x": a real finding.
     assert status["HDR-05"] is Status.FAIL
     for check_id in ("CKY-01", "CKY-02", "CKY-03"):
@@ -125,6 +127,6 @@ def test_full_scan_over_loopback(store: DomainStore, local_site: Authority) -> N
     assert budget.used == len(report.requests) <= 30
     assert "secret" not in render_json(report)
     text = render_markdown(report)
-    assert "| 취약 | 1 (하 1) |" in text
+    assert "| 취약 | 2 (상 1, 하 1) |" in text
     assert "BaseHTTP/" in text
     assert f"| {len(report.requests)} | TLS `example.com:443 핸드셰이크 (인증서 검증)`" in text

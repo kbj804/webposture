@@ -18,7 +18,7 @@ from webposture.ownership.guard import VerifiedTarget, require_verified
 from webposture.ownership.store import HOME_ENV, DomainStore
 from webposture.ownership.token import record_value
 from webposture.probes.http import HttpExchange, HttpObservation
-from webposture.probes.tls_cert import CertObservation
+from webposture.probes.tls_cert import CertObservation, ChainCertificate
 from webposture.probes.tls_hello import TlsHelloObservation
 from webposture.probes.tls_wire import INVENTORY_GROUPS
 
@@ -188,6 +188,12 @@ def good_cert(**overrides: Any) -> CertObservation:
         "key_bits": 256,
         "curve": "secp256r1",
         "signature_algorithm": "ecdsa-with-SHA256",
+        "chain": [
+            ChainCertificate(
+                subject="Example CA", key_type="ECDSA", key_bits=384, curve="secp384r1"
+            ),
+            ChainCertificate(subject="Example Root", key_type="RSA", key_bits=4096, root=True),
+        ],
     }
     values.update(overrides)
     return CertObservation(**values)

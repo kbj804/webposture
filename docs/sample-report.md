@@ -17,7 +17,7 @@ English | [한국어](sample-report.ko.md)
 | Verdict | Checks |
 | --- | --- |
 | Fail | 11 (High 1, Medium 5, Low 5) |
-| Pass | 8 |
+| Pass | 9 |
 | Could not check | 0 |
 | Not applicable | 1 |
 | Not run | 4 |
@@ -44,6 +44,7 @@ English | [한국어](sample-report.ko.md)
 | TLS-05 | Certificate validity | Pass | High | The chain and host name match. Expires 2027-03-25 (79 days left), issued by `Example CA`. | WEB-20 (related), SN (related) | 2.7.2 |
 | TLS-06 | Certificate key | Pass | Medium | The key is RSA 2048 bits. Signature algorithm: `sha256WithRSAEncryption`. |  | 2.7.2 |
 | TLS-07 | HSTS | Fail | Medium | max-age is 86400 seconds (about 1 day), which is less than six months (180 days). | SN (related) | 2.10.3 |
+| TLS-08 | CA keys in the certificate chain | Pass | High | No CA certificate in the chain has an ECDSA P-256 key: `Example CA` (intermediate, ECDSA P-384), `Example Root` (root, RSA 4096). |  | 2.7.1 |
 | HDR-01 | Content Security Policy | Fail | Medium | A policy is present, but 'unsafe-inline' is allowed for scripts. | XS (related) | 2.10.3 |
 | HDR-02 | MIME sniffing protection | Pass | Low | X-Content-Type-Options: nosniff is present. |  | 2.10.3 |
 | HDR-03 | Clickjacking protection | Fail | Medium | There is neither X-Frame-Options nor CSP frame-ancestors. |  | 2.10.3 |
@@ -116,7 +117,7 @@ Support for each group below is checked with one TLS 1.3 ClientHello per group. 
 
 ### Migration timeline
 
-The timeline is as of 2026-12-22. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
+The timeline is as of 2026-12-23. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
 
 | Source | Published | Content | Confirmed |
 | --- | --- | --- | --- |
@@ -125,6 +126,7 @@ The timeline is as of 2026-12-22. In the "Confirmed" column, "original" means th
 | National Intelligence Service, transition target adjusted in the draft 'Cryptographic Security Standards' | 2026-11-16 | For critical systems such as state secrets and infrastructure, the transition target moves up from 2035 to 2031 (per the draft, to be finalized in the first half of 2027) | press |
 | RFC 10024 (hybrid key exchange in TLS 1.3) | 2026-08 | Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 | original |
 | NIST IR 8547, final | 2026-10 | Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035 | original |
+| Google security blog, 'Keeping HTTPS Connections Safe in Chrome' | 2026-12-03 | Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC) | original |
 
 ## Fixes
 

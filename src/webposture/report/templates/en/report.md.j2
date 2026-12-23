@@ -117,7 +117,7 @@ The timeline is as of {{ timeline.as_of }}. In the "Confirmed" column, "original
 Failed checks are listed by severity. Configuration examples are given for nginx, Apache and Caddy, in that order, and only the one for your server is needed. Replace `example.com` and the file paths in the examples with your actual values.
 {% if report.cdn %}
 
-> Responses are delivered through a CDN ({{ report.cdn }}). The TLS and post-quantum checks (TLS-02 through TLS-06, PQC-01 and PQC-02) measure the connection that the CDN makes with visitors, not the origin server. Fix these in the CDN settings, not with the server configuration examples below. The setting usually has a name such as "minimum TLS version". HSTS and the security headers can be set on either the origin server or the CDN.
+> Responses are delivered through a CDN ({{ report.cdn }}). The TLS and post-quantum checks (TLS-02 through TLS-06, TLS-08, PQC-01 and PQC-02) measure the connection that the CDN makes with visitors, not the origin server. Fix these in the CDN settings, not with the server configuration examples below. The setting usually has a name such as "minimum TLS version". HSTS and the security headers can be set on either the origin server or the CDN.
 {% endif %}
 
 {% for fix in fixes %}

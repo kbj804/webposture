@@ -86,7 +86,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 
 | 파일 | 내용 |
 | --- | --- |
-| `checks.yaml` | 24개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
+| `checks.yaml` | 25개 항목의 제목, 양호 기준, 중요도, KISA·ISMS-P 대응, 조치 방법 키 |
 | `kisa_web.yaml`, `isms_p.yaml` | 리포트에 표기할 항목 이름. `kisa_web.yaml`에는 가이드의 웹 관련 두 분야(코드, 중요도)와, 점검이 참조하는 항목의 쪽 번호, 판단 기준의 요지, 점검으로 확인할 수 있는 범위도 기록. 확인 근거를 주석에 기록 |
 | `remediation.yaml` | 조치 방법 문구와 nginx, Apache, Caddy 설정 예시 |
 | `pqc_timeline.yaml` | 전환 일정. 항목마다 원문 확인인지 보도 확인인지 기록 |

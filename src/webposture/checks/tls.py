@@ -1,8 +1,8 @@
-"""Checks TLS-01 to TLS-07.
+"""Checks TLS-01 to TLS-08.
 
 HTTPS redirect, protocol versions, cipher suites, forward secrecy, certificate validity,
-certificate key and HSTS. TLS-01 and TLS-07 read the HTTP probe; the rest read the TLS
-probes.
+certificate key, HSTS and the CA keys of the certificate chain. TLS-01 and TLS-07 read the
+HTTP probe; the rest read the TLS probes.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from webposture.checks.page import no_https_summary
 from webposture.i18n import get_language, tr
 from webposture.models import Finding, Status
 from webposture.probes.http import HttpObservation
-from webposture.probes.tls_cert import CertObservation
+from webposture.probes.tls_cert import CertObservation, ChainCertificate
 from webposture.probes.tls_hello import TlsHelloObservation
 
 KST = timezone(timedelta(hours=9), "KST")
@@ -25,6 +25,12 @@ HSTS_MIN_MAX_AGE = 15_552_000
 
 HSTS_PRELOAD_MIN_MAX_AGE = 31_536_000
 """One year in seconds, the minimum max-age hstspreload.org accepts."""
+
+P256_CA_DISTRUST = datetime(2027, 3, 15, tzinfo=UTC)
+"""From this moment Chrome and Firefox plan to stop trusting public certificate chains
+that contain a CA key on ECDSA P-256 (Chrome Root Program and Mozilla, December 2026)."""
+
+P256_CURVE = "secp256r1"
 
 
 def _days(count: int) -> str:
@@ -536,4 +542,128 @@ def check_certificate_key(cert: CertObservation) -> Finding:
             f"The key type is unknown, so no verdict was made.{signature}",
         ),
         seen,
+    )
+
+
+def _ca_key(ca: ChainCertificate) -> str:
+    """``ECDSA P-256``, ``RSA 4096``: the key of a CA certificate in a few words."""
+    curves = {"secp256r1": "P-256", "secp384r1": "P-384", "secp521r1": "P-521"}
+    if ca.key_type == "ECDSA":
+        return f"ECDSA {curves.get(ca.curve or '', ca.curve or ca.key_bits)}"
+    if ca.key_type == "RSA":
+        return f"RSA {ca.key_bits}"
+    return ca.key_type or tr("알 수 없는 키", "unknown key")
+
+
+def _ca_label(ca: ChainCertificate) -> str:
+    role = tr("루트", "root") if ca.root else tr("중간", "intermediate")
+    return f"{quote(ca.subject)} ({role}, {_ca_key(ca)})"
+
+
+def is_p256_ca(ca: ChainCertificate) -> bool:
+    return ca.key_type == "ECDSA" and ca.curve == P256_CURVE
+
+
+def check_chain_ca_keys(cert: CertObservation, now: datetime) -> Finding:
+    """TLS-08: no CA certificate on the verified path has an ECDSA P-256 key.
+
+    Chrome and Firefox announced that they plan to stop trusting public chains with such
+    a CA key from 2027-03-15, whenever the certificate was issued. The key of the server
+    certificate itself is not part of that rule and is not looked at here.
+    """
+    check_id = "TLS-08"
+    if cert.verified is None:
+        reason = cert.error or tr(
+            "TLS 연결을 맺지 못했습니다", "the TLS connection could not be established"
+        )
+        return make_finding(
+            check_id,
+            Status.UNKNOWN,
+            tr(
+                f"인증서 체인을 확인하지 못했습니다. 이유: {reason}.",
+                f"The certificate chain could not be checked. Reason: {reason}.",
+            ),
+        )
+    if not cert.verified:
+        return make_finding(
+            check_id,
+            Status.UNKNOWN,
+            tr(
+                "인증서 검증에 실패해서 신뢰할 수 있는 루트까지 이어지는 체인을 확인하지 "
+                "못했습니다. 인증서 유효성(TLS-05)을 먼저 조치하십시오.",
+                "Certificate verification failed, so the chain up to a trusted root could "
+                "not be checked. Fix certificate validity (TLS-05) first.",
+            ),
+        )
+    if cert.chain is None:
+        return make_finding(
+            check_id,
+            Status.UNKNOWN,
+            tr(
+                "검증된 인증서 체인을 읽지 못해 CA 키를 확인하지 못했습니다.",
+                "The verified certificate chain could not be read, so the CA keys could "
+                "not be checked.",
+            ),
+        )
+
+    seen = {
+        "ca_certificates": [
+            {"subject": ca.subject, "key": _ca_key(ca), "root": ca.root} for ca in cert.chain
+        ]
+    }
+    if not cert.chain:
+        return make_finding(
+            check_id,
+            Status.NOT_APPLICABLE,
+            tr(
+                "서버 인증서가 신뢰 목록에 직접 들어 있어 체인에 CA 인증서가 없습니다.",
+                "The server certificate is itself in the trust list, so the chain has no "
+                "CA certificate.",
+            ),
+            seen,
+        )
+
+    affected = [ca for ca in cert.chain if is_p256_ca(ca)]
+    if not affected:
+        labels = ", ".join(_ca_label(ca) for ca in cert.chain)
+        return make_finding(
+            check_id,
+            Status.PASS,
+            tr(
+                f"체인의 CA 인증서에 ECDSA P-256 키가 없습니다: {labels}.",
+                f"No CA certificate in the chain has an ECDSA P-256 key: {labels}.",
+            ),
+            seen,
+        )
+
+    labels = ", ".join(_ca_label(ca) for ca in affected)
+    remark = ""
+    if now < P256_CA_DISTRUST and cert.not_after is not None:
+        zone = KST if get_language() == "ko" else UTC
+        expires = cert.not_after.astimezone(zone).strftime("%Y-%m-%d")
+        if cert.not_after >= P256_CA_DISTRUST:
+            remark = tr(
+                f" 현재 인증서의 만료일({expires})이 그 날짜 이후이므로 그 전에 교체해야 합니다.",
+                f" The current certificate expires after that date ({expires}), so it has "
+                "to be replaced before then.",
+            )
+        else:
+            remark = tr(
+                f" 현재 인증서는 그 전에 만료됩니다({expires}). 갱신한 인증서가 다른 CA 키의 "
+                "체인에서 발급되는지 확인하십시오.",
+                f" The current certificate expires before that date ({expires}). Check "
+                "that the renewed certificate comes from a chain with other CA keys.",
+            )
+    return make_finding(
+        check_id,
+        Status.FAIL,
+        tr(
+            f"체인에 ECDSA P-256 키를 사용하는 CA 인증서가 있습니다: {labels}. Chrome과 "
+            "Firefox는 2027-03-15부터 이러한 CA 키가 포함된 공인 인증서 체인의 신뢰를 "
+            f"중단할 계획이라고 공지했습니다.{remark}",
+            f"The chain contains CA certificates with an ECDSA P-256 key: {labels}. Chrome "
+            "and Firefox have announced that they plan to stop trusting public certificate "
+            f"chains that contain such a CA key from 2027-03-15.{remark}",
+        ),
+        {**seen, "p256_ca": [ca.subject for ca in affected]},
     )

@@ -256,7 +256,7 @@
 <div class="note">
   <p>{{ tr("설정 예시의 `example.com`과 파일 경로는 실제 값으로 바꾸십시오. 설정을 변경한 뒤에는 서버 설정을 다시 불러오고 재점검하여 결과를 확인하십시오.", "Replace `example.com` and the file paths in the examples with your actual values. After changing a setting, reload the server configuration and scan again to confirm the result.") | rich }}</p>
 {% if report.cdn %}
-  <p>{{ tr("응답이 CDN(%s)을 거쳐 전달됩니다. TLS와 양자내성 항목(TLS-02부터 TLS-06, PQC-01과 PQC-02)은 서버 설정 예시가 아니라 CDN 설정에서 조치해야 합니다. HSTS와 보안 헤더는 원본 서버와 CDN 중 어느 쪽에서 설정해도 됩니다.", "Responses are delivered through a CDN (%s). Fix the TLS and post-quantum checks (TLS-02 through TLS-06, PQC-01 and PQC-02) in the CDN settings, not with the server configuration examples. HSTS and the security headers can be set on either the origin server or the CDN.") | format(report.cdn) }}</p>
+  <p>{{ tr("응답이 CDN(%s)을 거쳐 전달됩니다. TLS와 양자내성 항목(TLS-02부터 TLS-06, TLS-08, PQC-01과 PQC-02)은 서버 설정 예시가 아니라 CDN 설정에서 조치해야 합니다. HSTS와 보안 헤더는 원본 서버와 CDN 중 어느 쪽에서 설정해도 됩니다.", "Responses are delivered through a CDN (%s). Fix the TLS and post-quantum checks (TLS-02 through TLS-06, TLS-08, PQC-01 and PQC-02) in the CDN settings, not with the server configuration examples. HSTS and the security headers can be set on either the origin server or the CDN.") | format(report.cdn) }}</p>
 {% endif %}
 </div>
 {% endif %}

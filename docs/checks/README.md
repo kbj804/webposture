@@ -2,7 +2,7 @@ English | [한국어](README.ko.md)
 
 # Check guide
 
-This guide explains the 24 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
+This guide explains the 25 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
 
 Server configuration examples for the fixes are not part of this guide. They are provided by the scan report and by the `webposture explain <check ID>` command.
 
@@ -10,7 +10,7 @@ Server configuration examples for the fixes are not part of this guide. They are
 
 | Document | Checks | Subject |
 | --- | --- | --- |
-| [TLS](tls.md) | TLS-01 to TLS-07 | Encryption of the traffic between browser and server |
+| [TLS](tls.md) | TLS-01 to TLS-08 | Encryption of the traffic between browser and server, and the certificate |
 | [Headers](headers.md) | HDR-01 to HDR-08 | Security response headers that instruct the browser |
 | [Cookies](cookies.md) | CKY-01 to CKY-03 | Protective attributes of the cookies that carry the signed-in state |
 | [Post-quantum](pqc.md) | PQC-01, PQC-02 | Key exchange prepared for quantum computers |
@@ -80,6 +80,7 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 | [TLS-05](tls.md#tls-05-certificate-validity) | Certificate validity | High | The certificate has not expired, is trusted and matches the address |
 | [TLS-06](tls.md#tls-06-certificate-key) | Certificate key | Medium | The certificate key is of a strong enough type and length |
 | [TLS-07](tls.md#tls-07-hsts) | HSTS | Medium | Instructs browsers to connect to the site over HTTPS only |
+| [TLS-08](tls.md#tls-08-ca-keys-in-the-certificate-chain) | CA keys in the certificate chain | High | The keys of the issuing certificate authority are not among those browsers will stop trusting |
 | [HDR-01](headers.md#hdr-01-content-security-policy) | Content Security Policy | Medium | Restricts where scripts on a page may come from |
 | [HDR-02](headers.md#hdr-02-mime-sniffing-protection) | MIME sniffing protection | Low | Stops browsers from guessing the type of a file |
 | [HDR-03](headers.md#hdr-03-clickjacking-protection) | Clickjacking protection | Medium | Stops other sites from putting this site's pages inside their own |

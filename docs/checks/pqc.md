@@ -18,7 +18,7 @@ Checks that the server can agree on a connection's encryption key using a classi
 
 **Example.** Information sent this year that has to be kept for a long time (contract terms, personal data and so on) is collected in encrypted form and decrypted ten years later. If the information still has to be protected in ten years, the time to reduce the risk is now, when it is sent, not when it is decrypted.
 
-**What is checked.** Whether the server supports at least one of the three hybrid groups defined in RFC 10024 (`X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`). The check covers key exchange only; the move of the digital signatures used in certificates to post-quantum algorithms is outside it. When the target is behind a CDN, the CDN's settings are measured, not the origin server's.
+**What is checked.** Whether the server supports at least one of the three hybrid groups defined in RFC 10024 (`X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`). The check covers key exchange only; the move of the digital signatures used in certificates to post-quantum algorithms is outside it (see "Post-quantum transition of certificates" below). When the target is behind a CDN, the CDN's settings are measured, not the origin server's.
 
 **Fix and impact.** Enable a hybrid group in the server configuration. The server software may need to be updated (nginx and Apache need OpenSSL 3.5 or later, and Caddy needs 2.10 or later). With a CDN or load balancer, enable it in that service's settings. A browser that does not support hybrid groups connects with a classical method, so existing visitors are not affected. On the browser side support has already begun. Firefox added it in version 132 (October 2024, desktop), Chrome announced the move to this method from version 131, and Apple states that it is supported from iOS 26 and macOS 26. Once the server enables the feature, connections with these browsers can use hybrid key exchange.
 
@@ -48,6 +48,17 @@ Checks that the server chooses the hybrid method when a browser offers classical
 
 > The server supports the key exchange method that is prepared for quantum computers, but chooses a classical method first for actual connections. Changing only the order of preference in the configuration applies the new method to connections with browsers that support it, and existing users are not affected.
 
+## Post-quantum transition of certificates
+
+PQC-01 and PQC-02 cover key exchange, and the digital signatures of certificates are not part of the verdicts or of the post-quantum readiness score. The transition of certificates has not reached production yet. The plans announced in December 2026 are as follows.
+
+- Chrome has stated that completing the post-quantum transition of the web requires post-quantum authentication through Merkle Tree Certificates (MTC). It has announced that it will support MTC and is working with certificate authorities to make them available early in 2027.
+- Google Trust Services has announced that it plans to offer an MTC test endpoint in January 2027. MTC is a way to apply post-quantum signatures such as ML-DSA to TLS certificates while reducing the size of the signatures carried in the handshake.
+- Mozilla has given the first quarter of 2027 as its target for MTC support in Firefox.
+- Ahead of that, Chrome and Firefox plan to stop trusting CA certificates with ECDSA P-256 keys from 15 March 2027. [TLS-08](tls.md#tls-08-ca-keys-in-the-certificate-chain) checks whether a site is affected. P-384 and RSA, the keys recommended in their place, are not post-quantum algorithms, so the verdict of TLS-08 is not part of the post-quantum readiness score.
+
+These are plans as announced, and the dates can change. The current version does not check MTC or certificates with post-quantum signatures.
+
 ## References
 
 - [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024): hybrid key exchange groups for TLS 1.3 (August 2026)
@@ -56,3 +67,4 @@ Checks that the server chooses the hybrid method when a browser offers classical
 - [NIST, What Is Post-Quantum Cryptography?](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography): an explanation of post-quantum cryptography and the harvest-now, decrypt-later threat for general readers
 - [KISA, post-quantum cryptography page](https://seed.kisa.or.kr/kisa/ngc/pqc.do) (in Korean): the announcement of the national master plan (July 2023). The 2035 target and the draft standard of November 2026 were confirmed from press reports, not from this page
 - Browser support: [Firefox 132 release notes](https://www.firefox.com/en-US/firefox/132.0/releasenotes/), [Google Security Blog on the change in Chrome 131](https://security.googleblog.com/2024/09/a-new-path-for-kyber-on-web.html), [Apple support document](https://support.apple.com/en-us/122756). Chrome is described from its announced plan; a notice after the release was not confirmed
+- Plans for certificates: [announcement on the Google security blog](https://blog.google/security/keeping-https-connections-safe-in-chrome/) (3 December 2026), [announcement by Google Trust Services](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults) (December 2026), [announcement by Mozilla](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c) (10 December 2026)

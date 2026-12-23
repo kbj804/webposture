@@ -17,13 +17,13 @@ webposture is an open source Python tool that checks only domains whose ownershi
 
 ```text
 $ webposture scan www.example.com
-Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 8, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
+Scan of www.example.com finished. Fail 11 (High 1, Medium 5, Low 5), pass 9, could not check 0, not applicable 1. Post-quantum readiness: 40 points (grade D).
 Report: report.md
 ```
 
 The report answers four questions.
 
-**What was found?** Each of the twenty checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the twenty rows:
+**What was found?** Each of the 21 checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the 21 rows:
 
 <!-- sample-report:begin -->
 
@@ -280,11 +280,11 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-The default scan decides twenty checks from TLS handshakes and requests for the first page only. The four exposure checks run only when asked for and send requests to a fixed list of paths beyond the first page. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
+The default scan decides 21 checks from TLS handshakes and requests for the first page only. The four exposure checks run only when asked for and send requests to a fixed list of paths beyond the first page. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |
-| TLS (7) | HTTPS redirect, protocol versions, weak cipher suites, forward secrecy, certificate validity, certificate key, HSTS |
+| TLS (8) | HTTPS redirect, protocol versions, weak cipher suites, forward secrecy, certificate validity, certificate key, HSTS, CA keys in the certificate chain |
 | Headers (8) | CSP, MIME sniffing protection, clickjacking protection, referrer policy, server banner, CORS, permissions policy, cross-origin opener policy |
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |

@@ -18,7 +18,7 @@ PQC-01과 PQC-02의 두 항목은 서버가 양자컴퓨터에 대비한 암호�
 
 **예시.** 올해 전송된 장기 보존 대상 정보(계약 내용, 개인정보 등)가 암호화된 상태로 수집되어 있다가 10년 뒤에 해독되는 경우가 이에 해당합니다. 그 정보가 10년 뒤에도 보호되어야 한다면, 위험을 줄일 수 있는 시점은 해독되는 때가 아니라 전송하는 현재입니다.
 
-**점검 범위.** RFC 10024가 정한 세 가지 하이브리드 그룹(`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) 가운데 하나 이상을 서버가 지원하는지 확인합니다. 이 항목은 키 교환만 확인하며, 인증서에 사용되는 전자서명의 양자내성 전환은 다루지 않습니다. 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 설정이 측정됩니다.
+**점검 범위.** RFC 10024가 정한 세 가지 하이브리드 그룹(`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) 가운데 하나 이상을 서버가 지원하는지 확인합니다. 이 항목은 키 교환만 확인하며, 인증서에 사용되는 전자서명의 양자내성 전환은 다루지 않습니다(아래 "인증서의 양자내성 전환" 참고). 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 설정이 측정됩니다.
 
 **조치와 영향.** 서버 설정에서 하이브리드 그룹을 켭니다. 서버 소프트웨어의 업데이트가 필요할 수 있습니다(nginx와 Apache는 OpenSSL 3.5 이상, Caddy는 2.10 이상). CDN이나 로드밸런서를 사용하면 해당 서비스의 설정에서 켭니다. 하이브리드 그룹을 지원하지 않는 브라우저는 기존 방식으로 연결하므로 기존 방문자의 접속에는 영향이 없습니다. 브라우저 쪽은 이미 지원이 시작되었습니다. Firefox는 132 버전(2024년 10월, 데스크톱)에서 지원을 추가했고, Chrome은 131 버전부터 이 방식으로 전환한다고 발표했으며, Apple은 iOS 26과 macOS 26부터 지원한다고 안내합니다. 서버가 이 기능을 켜면 이러한 브라우저와의 연결에 하이브리드 키 교환을 사용할 수 있습니다.
 
@@ -48,6 +48,17 @@ PQC-01과 PQC-02의 두 항목은 서버가 양자컴퓨터에 대비한 암호�
 
 > 해당 서버는 양자컴퓨터에 대비한 키 교환 방식을 지원하지만, 실제 연결에서는 기존 방식을 우선 선택하고 있습니다. 설정에서 우선순위만 변경하면 지원하는 브라우저와의 연결에 새 방식이 적용되며, 기존 이용자의 접속에는 영향이 없습니다.
 
+## 인증서의 양자내성 전환
+
+PQC-01과 PQC-02는 키 교환을 대상으로 하며, 인증서의 전자서명은 판정과 양자내성 준비도 점수에 반영하지 않습니다. 인증서의 전환은 아직 운영 단계에 이르지 않았기 때문입니다. 2026년 12월에 공지된 계획은 다음과 같습니다.
+
+- Chrome은 웹의 양자내성 전환을 마치려면 Merkle Tree Certificates(MTC)를 통한 양자내성 인증이 필요하다고 밝혔습니다. Chrome은 MTC를 지원할 계획이며, 2027년 초에 사용할 수 있도록 인증기관과 협력하고 있다고 공지했습니다.
+- Google Trust Services는 MTC 시험용 엔드포인트를 2027년 1월에 제공할 계획이라고 공지했습니다. MTC는 ML-DSA와 같은 양자내성 서명을 TLS 인증서에 적용하면서 핸드셰이크에 실리는 서명의 크기 부담을 줄이기 위한 방식입니다.
+- Mozilla는 Firefox의 MTC 지원 목표 시기를 2027년 1분기로 제시했습니다.
+- 그에 앞서 Chrome과 Firefox는 2027년 3월 15일부터 ECDSA P-256 키의 CA 인증서를 신뢰하지 않을 계획입니다. 이 조치의 대상인지는 [TLS-08](tls.ko.md#tls-08-인증서-체인의-ca-키)이 확인합니다. 대체 키로 권고되는 P-384와 RSA는 양자내성 방식이 아니므로, TLS-08의 판정은 양자내성 준비도 점수에 포함하지 않습니다.
+
+위 내용은 공지 시점의 계획이며 일정은 달라질 수 있습니다. 현재 버전은 MTC와 양자내성 서명 인증서를 점검하지 않습니다.
+
 ## 참고 자료
 
 - [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024): TLS 1.3의 하이브리드 키 교환 그룹(2026년 8월)
@@ -56,3 +67,4 @@ PQC-01과 PQC-02의 두 항목은 서버가 양자컴퓨터에 대비한 암호�
 - [NIST, What Is Post-Quantum Cryptography?](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography): 양자내성암호와 수집 후 해독 위협에 대한 일반 독자용 설명
 - [KISA 암호이용활성화: 양자내성암호](https://seed.kisa.or.kr/kisa/ngc/pqc.do): 범국가 양자내성암호 전환 마스터플랜의 공표(2023년 7월). 2035년 전환 목표와 2026년 11월의 기준 초안은 이 페이지가 아니라 언론 보도로 확인했습니다
 - 브라우저의 지원: [Firefox 132 릴리스 노트](https://www.firefox.com/en-US/firefox/132.0/releasenotes/), [Google 보안 블로그의 Chrome 131 전환 발표](https://security.googleblog.com/2024/09/a-new-path-for-kyber-on-web.html), [Apple 지원 문서](https://support.apple.com/en-us/122756). Chrome은 발표한 계획을 기준으로 기재했으며 출시 이후의 공지는 확인하지 못했습니다
+- 인증서의 전환 계획: [Google 보안 블로그의 공지](https://blog.google/security/keeping-https-connections-safe-in-chrome/)(2026년 12월 3일), [Google Trust Services의 공지](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults)(2026년 12월), [Mozilla의 공지](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c)(2026년 12월 10일)

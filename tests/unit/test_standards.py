@@ -13,12 +13,12 @@ def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_24_checks_in_five_families() -> None:
+def test_there_are_25_checks_in_five_families() -> None:
     checks = load_checks()
-    assert len(checks) == 24
+    assert len(checks) == 25
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
-        "TLS": 7,
+        "TLS": 8,
         "HDR": 8,
         "CKY": 3,
         "PQC": 2,
@@ -59,7 +59,7 @@ def test_get_check_is_case_insensitive() -> None:
 def test_timeline_has_a_reference_date() -> None:
     timeline = _data("pqc_timeline.yaml")
     assert timeline["as_of"]
-    assert len(timeline["milestones"]) == 5
+    assert len(timeline["milestones"]) == 6
     for milestone in timeline["milestones"]:
         # Every line says how it was checked, so a reader knows what to re-check.
         assert milestone["basis"] in {"원문", "보도"}

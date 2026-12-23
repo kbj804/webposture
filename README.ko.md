@@ -17,13 +17,13 @@ webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이�
 
 ```text
 $ webposture scan www.example.com
-www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 8개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
+www.example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 9개, 점검 불가 0개, 해당 없음 1개. 양자내성 준비도: 40점 (D 등급).
 리포트: report.md
 ```
 
 리포트는 다음 네 가지 질문에 답합니다.
 
-**무엇이 발견되었는가.** 점검 항목 20개 각각에 대해 판정, 관측한 값, 대응하는 KISA·ISMS-P 항목을 제시합니다. 다음은 20개 행 가운데 4개입니다.
+**무엇이 발견되었는가.** 점검 항목 21개 각각에 대해 판정, 관측한 값, 대응하는 KISA·ISMS-P 항목을 제시합니다. 다음은 21개 행 가운데 4개입니다.
 
 <!-- sample-report:begin -->
 
@@ -280,11 +280,11 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 ## 점검 항목
 
-기본 점검은 20개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 노출 점검 4개 항목은 요청한 경우에만 실행하며, 첫 페이지 밖의 정해진 경로에 요청을 보냅니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.
+기본 점검은 21개 항목을 TLS 핸드셰이크와 첫 페이지 요청만으로 판정합니다. 노출 점검 4개 항목은 요청한 경우에만 실행하며, 첫 페이지 밖의 정해진 경로에 요청을 보냅니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.
 
 | 분류 | 항목 |
 | --- | --- |
-| TLS (7) | HTTPS 강제, 프로토콜 버전, 약한 암호 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS |
+| TLS (8) | HTTPS 강제, 프로토콜 버전, 약한 암호 스위트, 전방향 안전성, 인증서 유효성, 인증서 키, HSTS, 인증서 체인의 CA 키 |
 | 헤더 (8) | CSP, MIME 스니핑 방지, 클릭재킹 방지, 리퍼러 정책, 서버 정보 노출, CORS, 브라우저 기능 권한 정책, 교차 출처 창 분리 |
 | 쿠키 (3) | Secure, HttpOnly, SameSite |
 | 양자내성 (2) | 하이브리드 ML-KEM 키 교환 지원, 하이브리드 우선 선택 |

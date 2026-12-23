@@ -2,7 +2,7 @@ English | [한국어](tls.ko.md)
 
 # Check guide: TLS
 
-The seven checks TLS-01 to TLS-07 look at whether the traffic between a visitor's browser and the server is properly encrypted. When the target is behind a CDN, the CDN's TLS settings are measured, not the origin server's. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
+The eight checks TLS-01 to TLS-08 look at whether the traffic between a visitor's browser and the server is properly encrypted, and whether browsers will go on trusting the server's certificate. When the target is behind a CDN, the CDN's TLS settings are measured, not the origin server's. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
 
 ## TLS-01 HTTPS redirect
 
@@ -158,6 +158,28 @@ A setting that tells the browser to connect to this site over HTTPS only from no
 
 > The site does not apply the setting that instructs browsers to connect over HTTPS only (HSTS), or applies it for less than six months. Without it, a visitor's first HTTP request can be intercepted and steered to an unencrypted connection. The setting should be applied; because it is hard to undo for a period once applied, HTTPS support on the subdomains should be confirmed first.
 
+## TLS-08 CA keys in the certificate chain
+
+Checks whether a certificate of the certificate authority (CA) that issued the server certificate has a key of the kind that the major browsers have announced they will stop trusting.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| High | No CA certificate in the certificate chain has an ECDSA P-256 key. | None | 2.7.1 |
+
+**Concept.** A server certificate is signed by an intermediate certificate of the certificate authority, and the intermediate certificate is signed in turn by a root certificate. This sequence is the chain, and each certificate in it has a key that it signs with. ECDSA P-256 is a signature scheme on the elliptic curve P-256 (secp256r1) and has been widely used for the intermediate certificates of certificate authorities. This check looks at the keys of the certificate authority, which is not the same thing as the key of the server certificate itself (TLS-06).
+
+**Why it matters.** In December 2026 the Chrome Root Program announced that from 00:00 UTC on 15 March 2027 it will not trust a certificate whose chain to a root in the Chrome Root Store contains a CA certificate (root, subordinate CA or cross-certificate) with an ECDSA P-256 key. This applies whenever the certificate was issued and whenever it expires, enforcement is expected in Chrome 164 and later, and after that date visitors to such a site see a full-page warning. Mozilla announced that Firefox will stop trusting root and intermediate certificates with P-256 keys from the same date. Chrome gives the growing urgency of the move to post-quantum cryptography as the reason. By the count of the Chrome Root Program, about 25% of the unexpired TLS certificates trusted by Chrome had been issued by such CAs at the time of the announcement.
+
+**Example.** A site that renews 90-day certificates automatically receives a certificate from an intermediate certificate with a P-256 key in late December 2026. That certificate is still within its validity period on 15 March 2027, but from that day visitors using Chrome and Firefox see a warning page. Nothing has changed in the server configuration or the certificate, so the cause is hard for the operator to find.
+
+**What is checked.** On a TLS connection whose certificate verified, the key types of the CA certificates (intermediate and root) on the verified path from the server certificate to a root in the trust list. The key of the server certificate is outside the announced action and is not looked at. The trust list is the Mozilla root list, which can differ from the Chrome Root Store, and the path a browser builds can differ from the path this check saw. When certificate verification fails (TLS-05 fails) there is no path to look at, and the verdict is "could not check". Before 15 March 2027, when browsers still connect without a problem, the verdict is nevertheless a fail if such a key is present. When the target is behind a CDN, the chain of the certificate the CDN presents is measured.
+
+**Fix and impact.** This cannot be fixed in the server configuration. The chain is decided by the certificate authority that issues the certificate, so ask the certificate authority, or the hosting or CDN provider, when issuance moves to another chain, and replace the certificate with one issued from the new chain before that date. The Chrome Root Program recommends P-384, or RSA of at least 3072 bits, for new CA keys. Certificate authorities are announcing their plans as well. Google Trust Services, for example, has announced that it will revoke all its intermediate certificates with P-256 keys by 15 March 2027 and deploy new intermediate certificates with keys of P-384 or higher. A site with automatic renewal gets the new chain on a renewal after the certificate authority has made the change, so check this item again after renewing. Replacing the certificate normally has no effect on the service. A client that pins a particular intermediate certificate, however, can fail to connect after the replacement.
+
+**Wording for a report.**
+
+> The server's certificate was issued through a certificate authority certificate that uses an ECDSA P-256 key. Chrome and Firefox have announced that from 15 March 2027 they will not trust certificates with such a chain, and after that date visitors will see a warning page. The certificate should be replaced before then with one issued from another chain, in consultation with the certificate authority or the hosting provider.
+
 ## References
 
 - KISA, "2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure" (in Korean): items WEB-20 (Enable SSL/TLS), WEB-21 (HTTP redirection) and SN (Plaintext data transmission)
@@ -168,3 +190,4 @@ A setting that tells the browser to connect to this site over HTTPS only from no
 - [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797): HTTP Strict Transport Security, and the [requirements of the HSTS preload list](https://hstspreload.org/)
 - [CA/Browser Forum Baseline Requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/): requirements for certificate keys and the schedule of maximum validity
 - End of browser support for TLS 1.0 and 1.1: [Firefox 78 release notes](https://www.firefox.com/en-US/firefox/78.0/releasenotes/), [Microsoft Edge schedule notice](https://blogs.windows.com/msedgedev/2020/03/31/tls-1-0-tls-1-1-schedule-update-edge-ie11/), [Chrome 84 removals](https://developer.chrome.com/blog/chrome-84-deps-rems/)
+- Distrust of ECDSA P-256 CA keys: [announcement on the Google security blog](https://blog.google/security/keeping-https-connections-safe-in-chrome/) (3 December 2026, updated 11 December), [announcement by the Chrome Root Program](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o) (4 December 2026), [announcement by Mozilla](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c) (10 December 2026), [transition plan of Google Trust Services](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults) (December 2026)

@@ -10,13 +10,17 @@ from __future__ import annotations
 import socket
 import ssl
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from conftest import verified_target
+from cryptography.hazmat.primitives.asymmetric import ec
 from test_tls_wire import extension, parse_client_hello, server_hello
 from tls_servers import HOST, Authority, GroupServer, ThreadServer, server_context
 
+from webposture.checks.tls import check_chain_ca_keys
+from webposture.models import Status
 from webposture.ownership.store import DomainStore
 from webposture.probes import run_probe
 from webposture.probes.limits import RequestBudget
@@ -488,6 +492,41 @@ def test_valid_certificate(store: DomainStore, serve, authority: Authority, cert
     assert observed.issuer == "webposture test CA"
     assert observed.lifetime_days == 91
     assert len(observed.requests) == 1  # no second handshake when the first one verified
+    # The path that verified: no intermediate here, only the root the client trusts.
+    assert observed.chain is not None
+    assert [(ca.subject, ca.curve, ca.root) for ca in observed.chain] == [
+        ("webposture test CA", "secp256r1", True)
+    ]
+
+
+def test_chain_lists_the_intermediate_and_the_root(store: DomainStore, serve, certs: Path) -> None:
+    """The CA keys come from the verified path, in the order the certificates sign."""
+    root = Authority.create("lab root P-384", curve=ec.SECP384R1())
+    issuing = Authority.create("lab issuing P-256", parent=root)
+    server = serve(server_context(issuing.issue(certs / "chain")))
+    observed = cert(store, server, issuing)
+
+    assert observed.verified is True and observed.issuer == "lab issuing P-256"
+    assert observed.chain is not None
+    assert [(ca.subject, ca.key_type, ca.key_bits, ca.curve, ca.root) for ca in observed.chain] == [
+        ("lab issuing P-256", "ECDSA", 256, "secp256r1", False),
+        ("lab root P-384", "ECDSA", 384, "secp384r1", True),
+    ]
+    assert len(observed.requests) == 1  # read from the verifying handshake itself
+
+    finding = check_chain_ca_keys(observed, datetime(2027, 1, 4, tzinfo=UTC))
+    assert finding.status is Status.FAIL
+    assert finding.observed["p256_ca"] == ["lab issuing P-256"]
+
+
+def test_chain_without_a_p256_ca_passes(store: DomainStore, serve, certs: Path) -> None:
+    root = Authority.create("lab root P-384", curve=ec.SECP384R1())
+    issuing = Authority.create("lab issuing P-384", curve=ec.SECP384R1(), parent=root)
+    server = serve(server_context(issuing.issue(certs / "p384")))
+    observed = cert(store, server, issuing)
+    # The server key is P-256. Only the CA keys decide this check.
+    assert observed.curve == "secp256r1"
+    assert check_chain_ca_keys(observed, datetime(2027, 1, 4, tzinfo=UTC)).status is Status.PASS
 
 
 def test_rsa_certificate(store: DomainStore, serve, authority: Authority, certs: Path) -> None:
@@ -505,6 +544,7 @@ def test_expired_certificate(store: DomainStore, serve, authority: Authority, ce
     assert observed.verify_reason == "인증서가 만료되었습니다"
     # The refused certificate is still read, so the report can describe it.
     assert observed.key_type == "ECDSA" and observed.not_after is not None
+    assert observed.chain is None  # no path was verified, so there is none to describe
     assert len(observed.requests) == 2
 
 

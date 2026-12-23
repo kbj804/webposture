@@ -4,6 +4,7 @@ Two ordinary TLS handshakes at most, both to an address the ownership gate check
 
 1. A verifying handshake, the way a browser would do it. Success means the chain leads to
    a trusted root, the certificate is inside its validity period and it names the host.
+   The CA certificates of the path that was verified are read from the same handshake.
 2. Only if that fails: a handshake that verifies nothing, to read the certificate that
    was refused. Nothing is sent over it.
 
@@ -88,6 +89,19 @@ def reading_context() -> ssl.SSLContext:
     return context
 
 
+class ChainCertificate(BaseModel):
+    """One CA certificate on the path from the server certificate to the trusted root."""
+
+    subject: str
+    key_type: str | None = None
+    """Same names as :attr:`CertObservation.key_type`."""
+
+    key_bits: int | None = None
+    curve: str | None = None
+    root: bool = False
+    """The trusted root that ends the path. It comes from the trust store, not the server."""
+
+
 class CertObservation(BaseModel):
     host: str
     address: str | None = None
@@ -114,6 +128,11 @@ class CertObservation(BaseModel):
     key_bits: int | None = None
     curve: str | None = None
     signature_algorithm: str | None = None
+    chain: list[ChainCertificate] | None = None
+    """CA certificates of the path the verifying handshake accepted: the intermediates in
+    the order they sign, then the root. ``None``: no path was read, because verification
+    failed or this Python version cannot report the path."""
+
     requests: list[RequestRecord] = Field(default_factory=list)
 
     @property
@@ -141,6 +160,69 @@ def _is_dsa(key: object) -> bool:
         return isinstance(key, dsa.DSAPublicKey)
 
 
+def describe_key(certificate: x509.Certificate) -> tuple[str, int | None, str | None]:
+    """Key type, size in bits and curve name of the public key in ``certificate``."""
+    try:
+        key = certificate.public_key()
+    except Exception:
+        # A key type this version of ``cryptography`` cannot load (ML-DSA, SM2, GOST ...).
+        # Catch broadly: the library raises its own UnsupportedAlgorithm here, not ValueError.
+        return "other", None, None
+    if isinstance(key, rsa.RSAPublicKey):
+        return "RSA", key.key_size, None
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        return "ECDSA", key.curve.key_size, key.curve.name
+    if isinstance(key, ed25519.Ed25519PublicKey):
+        return "Ed25519", 256, None
+    if isinstance(key, ed448.Ed448PublicKey):
+        return "Ed448", 456, None
+    if _is_dsa(key):
+        return "DSA", key.key_size, None  # type: ignore[union-attr]
+    return "other", None, None
+
+
+def verified_path(tls: ssl.SSLSocket) -> list[x509.Certificate] | None:
+    """The certificates of the path this handshake verified, server certificate first.
+
+    ``SSLSocket.get_verified_chain`` is public from Python 3.13. Python 3.11 and 3.12 have
+    the same method on the internal object only. ``None`` when neither gives an answer;
+    the check that needs the path then says it could not check.
+    """
+    getter = getattr(tls, "get_verified_chain", None)
+    if getter is None:
+        getter = getattr(getattr(tls, "_sslobj", None), "get_verified_chain", None)
+    if getter is None:
+        return None
+    try:
+        path = []
+        for item in getter() or []:
+            if isinstance(item, bytes):
+                path.append(x509.load_der_x509_certificate(item))
+            else:
+                path.append(x509.load_pem_x509_certificate(item.public_bytes().encode("ascii")))
+    except Exception:
+        # An internal method may change, and a server may send anything as a certificate.
+        return None
+    return path or None
+
+
+def describe_chain(path: list[x509.Certificate]) -> list[ChainCertificate]:
+    """The CA certificates of ``path``: everything after the server certificate."""
+    described = []
+    for position, certificate in enumerate(path[1:], start=1):
+        key_type, key_bits, curve = describe_key(certificate)
+        described.append(
+            ChainCertificate(
+                subject=_common_name(certificate.subject),
+                key_type=key_type,
+                key_bits=key_bits,
+                curve=curve,
+                root=position == len(path) - 1 and certificate.subject == certificate.issuer,
+            )
+        )
+    return described
+
+
 def describe_certificate(der: bytes, observed: CertObservation) -> None:
     """Fill the certificate fields of ``observed`` from a DER certificate."""
     certificate = x509.load_der_x509_certificate(der)
@@ -154,25 +236,7 @@ def describe_certificate(der: bytes, observed: CertObservation) -> None:
     except x509.ExtensionNotFound:
         observed.names = []
 
-    try:
-        key = certificate.public_key()
-    except Exception:
-        # A key type this version of ``cryptography`` cannot load (ML-DSA, SM2, GOST ...).
-        # Catch broadly: the library raises its own UnsupportedAlgorithm here, not ValueError.
-        key = None
-    if isinstance(key, rsa.RSAPublicKey):
-        observed.key_type, observed.key_bits = "RSA", key.key_size
-    elif isinstance(key, ec.EllipticCurvePublicKey):
-        observed.key_type, observed.key_bits = "ECDSA", key.curve.key_size
-        observed.curve = key.curve.name
-    elif isinstance(key, ed25519.Ed25519PublicKey):
-        observed.key_type, observed.key_bits = "Ed25519", 256
-    elif isinstance(key, ed448.Ed448PublicKey):
-        observed.key_type, observed.key_bits = "Ed448", 456
-    elif _is_dsa(key):
-        observed.key_type, observed.key_bits = "DSA", key.key_size  # type: ignore[union-attr]
-    else:
-        observed.key_type = "other"
+    observed.key_type, observed.key_bits, observed.curve = describe_key(certificate)
 
     algorithm = certificate.signature_algorithm_oid
     observed.signature_algorithm = getattr(algorithm, "_name", None) or algorithm.dotted_string
@@ -264,6 +328,8 @@ class TlsCertProbe:
                     label,
                     tr(f"성공 ({tls.version()})", f"success ({tls.version()})"),
                 )
+                path = verified_path(tls)
+                observed.chain = describe_chain(path) if path is not None else None
                 return tls.getpeercert(binary_form=True)
         except ssl.SSLCertVerificationError as exc:
             observed.verified = False

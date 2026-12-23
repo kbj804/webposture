@@ -46,19 +46,34 @@ def _name(common_name: str) -> x509.Name:
 
 @dataclass
 class Authority:
-    """A throwaway certificate authority."""
+    """A throwaway certificate authority: a root, or an intermediate below ``parent``."""
 
     key: ec.EllipticCurvePrivateKey
     certificate: x509.Certificate
+    parent: Authority | None = None
 
     @classmethod
-    def create(cls, common_name: str = "webposture test CA") -> Authority:
-        key = ec.generate_private_key(ec.SECP256R1())
+    def create(
+        cls,
+        common_name: str = "webposture test CA",
+        *,
+        curve: ec.EllipticCurve | None = None,
+        parent: Authority | None = None,
+    ) -> Authority:
+        """A root with a P-256 key, unless ``curve`` or ``parent`` say otherwise."""
+        key = ec.generate_private_key(curve or ec.SECP256R1())
         now = datetime.now(UTC)
+        issuer = parent.certificate.subject if parent is not None else _name(common_name)
+        builder = x509.CertificateBuilder()
+        if parent is not None:
+            # Python 3.13 verifies strictly, and a strict path needs this on every non-root.
+            builder = builder.add_extension(
+                x509.AuthorityKeyIdentifier.from_issuer_public_key(parent.key.public_key()),
+                critical=False,
+            )
         certificate = (
-            x509.CertificateBuilder()
-            .subject_name(_name(common_name))
-            .issuer_name(_name(common_name))
+            builder.subject_name(_name(common_name))
+            .issuer_name(issuer)
             .public_key(key.public_key())
             .serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(days=1))
@@ -81,9 +96,16 @@ class Authority:
             .add_extension(
                 x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
             )
-            .sign(key, hashes.SHA256())
+            .sign(parent.key if parent is not None else key, hashes.SHA256())
         )
-        return cls(key, certificate)
+        return cls(key, certificate, parent)
+
+    def _lineage(self) -> list[Authority]:
+        """This authority and the ones above it, the root last."""
+        lineage = [self]
+        while lineage[-1].parent is not None:
+            lineage.append(lineage[-1].parent)
+        return lineage
 
     def issue(
         self,
@@ -128,7 +150,11 @@ class Authority:
         stem = f"{host}-{key}-{days_after}"
         cert_path = directory / f"{stem}.pem"
         key_path = directory / f"{stem}.key"
-        cert_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+        # A server sends its certificate and the intermediates, not the root.
+        served = [certificate, *(above.certificate for above in self._lineage()[:-1])]
+        cert_path.write_bytes(
+            b"".join(item.public_bytes(serialization.Encoding.PEM) for item in served)
+        )
         key_path.write_bytes(
             private.private_bytes(
                 serialization.Encoding.PEM,
@@ -139,10 +165,11 @@ class Authority:
         return cert_path, key_path
 
     def client_context(self) -> ssl.SSLContext:
-        """A verifying client context that trusts only this authority."""
+        """A verifying client context that trusts only the root of this authority."""
+        root = self._lineage()[-1]
         context = ssl.create_default_context(cafile=None)
         context.load_verify_locations(
-            cadata=self.certificate.public_bytes(serialization.Encoding.PEM).decode()
+            cadata=root.certificate.public_bytes(serialization.Encoding.PEM).decode()
         )
         return context
 
