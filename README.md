@@ -17,13 +17,13 @@ webposture is an open source Python tool that checks only domains whose ownershi
 
 ```text
 $ webposture scan www.example.com
-Scan of www.example.com finished. Fail 13 (High 1, Medium 5, Low 7), pass 9, could not check 0, not applicable 2. Post-quantum readiness: 40 points (grade D).
+Scan of www.example.com finished. Fail 13 (High 1, Medium 5, Low 7), pass 10, could not check 0, not applicable 2. Post-quantum readiness: 40 points (grade D).
 Report: report.md
 ```
 
 The report answers four questions.
 
-**What was found?** Each of the 24 checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the 24 rows:
+**What was found?** Each of the 25 checks gets a verdict, the observed value, and the KISA and ISMS-P items it maps to. Four of the 25 rows:
 
 <!-- sample-report:begin -->
 
@@ -118,7 +118,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 webposture does not do the following.
 
 - It does not scan unverified domains. There is no option to skip verification.
-- It does not run offensive tests. It sends no SQL injection or XSS payloads, makes no login attempts, and does no path brute forcing or port scanning. Requests for paths beyond the first page are sent only when the exposure checks are asked for, and only to a fixed list of 25 paths that the documentation publishes. Zone transfer requests to the name servers of the domain are sent under the same condition only, once per name server.
+- It does not run offensive tests. It sends no SQL injection or XSS payloads, makes no login attempts, and does no path brute forcing or port scanning. Requests for paths beyond the first page are sent only when the exposure checks are asked for, and only to a fixed list of 25 paths that the documentation publishes. Under the same condition two OPTIONS requests and one TRACE request are sent; a request that changes what is stored on the server, such as PUT or DELETE, is never sent. Zone transfer requests to the name servers of the domain are sent under the same condition only, once per name server.
 - It does not build rankings of other people's sites.
 - It does not replace a certification audit. The report is self-assessment material.
 
@@ -183,7 +183,7 @@ During a scan the following rules apply.
 
 ### Exposure checks
 
-`webposture scan example.com --exposure` goes on, after the checks above, to see whether files and pages that should not be visible from outside can be opened. It sends requests to paths the site did not link to, so a firewall or a security operations team may record them as probing for vulnerabilities. For that reason they are not part of the default scan, and the report of a scan without the option lists the four checks, and the zone transfer check below, as not run.
+`webposture scan example.com --exposure` goes on, after the checks above, to see whether files and pages that should not be visible from outside can be opened, whether the error page shows details of the server, and whether WebDAV and the TRACE method are enabled. It sends requests to paths the site did not link to, and three requests with the OPTIONS and TRACE methods, so a firewall or a security operations team may record them as probing for vulnerabilities. For that reason they are not part of the default scan, and the report of a scan without the option lists the eight checks, and the zone transfer check below, as not run.
 
 | ID | Check | What it looks at |
 | --- | --- | --- |
@@ -191,8 +191,12 @@ During a scan the following rules apply.
 | EXP-02 | Repository and environment files | Whether `/.git/HEAD`, `/.svn/wc.db`, `/.env` and `/.DS_Store` can be downloaded from outside |
 | EXP-03 | Default and status pages | Whether the Apache status and information pages and manual, phpinfo, and the Tomcat documentation and examples are shown |
 | EXP-04 | Administrator pages | Whether a login form or an authentication prompt answers on 8 administrator paths that are easy to guess |
+| EXP-05 | Default error page | Whether an address that does not exist is answered with the error page built into the server software |
+| EXP-06 | Information in error pages | Whether that error page shows a server version, a file path or a stack trace |
+| EXP-07 | WebDAV enabled | Whether an answer to OPTIONS announces WebDAV |
+| EXP-08 | Unneeded HTTP methods | Whether the server sends a TRACE request back |
 
-One request goes to each of 25 fixed paths and to one path used for comparison, and with one same-host redirect followed for an administrator path the total never exceeds 40. No word list is tried, no file names are guessed, no links are followed, and no login is attempted. The checks stop when the server answers 429 or does not answer three times in a row, and a check that could not be completed gets the verdict "could not check". A pass means nothing was found on those paths. It does not mean that no other path has the same problem. Every path requested, and how the verdicts are reached, is set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
+One GET request goes to each of 25 fixed paths and to one path that cannot exist, which is used for comparison and read as the error page of the site. Two OPTIONS requests and one TRACE request follow. With one same-host redirect followed for an administrator path the total never exceeds 40. No word list is tried, no file names are guessed, no links are followed, no login is attempted, and no method that writes (PUT, DELETE and the like) is sent. The checks stop when the server answers 429 or does not answer three times in a row, and a check that could not be completed gets the verdict "could not check". A pass means nothing was found on those paths. It does not mean that no other path has the same problem. Every path requested, and how the verdicts are reached, is set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
 The same option also runs the zone transfer check (DNS-04). Each name server of the verified domain, at most 8 of them, is contacted on TCP port 53 and asked once for a transfer (AXFR) of that domain's zone, to see whether the request is refused. The only zone asked for is the domain whose ownership was verified, and a name server whose address is not public is not contacted. Only the header of the answer (response code and number of records) is read; even when a transfer is allowed, the records of the zone are not read or stored. Name servers are often run by a DNS provider, which is why the check is not part of the default scan. How the request is made and how the verdict is reached is set out in the [check guide: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.md#dns-04-dns-zone-transfer-restriction).
 
@@ -284,19 +288,19 @@ The server offers six tools: `list_domains`, `start_verification`, `check_verifi
 
 ## Checks
 
-The default scan has 24 checks. Twenty-one are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The four exposure checks and the zone transfer check run only when asked for and send requests to a fixed list of paths beyond the first page and to the name servers of the domain. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
+The default scan has 25 checks. Twenty-two are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The eight exposure checks and the zone transfer check run only when asked for and send requests to a fixed list of paths beyond the first page, with the OPTIONS and TRACE methods, and to the name servers of the domain. TLS-09 and EXP-05 to EXP-08 were added after 0.4.0 and are not in a release on PyPI yet. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
 
 | Family | Checks |
 | --- | --- |
-| TLS (8) | HTTPS redirect, protocol versions, weak cipher suites, forward secrecy, certificate validity, certificate key, HSTS, CA keys in the certificate chain |
+| TLS (9) | HTTPS redirect, protocol versions, weak cipher suites, forward secrecy, certificate validity, certificate key, HSTS, CA keys in the certificate chain, TLS enabled |
 | Headers (8) | CSP, MIME sniffing protection, clickjacking protection, referrer policy, server banner, CORS, permissions policy, cross-origin opener policy |
 | Cookies (3) | Secure, HttpOnly, SameSite |
 | Post-quantum (2) | Hybrid ML-KEM key exchange supported, hybrid preferred |
 | DNS (3) | CAA records, DNSSEC signing, DNSSEC algorithms |
 | DNS (1, on request) | Zone transfer restriction |
-| Exposure (4, on request) | Directory listing, repository and environment files, default and status pages, administrator pages |
+| Exposure (8, on request) | Directory listing, repository and environment files, default and status pages, administrator pages, default error page, information in error pages, WebDAV enabled, unneeded HTTP methods |
 
-The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection) and web application (DI directory indexing, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure). Of these, WEB-04, WEB-07, WEB-13, DI and AE are covered only when the exposure checks are run. The guide has no item that corresponds to DNS-01 to DNS-03, which are judged on the basis of internet standards (RFC 8659, RFC 9904, RFC 9905). The zone transfer check (DNS-04) maps to two items outside the web chapters, the DNS zone transfer settings of U-50 (Unix server) and W-25 (Windows server); these two items were read in a public copy of the guide's PDF. The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
+The KISA item codes were confirmed in the text of KISA's 2026 detailed guide to technical vulnerability analysis and assessment for critical information infrastructure, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The codes come from two chapters of the guide: web service (WEB-04 directory listing, WEB-07 unnecessary files, WEB-13 exposure of configuration files, WEB-16 server information in response headers, WEB-18 WebDAV, WEB-20 SSL/TLS enabled, WEB-21 HTTP redirection, WEB-22 error page management) and web application (DI directory indexing, EP error pages, IL information leakage, XS cross-site scripting, CF cross-site request forgery, SN plaintext transmission, CC cookie tampering, AE administrator page exposure, WM unnecessary methods). Of these, WEB-04, WEB-07, WEB-13, WEB-18, WEB-22, DI, EP, AE and WM are covered only when the exposure checks are run. The two chapters have 47 items. Thirteen of them are judged by a check from outside, within the limits each check states. The other 34 need a look inside the server (19 items) or an active test (15 items), which this tool does not do; the HTML report lists each of them with the gist of the guide's criterion, the way it is confirmed and what to look at. The guide has no item that corresponds to DNS-01 to DNS-03, which are judged on the basis of internet standards (RFC 8659, RFC 9904, RFC 9905). The zone transfer check (DNS-04) maps to two items outside the web chapters, the DNS zone transfer settings of U-50 (Unix server) and W-25 (Windows server); these two items were read in a public copy of the guide's PDF. The mapping between checks and those items is webposture's reading. A check that tests an item's own criterion carries the code alone, and a setting that only reduces the same risk is marked "related". The mapping does not replace an auditor's judgment.
 
 ## Post-quantum readiness score
 
@@ -331,6 +335,8 @@ Not verified or not supported as of v0.4:
 - A comparison with testssl.sh has not been done. Probe results were compared with `openssl s_client` from OpenSSL 3.5.5 ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
 - The header and cookie checks look at the first page only. Cookies set after a login and headers on other paths are not seen.
 - The exposure checks look at 25 fixed paths only. Other directories the site actually uses, backup files under other names, and administrator pages at other addresses and ports are not seen. EXP-04 cannot tell whether access restrictions or a second authentication factor apply.
+- EXP-05 and EXP-06 look at the page for one address that does not exist. The pages for other error codes, and the pages shown when wrong input causes a server error, are not seen. EXP-07 cannot see a WebDAV setting that does not show in an answer to OPTIONS, such as `dav_methods` in nginx, and EXP-08 does not send PUT or DELETE, so whether those methods work is not checked.
+- The error pages and the answers to OPTIONS and TRACE were confirmed on nginx 1.24, Apache 2.4.58, Caddy 2.6.2 and the built-in server of Python 3.13 on a local machine. The marks of the Tomcat and IIS error pages were not confirmed on a running server.
 - The marks the exposure checks judge by were confirmed against the real output and the distributed files of nginx 1.24, Apache 2.4.58, Caddy 2.6.2, PHP 8.3 and Tomcat 10.1, and the checks were run against nginx, Apache and Caddy servers on a local machine (`tests/lab`). The listing pages of IIS, lighttpd and later versions of Caddy were not confirmed on real servers, and the exposure checks have not yet been run against a service in operation.
 - The DNS checks are judged from the answers of two public resolvers (Cloudflare, Google). The authorities named in the CAA records are not compared with the authority that issued the certificate the server uses. Mail records (SPF, DMARC and the like) are not checked.
 - The zone transfer check (DNS-04) is the view from the address the scan ran on. The list of hosts allowed to transfer, and servers that are not in the list of name servers, cannot be checked, and on a network that blocks outbound connections to TCP port 53 the verdict is "could not check". It was tested with in-memory name servers and a local TCP server, and has not yet been run against real name servers.

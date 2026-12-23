@@ -243,13 +243,35 @@ def test_guide_data_is_complete() -> None:
     # The guide rates every web application item "high".
     assert {data["importance"][code] for code in areas["web_application"]["codes"]} == {"high"}
     assert (data["importance"]["WEB-16"], data["importance"]["WEB-20"]) == ("medium", "high")
-    # Every item a check points at is described, and nothing else is.
+    # Every item of the guide is described: where it starts, what the guide asks, and how
+    # it is confirmed. An item a check points at also says how far that check goes.
     used = {
         code for spec in load_checks().values() for code in (*spec.kisa_web, *spec.kisa_web_related)
     }
-    assert set(data["details"]) == used
+    assert set(data["details"]) == set(data["items"])
+    assert used <= set(data["details"])
+    assert set(data["methods"]) == {"outside", "active", "account", "inside"}
     for code, detail in data["details"].items():
-        assert detail["page"] > 0 and detail["criterion"] and detail["scope"], code
+        assert detail["page"] > 0 and detail["criterion"], code
+        assert bool(detail.get("scope")) == (code in used), code
+        if code in codes:
+            assert detail["method"] in data["methods"], code
+            assert detail["how"], code
+    # A check judges an item from outside exactly when the item is sorted as "outside".
+    judged = {code for spec in load_checks().values() for code in spec.kisa_web}
+    outside = {code for code in codes if data["details"][code]["method"] == "outside"}
+    assert outside == judged & set(codes)
+    assert len(outside) == 13
+    sorted_as = [data["details"][code]["method"] for code in codes]
+    assert {name: sorted_as.count(name) for name in data["methods"]} == {
+        "outside": 13,
+        "active": 5,
+        "account": 10,
+        "inside": 19,
+    }
+    # The pages follow the guide: chapter 3 runs from 274, chapter 10 from 679.
+    pages = [data["details"][code]["page"] for code in codes]
+    assert pages == sorted(pages) and (pages[0], pages[26]) == (274, 679)
 
 
 def test_kisa_rows_follow_the_guide_and_judge_by_direct_checks(store: DomainStore) -> None:
@@ -261,15 +283,19 @@ def test_kisa_rows_follow_the_guide_and_judge_by_direct_checks(store: DomainStor
     assert [finding.id for finding in rows["WEB-16"].direct] == ["HDR-05"]
     assert rows["WEB-16"].verdict.code == "fail"
     assert (rows["WEB-16"].importance, rows["WEB-16"].page) == ("중", 316)
-    # No check judges "SSL/TLS enabled" directly, so the item gets no verdict of its own.
-    assert rows["WEB-20"].direct == ()
+    # "SSL/TLS enabled" is judged by TLS-09 alone. How well TLS is set up is only related.
+    assert [finding.id for finding in rows["WEB-20"].direct] == ["TLS-09"]
     assert [finding.id for finding in rows["WEB-20"].related] == [
         "TLS-02",
         "TLS-03",
         "TLS-04",
         "TLS-05",
     ]
-    assert rows["WEB-20"].verdict.code == "none"
+    assert rows["WEB-20"].verdict.code == "pass"
+    # An item with a verdict needs no "how to confirm"; one that is only related gets it.
+    assert rows["WEB-20"].how is None and rows["WEB-21"].how is None
+    assert rows["XS"].direct == () and rows["XS"].how is not None
+    assert "취약점 진단" in rows["XS"].how
     assert rows["SN"].area == "Web Application(웹)" and rows["SN"].importance == "상"
 
     good = {row.code: row for row in kisa_rows(scan(store, good_site))}
@@ -294,8 +320,20 @@ def test_coverage_names_what_the_scan_does_not_judge(store: DomainStore) -> None
     )
     assert len(service.uncovered) == 23
     assert (application.total, application.covered) == (21, ("IL", "XS", "CF", "SN", "CC"))
-    assert ("SI", "SQL 인젝션", "상") in application.uncovered
+    by_code = {item.code: item for item in application.uncovered}
+    injection = by_code["SI"]
+    assert (injection.name, injection.importance, injection.page) == ("SQL 인젝션", "상", 693)
+    assert injection.method == "능동 시험(입력값 조작)"
+    assert injection.criterion and injection.how and "SQL" in injection.how
+    assert by_code["IN"].method == "능동 시험(계정 필요)"
+    assert {item.code: item.method for item in service.uncovered}["WEB-09"] == "서버 내부 확인"
+    # Every item the scan leaves out says how it is confirmed.
+    for item in (*service.uncovered, *application.uncovered):
+        assert item.page and item.criterion and item.method and item.how, item.code
     html = render_html(scan(store, weak_site))
+    assert "<th>확인 방식</th><th>확인 방법</th>" in html
+    assert "ps -eo user,comm" in html
+    assert "직접 확인하는 방법" in html
     assert "3장 웹 서비스: 26개 항목 가운데 23개를 다루지 않음" in html
     assert "10장 Web Application(웹): 21개 항목 가운데 16개를 다루지 않음" in html
 

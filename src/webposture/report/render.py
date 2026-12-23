@@ -224,6 +224,23 @@ def exposure_ran(report: Report) -> bool:
     return any(finding.id.startswith("EXP-") for finding in report.findings)
 
 
+def last_exposure_check(report: Report) -> str:
+    """The highest exposure check in the report: ``EXP-04`` in a result of 0.4.0."""
+    return max(
+        (finding.id for finding in report.findings if finding.id.startswith("EXP-")), default=""
+    )
+
+
+def has_checks(report: Report, *check_ids: str) -> bool:
+    """True when the report holds a verdict for any of the given checks."""
+    return any(finding.id in check_ids for finding in report.findings)
+
+
+def requests_with(report: Report, method: str) -> int:
+    """How many requests of the report used the given HTTP method."""
+    return sum(1 for request in report.requests if request.method == method)
+
+
 def dns_ran(report: Report) -> bool:
     """True when the report holds verdicts of the DNS checks."""
     return any(finding.id.startswith("DNS-") for finding in report.findings)
@@ -282,6 +299,11 @@ def render_markdown(report: Report) -> str:
         "isms_legend": _legend([code for f in report.findings for code in f.isms_p], "isms_p.yaml"),
         "user_agent": USER_AGENT,
         "exposure_ran": exposure_ran(report),
+        "last_exposure": last_exposure_check(report),
+        "error_page_checks_ran": has_checks(report, "EXP-05", "EXP-06"),
+        "method_checks_ran": has_checks(report, "EXP-07", "EXP-08"),
+        "options_requests": requests_with(report, "OPTIONS"),
+        "trace_requests": requests_with(report, "TRACE"),
         "dns_ran": dns_ran(report),
         "zone_transfer_ran": zone_transfer_ran(report),
     }

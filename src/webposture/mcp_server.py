@@ -517,11 +517,14 @@ async def scan(
         bool,
         Field(
             description=(
-                "Also run the exposure checks (EXP-01 to EXP-04). Off by default. When "
-                "true, at most 40 more GET requests go to a fixed list of 25 paths beyond "
-                "the first page (such as /.git/HEAD, /.env, /server-status and /admin/) to "
-                "see whether directory listings, repository and environment files, default "
-                "pages or administrator pages answer from outside. A firewall or an "
+                "Also run the exposure checks (EXP-01 to EXP-08). Off by default. When "
+                "true, at most 40 more requests are sent: GET requests to a fixed list of 25 "
+                "paths beyond the first page (such as /.git/HEAD, /.env, /server-status and "
+                "/admin/) to see whether directory listings, repository and environment "
+                "files, default pages or administrator pages answer from outside, with the "
+                "error page for a path that does not exist checked as well, and two OPTIONS "
+                "requests and one TRACE request to check WebDAV and the TRACE method. No "
+                "request that writes, such as PUT or DELETE, is sent. A firewall or an "
                 "intrusion detection system on the site may report these requests, so set "
                 "this only when the user asked for the exposure checks. The zone transfer "
                 "check (DNS-04) runs with them: each name server of the verified domain, at "

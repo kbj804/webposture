@@ -11,7 +11,7 @@ CLI / skill / MCP
 ownership.guard.require_verified()   ← the only gate
       │  VerifiedTarget
       ▼
-probes  (observe: TLS handshakes, GET/HEAD, public DNS lookups, zone transfer requests on request)
+probes  (observe: TLS handshakes, GET, public DNS lookups; on request, OPTIONS/TRACE and zone transfer requests)
       │  Observation
       ▼
 checks  (decide: pass / fail / not applicable / could not check)
@@ -56,11 +56,13 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 
 ## Constraints on the exposure probe
 
-- The `exposure` probe runs only for `run_scan(exposure_checks=True)` (`--exposure` on the command line, the `exposure` argument of the MCP `scan` tool). The report of a scan without it lists EXP-01 to EXP-04 under `skipped`, with the reason.
+- The `exposure` probe runs only for `run_scan(exposure_checks=True)` (`--exposure` on the command line, the `exposure` argument of the MCP `scan` tool). The report of a scan without it lists EXP-01 to EXP-08 under `skipped`, with the reason.
 - The paths it requests are fixed in `PATHS` in `probes/exposure.py` (25 of them). Changing the list changes what a scan sends, so a test checks that it matches the table in `docs/checks/exposure.md`.
-- It first requests one path that cannot exist, to see how the site answers a missing page. An administrator path that answers the same way is not taken as an administrator page.
+- It first requests one path that cannot exist, to see how the site answers a missing page. An administrator path that answers the same way is not taken as an administrator page. The body of that answer, when it is an error response, is compared with `ERROR_PAGE_MARKS` and `ERROR_LEAK_MARKS` for EXP-05 and EXP-06.
+- After the paths it sends two `OPTIONS` requests (the first page and the path that cannot exist) and one `TRACE` request (the first page) for EXP-07 and EXP-08. These are the only requests of a scan that are not `GET`. A method that writes, such as `PUT`, `DELETE` or a WebDAV method, is never sent, and a unit test checks the methods the probe uses.
+- No request of the probe carries a cookie. The client's cookie jar is cleared after each answer, so a cookie the site sets does not come back in a later request or in a `TRACE` echo. From an `Allow` header only the method names in `KNOWN_METHODS` are kept.
 - It never sends more than `MAX_REQUESTS` (40) and uses the same `RequestBudget` as the other probes. It stops on a 429 answer or after three unanswered requests in a row, and paths it did not reach become "could not check" in the decision.
-- It reads only the start of a 2xx body (512 bytes for a file, 64 KB for a page). The bytes are compared in memory with the marks in `MARKS` and then discarded, and the observation keeps only the name of the mark that matched. A gzip body is inflated with a cap, and other content codings are left unread.
+- It reads only the start of a body: of a 2xx answer for the fixed paths (512 bytes for a file, 64 KB for a page), of the error answer for the path that cannot exist (64 KB), and of the answer to `TRACE` (2 KB). The bytes are compared in memory with the marks in `MARKS` and then discarded, and the observation keeps only the name of the mark that matched. A gzip body is inflated with a cap, and other content codings are left unread.
 - It runs last, after the other probes. A server that blocks its requests cannot affect the earlier decisions.
 
 ## Constraints on the DNS probe
@@ -106,8 +108,8 @@ The YAML files in `src/webposture/standards/` hold what changes independently of
 
 | File | Contents |
 | --- | --- |
-| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 29 checks |
-| `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for the items a check points at, the page, the gist of the criterion and what the scan can and cannot confirm. The source of each is recorded in comments |
+| `checks.yaml` | Title, pass criterion, severity, KISA and ISMS-P mapping and fix key for the 34 checks |
+| `kisa_web.yaml`, `isms_p.yaml` | Item names shown in the report. `kisa_web.yaml` also holds the guide's two web chapters (codes, importance) and, for each of their 47 items, the page, the gist of the criterion, the way the item is confirmed (`method`: a check from outside, an active test, or a look inside the server) and what to look at (`how`). For the items a check points at it also records what the scan can and cannot confirm (`scope`). The source of each is recorded in comments |
 | `remediation.yaml` | Fix wording and configuration examples for nginx, Apache and Caddy |
 | `pqc_timeline.yaml` | Migration timeline. Each entry records whether it was confirmed in the original text or in press coverage |
 

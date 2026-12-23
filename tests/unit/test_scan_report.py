@@ -138,10 +138,11 @@ def test_scan_builds_a_report(store: DomainStore) -> None:
     assert report.tool_version == __version__
     assert (report.host, report.domain) == ("example.com", "example.com")
     assert report.ownership_checked_at == NOW
-    assert [finding.id for finding in report.findings] == list(load_checks())[:24]
-    assert len(report.findings) == 24
+    assert [finding.id for finding in report.findings] == list(load_checks())[:25]
+    assert len(report.findings) == 25
     # The exposure checks were not asked for, and the report says so.
-    assert [item.id for item in report.skipped] == list(load_checks())[24:]
+    assert [item.id for item in report.skipped] == list(load_checks())[25:]
+    assert len(report.skipped) == 9
     assert (report.pqc_score, report.pqc_grade) == (100, "A")
     assert report.pqc_breakdown["hybrid_supported"] == 40
     assert report.tls_groups["X25519MLKEM768"] is True
@@ -304,8 +305,9 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "- 점검 일시: 2027-01-04 10:45 (KST)" in text
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
     assert "| 취약 | 11 (상 1, 중 5, 하 5) |" in text
-    assert "| 양호 | 13 |" in text
-    assert "| 미점검 | 5 |" in text
+    assert "| 양호 | 14 |" in text
+    assert "| 미점검 | 9 |" in text
+    assert "| TLS-09 | TLS 활성화 | 양호 | 상 |" in text
     assert "| EXP-04 | 관리자 페이지 노출 | 요청한 경우에만 실행하는 점검입니다." in text
     assert "- 양자내성 준비도: 100점 (A 등급)" in text
     assert "**100점, A 등급**입니다." in text
@@ -381,7 +383,7 @@ def test_hostile_header_values_cannot_break_the_report(store: DomainStore) -> No
     table = text.split("## 항목별 결과")[1].split("## 양자내성 준비도")[0]
     rows = [line for line in table.splitlines() if line.startswith("| ") and "-0" in line[:9]]
     rows = [row for row in rows if not row.startswith(("| EXP-", "| DNS-04"))]
-    assert len(rows) == 24
+    assert len(rows) == 25
     for row in rows:
         # Seven columns: every pipe that came from the server must be escaped.
         assert row.replace("\\|", "").count("|") == 8, row
@@ -441,7 +443,7 @@ def verified_cli(
 def test_cli_scan_writes_report_md(verified_cli: list[httpx.Request], tmp_path: Path) -> None:
     result = runner.invoke(app, ["scan", "example.com"])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 13개" in result.output
+    assert "example.com 점검을 마쳤습니다. 취약 11개 (상 1, 중 5, 하 5), 양호 14개" in result.output
     assert "양자내성 준비도: 100점 (A 등급)." in result.output
     assert "리포트: report.md" in result.output
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
@@ -454,7 +456,7 @@ def test_cli_scan_json_to_stdout(verified_cli: list[httpx.Request], tmp_path: Pa
     assert result.exit_code == ExitCode.OK
     data = json.loads(result.stdout)
     assert data["host"] == "example.com"
-    assert len(data["findings"]) == 24
+    assert len(data["findings"]) == 25
     assert data["pqc_score"] == 100
     assert not (tmp_path / "report.json").exists()
 

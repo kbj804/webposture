@@ -156,7 +156,7 @@ No check failed, so there is nothing to fix.
 
 ### Requests sent
 
-{% if exposure_ran %}Over HTTP only read-only GET requests were sent. The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.{% if dns_ran %} The lookups of the DNS checks went to public DNS resolvers and are not in this table.{% endif %}{% if zone_transfer_ran %} The zone transfer requests (AXFR) went to the name servers of the domain; only the header of each answer was read before the connection was closed.{% endif +%}
+{% if exposure_ran %}{% if options_requests or trace_requests %}Over HTTP only GET requests were sent, plus {{ options_requests }} OPTIONS and {{ trace_requests }} TRACE of the exposure checks. No request that changes what is stored on the server, such as PUT or DELETE, was sent.{% else %}Over HTTP only read-only GET requests were sent.{% endif %} The response body of the first page was not read. For the requests of the exposure checks, only the start of the response body was read and compared with fixed marks, and what was read was not stored.{% else %}Over HTTP only read-only GET requests were sent, and response bodies were not read.{% endif %} For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `{{ user_agent }}`.{% if dns_ran %} The lookups of the DNS checks went to public DNS resolvers and are not in this table.{% endif %}{% if zone_transfer_ran %} The zone transfer requests (AXFR) went to the name servers of the domain; only the header of each answer was read before the connection was closed.{% endif +%}
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |
@@ -167,9 +167,15 @@ No check failed, so there is nothing to fix.
 ### Method and limits
 
 {% if exposure_ran %}
-- Apart from the exposure checks (EXP-01 to EXP-04), verdicts rest on the response headers of the first page. Pages behind a login and other subdomains were not checked.
-- The exposure checks look only at a fixed list of paths beyond the first page. A pass means nothing was found on those paths. It does not mean that no other path has the same problem. No file names were guessed, no links were followed, and no login was attempted.
+- Apart from the exposure checks (EXP-01 to {{ last_exposure }}), verdicts rest on the response headers of the first page. Pages behind a login and other subdomains were not checked.
+- EXP-01 to EXP-04 look only at a fixed list of paths beyond the first page. A pass means nothing was found on those paths. It does not mean that no other path has the same problem. No file names were guessed, no links were followed, and no login was attempted.
 - EXP-04 only looks at whether a login form or an authentication prompt answers from outside. Whether access restrictions or a second authentication factor apply cannot be seen, so a Fail verdict needs a final judgement on how the page is operated.
+{% if error_page_checks_ran %}
+- EXP-05 and EXP-06 rest on the answer to one path that does not exist. The pages for other error codes (400, 403, 500 and so on) and the pages shown when wrong input causes an error were not checked.
+{% endif %}
+{% if method_checks_ran %}
+- EXP-07 and EXP-08 rest on the answers to OPTIONS requests (the first page and a path that does not exist) and a TRACE request (the first page). A WebDAV setting that does not show in an answer to OPTIONS, such as dav_methods in nginx, and the settings of other directories cannot be seen. PUT and DELETE change what is on the server, so they were not sent, and whether they work was not checked.
+{% endif %}
 {% else %}
 - Verdicts rest on the response headers of the first page. Pages behind a login, other paths and other subdomains were not checked.
 {% endif %}

@@ -103,7 +103,8 @@ class RequestRecord(BaseModel):
     them against the server's access log."""
 
     method: str
-    """``GET`` for an HTTP request, ``TLS`` for a handshake."""
+    """The HTTP method of a request (``GET``, or ``OPTIONS`` and ``TRACE`` in the exposure
+    checks), ``TLS`` for a handshake, ``AXFR`` for a zone transfer request."""
 
     url: str
     address: str

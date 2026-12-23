@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-x7sTBNV5mc5Y3y7IWRssx3HZ1IGZPyXWhqQ7DqCNYIs='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-fa/FfXKeDJiDkTuY5sjaAH7xB30gb8PqFKkhvQlL8c8='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -77,6 +77,11 @@ table.kisa th:nth-child(2) { width: 27%; }
 table.kisa th:nth-child(3) { width: 34%; }
 table.kisa th:nth-child(4) { width: 17%; }
 table.kisa td:nth-child(4) .badge { white-space: normal; border-radius: 10px; }
+table.guide-items { table-layout: fixed; font-size: 0.9rem; }
+table.guide-items th:nth-child(1) { width: 21%; }
+table.guide-items th:nth-child(2) { width: 26%; }
+table.guide-items th:nth-child(3) { width: 14%; }
+table.guide-items th:nth-child(4) { width: 39%; }
 table.plan { table-layout: fixed; }
 table.plan th:nth-child(1) { width: 16%; }
 table.plan th:nth-child(2) { width: 8%; }
@@ -214,9 +219,9 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Target</th><td><code>www.example.com</code> (verified domain <code>example.com</code>)</td></tr>
     <tr><th scope="row">Scanned at</th><td>2027-01-04 01:45 (UTC)</td></tr>
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
-    <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.4)</td></tr>
+    <tr><th scope="row">Tool</th><td>webposture 0.4.0 (check criteria 0.5)</td></tr>
     <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A. The DNS checks (DNS-01 to DNS-03) were made by lookups at two public DNS resolvers (Cloudflare, Google), and no request was sent to the scanned server for them.</td></tr>
-    <tr><th scope="row">Checks</th><td>24 (TLS, security headers, cookies, post-quantum, DNS), 5 not run</td></tr>
+    <tr><th scope="row">Checks</th><td>25 (TLS, security headers, cookies, post-quantum, DNS), 9 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
     <tr><th scope="row">Performed by</th><td class="fill" contenteditable="true" aria-label="Performed by"></td></tr>
     <tr><th scope="row">Reviewed by (person responsible)</th><td class="fill" contenteditable="true" aria-label="Reviewed by (person responsible)"></td></tr>
@@ -231,15 +236,15 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <h2 id="summary">2. Summary</h2>
 <div class="tiles">
   <div class="tile t-fail"><div class="value">13</div><div class="label">Fail (High 1, Medium 5, Low 7)</div></div>
-  <div class="tile t-pass"><div class="value">9</div><div class="label">Pass</div></div>
+  <div class="tile t-pass"><div class="value">10</div><div class="label">Pass</div></div>
   <div class="tile t-unknown"><div class="value">0</div><div class="label">Could not check</div></div>
   <div class="tile"><div class="value">2</div><div class="label">Not applicable</div></div>
   <div class="tile"><div class="value">40</div><div class="label">Post-quantum readiness (grade D)</div></div>
 </div>
-<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="Checks by verdict: fail 13, pass 9, could not check 0, not applicable 2">
-  <rect fill="#b42318" x="0" y="0" width="542" height="12"></rect>
-  <rect fill="#067647" x="542" y="0" width="375" height="12"></rect>
-  <rect fill="#98a2b3" x="917" y="0" width="83" height="12"></rect>
+<svg class="bar" viewBox="0 0 1000 12" preserveAspectRatio="none" role="img" aria-label="Checks by verdict: fail 13, pass 10, could not check 0, not applicable 2">
+  <rect fill="#b42318" x="0" y="0" width="520" height="12"></rect>
+  <rect fill="#067647" x="520" y="0" width="400" height="12"></rect>
+  <rect fill="#98a2b3" x="920" y="0" width="80" height="12"></rect>
 </svg>
 <h3>Read before the verdicts</h3>
 <ul>
@@ -267,7 +272,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <p class="small">Sorted by severity. Fixes are given with the detailed results, and the table for the remediation plan is in section 7.</p>
 
 <h2 id="comparison">3. Comparison with the earlier scan</h2>
-<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.4.0 (check criteria 0.4).</p>
+<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.4.0 (check criteria 0.5).</p>
 <div class="tiles">
   <div class="tile t-pass"><div class="value">3</div><div class="label">Fixed (fail to pass)</div></div>
   <div class="tile t-fail"><div class="value">13</div><div class="label">Still failing</div></div>
@@ -330,6 +335,13 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr>
       <td class="nowrap"><a href="#TLS-08">TLS-08</a></td>
       <td>CA keys in the certificate chain</td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge s-pass">Pass</span></td>
+      <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
+    </tr>
+    <tr>
+      <td class="nowrap"><a href="#TLS-09">TLS-09</a></td>
+      <td>TLS enabled</td>
       <td class="nowrap"><span class="badge s-pass">Pass</span></td>
       <td class="nowrap"><span class="badge s-pass">Pass</span></td>
       <td class="nowrap"><span class="badge c-still_passing">Still passing</span></td>
@@ -471,6 +483,10 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>WEB-20</strong> Enable SSL/TLS<br><span class="small">Web service · guide importance High · p. 329</span></td>
       <td>Good when SSL/TLS is enabled for the web service.</td>
       <td>
+        <div class="small">Direct checks</div>
+        <ul class="plain">
+  <li><a href="#TLS-09">TLS-09</a> TLS enabled <span class="badge s-pass">Pass</span></li>
+</ul>
         <div class="small">Related checks</div>
         <ul class="plain">
   <li><a href="#TLS-02">TLS-02</a> Protocol versions <span class="badge s-pass">Pass</span></li>
@@ -479,9 +495,9 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
   <li><a href="#TLS-05">TLS-05</a> Certificate validity <span class="badge s-pass">Pass</span></li>
 </ul>
       </td>
-      <td><span class="badge s-none">No direct verdict</span></td>
+      <td><span class="badge s-pass">Pass within the scope checked</span></td>
     </tr>
-    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: No check judges this item directly. When TLS-02 passes, a connection was made with TLS 1.2 or later, so SSL/TLS can be taken as enabled. The related checks look at the protocol versions, cipher suites and certificate of the enabled TLS. The web server configuration files are not checked.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Whether a TLS connection can be made on port 443 is checked (TLS-09). The related checks look at the protocol versions, cipher suites and certificate of the enabled TLS. Ports other than 443 and the web server configuration files are not checked.</td></tr>
     <tr>
       <td><strong>WEB-21</strong> HTTP redirection<br><span class="small">Web service · guide importance Medium · p. 334</span></td>
       <td>Good when access over HTTP is redirected to HTTPS.</td>
@@ -523,6 +539,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><span class="badge s-none">No direct verdict</span></td>
     </tr>
     <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Input validation is not checked. The related checks look at browser-side defences that limit the damage (Content Security Policy, cookie HttpOnly). Input validation and output encoding have to be confirmed by source code review and vulnerability testing.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>How to confirm the item itself</strong>: Confirmed by vulnerability testing that puts script syntax into functions that print input back on a page, such as a board or a search, to see whether it runs, and by source code review of output encoding.</td></tr>
     <tr>
       <td><strong>CF</strong> Cross-site request forgery (CSRF)<br><span class="small">Web application · guide importance High · p. 715</span></td>
       <td>Good when important requests carry a CSRF token and the token is verified.</td>
@@ -535,6 +552,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><span class="badge s-none">No direct verdict</span></td>
     </tr>
     <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Whether tokens are used is not checked. The related check looks at the cookie SameSite attribute, which the guide lists among the remediation steps.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>How to confirm the item itself</strong>: Confirmed in vulnerability testing, while logged in: whether important requests such as a password change carry a CSRF token, and whether a request with the token removed or changed is refused.</td></tr>
     <tr>
       <td><strong>SN</strong> Plaintext data transmission<br><span class="small">Web application · guide importance High · p. 766</span></td>
       <td>Good when encrypted communication is applied wherever sensitive information is transmitted.</td>
@@ -550,6 +568,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
   <li><a href="#TLS-04">TLS-04</a> Forward secrecy <span class="badge s-fail">Fail</span></li>
   <li><a href="#TLS-05">TLS-05</a> Certificate validity <span class="badge s-pass">Pass</span></li>
   <li><a href="#TLS-07">TLS-07</a> HSTS <span class="badge s-fail">Fail</span></li>
+  <li><a href="#TLS-09">TLS-09</a> TLS enabled <span class="badge s-pass">Pass</span></li>
   <li><a href="#CKY-01">CKY-01</a> Cookie Secure <span class="badge s-fail">Fail</span></li>
 </ul>
       </td>
@@ -569,57 +588,260 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><span class="badge s-none">No direct verdict</span></td>
     </tr>
     <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: Cookie values are neither read nor stored, so the encryption of cookie contents and whether they can be tampered with are not checked. The related checks look at the HttpOnly and SameSite attributes, which the guide lists among the remediation steps.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>How to confirm the item itself</strong>: Log in with a test account and check that the cookies issued do not hold a user ID or a permission value as it is, and that changing a cookie value does not give the use of another user or permission.</td></tr>
   </tbody>
 </table>
 <p class="small">Guide importance is the value the guide gives the item and may differ from the severity of a webposture check. The criteria are gists written by webposture, so check the original before citing them in a submission. The mapping of checks to items is webposture&#39;s reading. The English names of the items are webposture&#39;s translations, not official ones.</p>
 <h3>Guide items this scan does not cover</h3>
-<p>The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do.</p>
-<p>The items WEB-04, WEB-07, DI, AE are an exception: when the exposure checks are asked for (scan --exposure), they are checked within a fixed list of paths. The exposure checks were not run in this scan.</p>
+<p>The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do. Each item is listed with the way it is confirmed and what to look at.</p>
+<p class="small">The ways of confirming were sorted by webposture from the guide&#39;s criteria and check methods. &#34;Check inside the server&#34; means looking at the server&#39;s configuration files, file permissions and processes, or an answer from the operator. &#34;Active test (manipulated input)&#34; means the item is confirmed by sending manipulated input, and &#34;Active test (needs an account)&#34; means a test a person carries out with a logged-in account. Active tests have to be carried out by an authorised tester. What to look at is a summary of the guide&#39;s check cases and does not replace the original.</p>
+<p>The items WEB-04, WEB-07, WEB-18, WEB-22, DI, EP, AE, WM are an exception: when the exposure checks are asked for (scan --exposure), they are checked within a fixed list of paths and requests. The exposure checks were not run in this scan.</p>
 <h4>Chapter 3, Web service: 23 of 26 items not covered</h4>
-<ul class="cols">
-  <li><strong>WEB-01</strong> Change the default administrator account name (High)</li>
-  <li><strong>WEB-02</strong> Restrict weak passwords (High)</li>
-  <li><strong>WEB-03</strong> Password file permissions (High)</li>
-  <li><strong>WEB-04</strong> Prevent directory listing (High)</li>
-  <li><strong>WEB-05</strong> Restrict execution of unspecified CGI/ISAPI (High)</li>
-  <li><strong>WEB-06</strong> Restrict access to parent directories (High)</li>
-  <li><strong>WEB-07</strong> Remove unnecessary files from the web service path (Medium)</li>
-  <li><strong>WEB-08</strong> Limit file upload and download size (Low)</li>
-  <li><strong>WEB-09</strong> Restrict web service process privileges (High)</li>
-  <li><strong>WEB-10</strong> Restrict unnecessary proxy settings (High)</li>
-  <li><strong>WEB-11</strong> Web service path settings (Medium)</li>
-  <li><strong>WEB-12</strong> Prohibit the use of links (Medium)</li>
-  <li><strong>WEB-13</strong> Restrict exposure of configuration files (High)</li>
-  <li><strong>WEB-14</strong> Access control for files in the web service path (High)</li>
-  <li><strong>WEB-15</strong> Remove unnecessary script mappings (High)</li>
-  <li><strong>WEB-17</strong> Remove virtual directories (Medium)</li>
-  <li><strong>WEB-18</strong> Disable WebDAV (High)</li>
-  <li><strong>WEB-19</strong> Restrict Server Side Includes (SSI) (Medium)</li>
-  <li><strong>WEB-22</strong> Error page management (Low)</li>
-  <li><strong>WEB-23</strong> Configure LDAP algorithms appropriately (Medium)</li>
-  <li><strong>WEB-24</strong> Use a separate upload path with permissions (Medium)</li>
-  <li><strong>WEB-25</strong> Apply security patches and vendor recommendations regularly (High)</li>
-  <li><strong>WEB-26</strong> Log directory and file permissions (Medium)</li>
-</ul>
+<table class="guide-items">
+  <thead><tr><th>Guide item</th><th>Criterion for good (gist)</th><th>Confirmed by</th><th>What to look at</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>WEB-01</strong> Change the default administrator account name<br><span class="small">guide importance High · p. 274</span></td>
+      <td>Good when the administration page is not used or the administrator account does not have a default name.</td>
+      <td>Check inside the server</td>
+      <td>In Tomcat, check in the configuration that the account with a manager role is not named tomcat, admin or another default. The guide&#39;s case names conf/server.xml; accounts are usually defined in conf/tomcat-users.xml. In JEUS, check the account list of the administration console. The guide applies this item to Tomcat and JEUS.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-02</strong> Restrict weak passwords<br><span class="small">guide importance High · p. 276</span></td>
+      <td>Good when the administrator password is encrypted or set to a password that is hard to guess.</td>
+      <td>Check inside the server</td>
+      <td>The operator checks that the password of the administration console account meets the organization&#39;s complexity rules and is not stored in plain text in a configuration file. The guide applies this item to Tomcat, IIS and JEUS.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-03</strong> Password file permissions<br><span class="small">guide importance High · p. 278</span></td>
+      <td>Good when the permissions of the password file are 600 or stricter.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check the permissions of the file that holds passwords (for example, ls -l conf/tomcat-users.xml). Only the owner may read and write it. The guide applies this item to Tomcat, IIS and JEUS.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-04</strong> Prevent directory listing<br><span class="small">guide importance High · p. 280</span></td>
+      <td>Good when directory listing is not enabled.</td>
+      <td>Outside check</td>
+      <td>EXP-01 of the exposure checks (webposture scan --exposure) judges this item. On the server, check Options Indexes in Apache and autoindex in nginx for every directory.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-05</strong> Restrict execution of unspecified CGI/ISAPI<br><span class="small">guide importance High · p. 283</span></td>
+      <td>Good when CGI scripts are not used or the directories where they can run are restricted.</td>
+      <td>Check inside the server</td>
+      <td>In Apache, check whether the CGI modules (mod_cgi, mod_cgid) are in use and which directories have Options ExecCGI; in nginx, the locations with fastcgi_pass; in Tomcat, the cgi servlet mapping in web.xml. Scripts must not run in a directory where uploaded files are stored.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-06</strong> Restrict access to parent directories<br><span class="small">guide importance High · p. 286</span></td>
+      <td>Good when access to parent directories has been removed.</td>
+      <td>Check inside the server</td>
+      <td>In the server configuration files, check the settings the guide gives as cases: AllowOverride AuthConfig for a Directory in Apache, the authentication setting of a location that has to be restricted in nginx, and the removal of allowLinking from the Context in Tomcat.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-07</strong> Remove unnecessary files from the web service path<br><span class="small">guide importance Medium · p. 290</span></td>
+      <td>Good when the unnecessary files and directories created by default at installation do not exist.</td>
+      <td>Outside check</td>
+      <td>EXP-03 of the exposure checks judges this item. On the server, find and delete manual, sample, test and backup files left in the document path.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-08</strong> Limit file upload and download size<br><span class="small">guide importance Low · p. 292</span></td>
+      <td>Good when the size of file uploads and downloads is limited.</td>
+      <td>Check inside the server</td>
+      <td>In the configuration files, check LimitRequestBody in Apache, client_max_body_size in nginx, and maxPostSize and multipart-config in Tomcat.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-09</strong> Restrict web service process privileges<br><span class="small">guide importance High · p. 295</span></td>
+      <td>Good when the web server process runs under a separate account with the least privilege needed for operation, not with administrator privilege.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check which account the web server processes that handle requests run as (for example, ps -eo user,comm). In the configuration, check the run account of Apache (User, Group or envvars), the user directive of nginx, and User in the Tomcat service file.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-10</strong> Restrict unnecessary proxy settings<br><span class="small">guide importance High · p. 300</span></td>
+      <td>Good when unnecessary proxy settings are restricted.</td>
+      <td>Check inside the server</td>
+      <td>In the configuration files, find ProxyRequests and ProxyPass in Apache, proxy_pass in nginx, and proxyName and proxyPort of the Tomcat Connector; the operator judges whether only the settings needed for operation remain.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-11</strong> Web service path settings<br><span class="small">guide importance Medium · p. 303</span></td>
+      <td>Good when the document path of the web server is separate from other areas and there are no unnecessary paths.</td>
+      <td>Check inside the server</td>
+      <td>Check that DocumentRoot in Apache, root in nginx and docBase in Tomcat point to a separate path, not to the default installation path or a system area.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-12</strong> Prohibit the use of links<br><span class="small">guide importance Medium · p. 305</span></td>
+      <td>Good when links such as symbolic links, aliases and shortcuts are not allowed.</td>
+      <td>Check inside the server</td>
+      <td>Check that FollowSymLinks is removed from Options in Apache, that disable_symlinks on is set in nginx, and the allowLinking setting of the Context in Tomcat.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-13</strong> Restrict exposure of configuration files<br><span class="small">guide importance High · p. 308</span></td>
+      <td>Good when ordinary users&#39; access to the database connection files is restricted and unnecessary script mappings are removed.</td>
+      <td>Check inside the server</td>
+      <td>In Tomcat, check that server.xml holds no unnecessary database connection resources, and check the permissions of those files; in IIS, check the handler mappings. The related check EXP-02 only looks at whether an environment file (.env) can be opened from outside.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-14</strong> Access control for files in the web service path<br><span class="small">guide importance High · p. 311</span></td>
+      <td>Good when the main configuration files and directories carry no unnecessary access permissions.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check the owner and permissions of the web server configuration files and the document path (for example, ls -l). The guide&#39;s case is ownership by the web server account with permissions 750.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-15</strong> Remove unnecessary script mappings<br><span class="small">guide importance High · p. 313</span></td>
+      <td>Good when there are no unnecessary script mappings.</td>
+      <td>Check inside the server</td>
+      <td>In Tomcat, check servlet-mapping in web.xml for mappings that are not used; in IIS, check the handler mappings for extensions that are not used. The guide applies this item to Tomcat, IIS and JEUS.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-17</strong> Remove virtual directories<br><span class="small">guide importance Medium · p. 320</span></td>
+      <td>Good when there are no unnecessary virtual directories.</td>
+      <td>Check inside the server</td>
+      <td>In the configuration files, find Alias in Apache, alias in nginx and the Context path settings in Tomcat; the operator judges whether only those needed for operation remain.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-18</strong> Disable WebDAV<br><span class="small">guide importance High · p. 322</span></td>
+      <td>Good when the WebDAV service is disabled.</td>
+      <td>Outside check</td>
+      <td>EXP-07 of the exposure checks judges this item. On the server, check Dav On in Apache and dav_methods in nginx for every directory.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-19</strong> Restrict Server Side Includes (SSI)<br><span class="small">guide importance Medium · p. 325</span></td>
+      <td>Good when the use of SSI is disabled for the web service.</td>
+      <td>Check inside the server</td>
+      <td>Check for Includes in Options in Apache, ssi on in nginx, and the SSIServlet and SSIFilter mappings in web.xml in Tomcat.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-22</strong> Error page management<br><span class="small">guide importance Low · p. 338</span></td>
+      <td>Good when the web service has error pages of its own set. Vulnerable when none are set or when sensitive information is exposed on an error.</td>
+      <td>Outside check</td>
+      <td>EXP-05 and EXP-06 of the exposure checks judge this item. On the server, check that ErrorDocument in Apache, error_page in nginx and error-page in Tomcat&#39;s web.xml are set for each of the main error codes.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-23</strong> Configure LDAP algorithms appropriately<br><span class="small">guide importance Medium · p. 342</span></td>
+      <td>Good when a secure password digest algorithm is used for authenticating LDAP connections.</td>
+      <td>Check inside the server</td>
+      <td>In Tomcat&#39;s server.xml, check that the digest value of the LDAP connection setting is SHA-256 or stronger. The item does not apply when no LDAP connection is used. The guide applies this item to Tomcat.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-24</strong> Use a separate upload path with permissions<br><span class="small">guide importance Medium · p. 343</span></td>
+      <td>Good when a separate upload path is used and ordinary users have no access permission to it.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check that the path where uploaded files are stored is separate from the document path of the web server, and check the permissions of that directory (750 in the guide&#39;s case) and its access restrictions.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-25</strong> Apply security patches and vendor recommendations regularly<br><span class="small">guide importance High · p. 347</span></td>
+      <td>Good when the latest security patches are applied and patches are managed regularly under an established patching policy.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check the version of the web server (for example, nginx -v, httpd -v) against the latest patched version the vendor has announced; the operator also checks the patching policy and its records.</td>
+    </tr>
+    <tr>
+      <td><strong>WEB-26</strong> Log directory and file permissions<br><span class="small">guide importance Medium · p. 350</span></td>
+      <td>Good when ordinary users have no access permission to the log directory and files.</td>
+      <td>Check inside the server</td>
+      <td>On the server, check the permissions of the web server&#39;s log directory and files (for example, ls -al /var/log/nginx). Ordinary users must have no read, write or execute permission.</td>
+    </tr>
+  </tbody>
+</table>
 <h4>Chapter 10, Web application: 16 of 21 items not covered</h4>
-<ul class="cols">
-  <li><strong>CI</strong> Code injection (High)</li>
-  <li><strong>SI</strong> SQL injection (High)</li>
-  <li><strong>DI</strong> Directory indexing (High)</li>
-  <li><strong>EP</strong> Insufficient error page handling (High)</li>
-  <li><strong>SF</strong> Server-side request forgery (SSRF) (High)</li>
-  <li><strong>BF</strong> Weak password policy (High)</li>
-  <li><strong>IA</strong> Insufficient authentication (High)</li>
-  <li><strong>IN</strong> Insufficient authorization (High)</li>
-  <li><strong>PR</strong> Weak password recovery (High)</li>
-  <li><strong>PV</strong> Missing process validation (High)</li>
-  <li><strong>FU</strong> Malicious file upload (High)</li>
-  <li><strong>FD</strong> File download (High)</li>
-  <li><strong>IS</strong> Insufficient session management (High)</li>
-  <li><strong>AE</strong> Administrator page exposure (High)</li>
-  <li><strong>AU</strong> Automated attacks (High)</li>
-  <li><strong>WM</strong> Abuse of unnecessary HTTP methods (High)</li>
-</ul>
+<table class="guide-items">
+  <thead><tr><th>Guide item</th><th>Criterion for good (gist)</th><th>Confirmed by</th><th>What to look at</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>CI</strong> Code injection<br><span class="small">guide importance High · p. 679</span></td>
+      <td>Good when input is validated so that values that are not allowed are filtered out and only allowed values are processed.</td>
+      <td>Active test (manipulated input)</td>
+      <td>Confirmed by vulnerability testing that puts operating system commands and LDAP, SSI, XPath, XML external entity and template syntax into input to see whether it runs, and by source code review. Commands may run on the server, so an authorised tester does this in a test environment.</td>
+    </tr>
+    <tr>
+      <td><strong>SI</strong> SQL injection<br><span class="small">guide importance High · p. 693</span></td>
+      <td>Good when input that contains SQL is validated so that no abnormal query runs.</td>
+      <td>Active test (manipulated input)</td>
+      <td>Confirmed by vulnerability testing that puts SQL conditions that are true and false into input and compares the responses, and by source code review of whether queries are written with parameter binding.</td>
+    </tr>
+    <tr>
+      <td><strong>DI</strong> Directory indexing<br><span class="small">guide importance High · p. 700</span></td>
+      <td>Good when the list of files in a directory is not exposed.</td>
+      <td>Outside check</td>
+      <td>EXP-01 of the exposure checks judges this item. Someone who knows the structure of the site opens the addresses of the other directories it actually uses to check them.</td>
+    </tr>
+    <tr>
+      <td><strong>EP</strong> Insufficient error page handling<br><span class="small">guide importance High · p. 703</span></td>
+      <td>Good when an error is answered with an error page the site defines, so that no excessive information is exposed.</td>
+      <td>Outside check</td>
+      <td>EXP-06 of the exposure checks judges this item. The page shown when wrong input causes a server error is confirmed in vulnerability testing.</td>
+    </tr>
+    <tr>
+      <td><strong>SF</strong> Server-side request forgery (SSRF)<br><span class="small">guide importance High · p. 719</span></td>
+      <td>Good when external input is validated against a whitelist and processed only within the allowed URLs or IP ranges.</td>
+      <td>Active test (manipulated input)</td>
+      <td>Confirmed in vulnerability testing: find the functions where the server makes a request to a URL it is given, and see whether an address that is not allowed, such as an internal one, is blocked.</td>
+    </tr>
+    <tr>
+      <td><strong>BF</strong> Weak password policy<br><span class="small">guide importance High · p. 726</span></td>
+      <td>Good when the passwords of administrator and user accounts are hard to guess, or a password policy of high complexity is set.</td>
+      <td>Active test (needs an account)</td>
+      <td>With a test account, check that the sign-up and password change pages refuse a password of low complexity; the operator checks the password policy (length, character classes, change interval, no reuse).</td>
+    </tr>
+    <tr>
+      <td><strong>IA</strong> Insufficient authentication<br><span class="small">guide importance High · p. 729</span></td>
+      <td>Good when access to pages with important information needs an additional authentication step, and the authentication logic is implemented on the server side so that it cannot be bypassed.</td>
+      <td>Active test (needs an account)</td>
+      <td>Confirmed in vulnerability testing, while logged in: whether important pages such as a change of personal data ask for authentication again, and whether a request that skips the authentication step is refused.</td>
+    </tr>
+    <tr>
+      <td><strong>IN</strong> Insufficient authorization<br><span class="small">guide importance High · p. 733</span></td>
+      <td>Good when important pages verify the user, so that another user&#39;s rights cannot be taken over.</td>
+      <td>Active test (needs an account)</td>
+      <td>Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account&#39;s request is replaced with the other account&#39;s.</td>
+    </tr>
+    <tr>
+      <td><strong>PR</strong> Weak password recovery<br><span class="small">guide importance High · p. 735</span></td>
+      <td>Good when a password reset sends a random temporary password or a reset link to the verified user&#39;s email or SMS.</td>
+      <td>Active test (needs an account)</td>
+      <td>Go through password recovery with a test account and check that the new password is not shown on the page, that it does not follow a fixed pattern, and that the address it is sent to cannot be changed.</td>
+    </tr>
+    <tr>
+      <td><strong>PV</strong> Missing process validation<br><span class="small">guide importance High · p. 739</span></td>
+      <td>Good when processes are verified, so that direct access by URL or tampering with client-side logic causes no logic error.</td>
+      <td>Active test (needs an account)</td>
+      <td>Confirmed in vulnerability testing: whether functions with steps, such as payment, authentication and granting of rights, refuse a request that skips a step or changes a value, and whether internal pages cannot be reached directly by address without logging in.</td>
+    </tr>
+    <tr>
+      <td><strong>FU</strong> Malicious file upload<br><span class="small">guide importance High · p. 744</span></td>
+      <td>Good when the extension of uploaded files is validated. Vulnerable when it is not and a file runs from the upload path.</td>
+      <td>Active test (needs an account)</td>
+      <td>Confirmed in vulnerability testing in a test environment: whether the upload function refuses a file with an executable extension, and whether an uploaded file does not run from the upload path.</td>
+    </tr>
+    <tr>
+      <td><strong>FD</strong> File download<br><span class="small">guide importance High · p. 753</span></td>
+      <td>Good when input is validated so that only allowed paths and files can be downloaded and no arbitrary file can be downloaded by manipulating the path.</td>
+      <td>Active test (manipulated input)</td>
+      <td>Confirmed in vulnerability testing: whether a download request is refused when the file path in it is changed to a parent path (../).</td>
+    </tr>
+    <tr>
+      <td><strong>IS</strong> Insufficient session management<br><span class="small">guide importance High · p. 759</span></td>
+      <td>Good when session IDs cannot be guessed and a session timeout is set.</td>
+      <td>Active test (needs an account)</td>
+      <td>With a test account, check that a new session ID is issued at every login, that the session ends after a period without use, and that a logged-out session or a tampered token gives no access.</td>
+    </tr>
+    <tr>
+      <td><strong>AE</strong> Administrator page exposure<br><span class="small">guide importance High · p. 775</span></td>
+      <td>Good when the administrator page cannot be reached through a URL that is easy to guess.</td>
+      <td>Outside check</td>
+      <td>EXP-04 of the exposure checks judges this item. The operator checks the access restrictions of the administrator addresses and ports the site actually uses.</td>
+    </tr>
+    <tr>
+      <td><strong>AU</strong> Automated attacks<br><span class="small">guide importance High · p. 777</span></td>
+      <td>Good when repeated requests to particular processes of the web application are properly controlled.</td>
+      <td>Active test (needs an account)</td>
+      <td>With a test account, check that a limit on attempts, a lockout or a CAPTCHA applies when failed logins, postings or requests that send an SMS are repeated. Testing with a real user&#39;s account can lock that account.</td>
+    </tr>
+    <tr>
+      <td><strong>WM</strong> Abuse of unnecessary HTTP methods<br><span class="small">guide importance High · p. 779</span></td>
+      <td>Good when a request changed to an unnecessary method (PUT, DELETE, TRACE, CONNECT and so on) cannot be abused, because the method is restricted.</td>
+      <td>Outside check</td>
+      <td>EXP-08 of the exposure checks judges this item. Whether PUT or DELETE can create or delete files is confirmed by vulnerability testing in a test environment.</td>
+    </tr>
+  </tbody>
+</table>
 
 <h2 id="isms-p">5. Results by ISMS-P control</h2>
 <p>The checks grouped by ISMS-P certification criteria number. The mapping is webposture&#39;s reading and does not replace an auditor&#39;s judgment. Of each control, this scan confirms only part of the technical configuration that can be observed from outside.</p>
@@ -629,7 +851,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr>
       <td><strong>2.7.1</strong> Application of cryptographic policy</td>
       <td class="num">2</td>
-      <td class="num">4</td>
+      <td class="num">5</td>
       <td class="num">0</td>
       <td class="num">2</td>
       <td><a href="#TLS-04">TLS-04</a> Forward secrecy, <a href="#PQC-01">PQC-01</a> Hybrid key exchange</td>
@@ -857,6 +1079,28 @@ SSLHonorCipherOrder off</code></pre>
       </dd>
       <dt>Standards</dt>
       <dd>
+        ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
+    </dl>
+  </div>
+</article>
+<article class="check" id="TLS-09">
+  <h3><span class="id">TLS-09</span> <span class="grow">TLS enabled</span> <span class="small">Severity High</span> <span class="badge s-pass">Pass</span></h3>
+  <div class="body">
+    <dl>
+      <dt>Criterion</dt><dd>A TLS connection can be made on port 443.</dd>
+      <dt>Result</dt><dd>A TLS connection can be made on port 443. Whether the protocol versions and the certificate are adequate is judged separately in TLS-02 to TLS-08.</dd>
+      <dt>Observed values</dt>
+      <dd>
+        <table>
+          <tbody>
+            <tr><th scope="row" class="mono">https_answered</th><td class="mono">yes</td></tr>
+            <tr><th scope="row" class="mono">handshake</th><td class="mono">yes</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>Standards</dt>
+      <dd>
+        KISA: WEB-20 Enable SSL/TLS, SN Plaintext data transmission (related)<br>
         ISMS-P: 2.7.1 Application of cryptographic policy      </dd>
     </dl>
   </div>
@@ -1568,10 +1812,14 @@ tls {
   <thead><tr><th class="nowrap">ID</th><th>Check</th><th>Reason</th></tr></thead>
   <tbody>
     <tr><td class="nowrap">DNS-04</td><td>DNS zone transfer restriction</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends one zone transfer request to each name server of the domain.</td></tr>
-    <tr><td class="nowrap">EXP-01</td><td>Directory listing</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
-    <tr><td class="nowrap">EXP-02</td><td>Repository and environment files</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
-    <tr><td class="nowrap">EXP-03</td><td>Default and status pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
-    <tr><td class="nowrap">EXP-04</td><td>Administrator pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page.</td></tr>
+    <tr><td class="nowrap">EXP-01</td><td>Directory listing</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-02</td><td>Repository and environment files</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-03</td><td>Default and status pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-04</td><td>Administrator pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-05</td><td>Default error page</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-06</td><td>Information in error pages</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-07</td><td>WebDAV enabled</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
+    <tr><td class="nowrap">EXP-08</td><td>Unneeded HTTP methods</td><td>This check runs only when it is asked for. With <code>--exposure</code>, <code>webposture scan</code> sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods.</td></tr>
   </tbody>
 </table>
 <h3 id="appendix-method">C. Method and limits</h3>
@@ -1591,7 +1839,7 @@ tls {
 </ul>
 <h3 id="appendix-criteria">D. Reference documents</h3>
 <ul>
-  <li>The verdict criteria and the mapping to standards are version 0.4 of webposture&#39;s <code>checks.yaml</code>. The severity of a check (High, Medium, Low) is assigned by webposture.</li>
+  <li>The verdict criteria and the mapping to standards are version 0.5 of webposture&#39;s <code>checks.yaml</code>. The severity of a check (High, Medium, Low) is assigned by webposture.</li>
   <li>The KISA item codes, names, importance and page numbers were confirmed in the text of the Ministry of Science and ICT and KISA (Korea Internet &amp; Security Agency) &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34; (published 2025-12-24). Items of chapter 3 (web service) and chapter 10 (web application) are used.</li>
   <li>No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their verdicts rest on RFC 8659 (CAA) and on RFC 9904 and RFC 9905 (DNSSEC algorithms).</li>
   <li>The ISMS-P numbers and names were confirmed in KISA&#39;s certification criteria handbook (November 2023). The text of the notice that sets the criteria was not compared directly.</li>

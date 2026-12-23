@@ -75,6 +75,9 @@ class TlsHelloObservation(BaseModel):
     error: str | None = None
     """Set when port 443 could not be reached at all."""
 
+    refused: bool = False
+    """True when every address refused the connection on port 443."""
+
     versions: dict[str, bool | None] = Field(default_factory=dict)
     """``"TLS 1.0"`` ... ``"TLS 1.3"``: does the server accept it?"""
 
@@ -170,16 +173,20 @@ class _Run:
             except OSError:
                 return None
         last: OSError | None = None
-        for address in self.target.addresses[:MAX_ADDRESSES]:
+        addresses = self.target.addresses[:MAX_ADDRESSES]
+        refused = 0
+        for address in addresses:
             self.budget.spend()
             try:
                 sock = self.connect(address, 443, self.connect_timeout)
             except OSError as exc:
                 last = exc
+                refused += int(isinstance(exc, ConnectionRefusedError))
                 continue
             self.address = address
             self.observed.address = address
             return sock
+        self.observed.refused = bool(addresses) and refused == len(addresses)
         raise _UnreachableError(describe_os_error(last))
 
     def _exchange(self, sock: socket.socket, payload: bytes) -> Answer:

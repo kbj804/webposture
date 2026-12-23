@@ -8,7 +8,7 @@ English | [한국어](sample-report.ko.md)
 - Scanned at: 2027-01-04 01:45 (UTC)
 - Ownership verification: DNS TXT confirmed (2027-01-04 01:30 UTC)
 - Post-quantum readiness: 40 points (grade D)
-- Tool: webposture 0.4.0 (check criteria 0.4)
+- Tool: webposture 0.4.0 (check criteria 0.5)
 
 > This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
 
@@ -17,10 +17,10 @@ English | [한국어](sample-report.ko.md)
 | Verdict | Checks |
 | --- | --- |
 | Fail | 13 (High 1, Medium 5, Low 7) |
-| Pass | 9 |
+| Pass | 10 |
 | Could not check | 0 |
 | Not applicable | 2 |
-| Not run | 5 |
+| Not run | 9 |
 
 - Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
 
@@ -45,6 +45,7 @@ English | [한국어](sample-report.ko.md)
 | TLS-06 | Certificate key | Pass | Medium | The key is RSA 2048 bits. Signature algorithm: `sha256WithRSAEncryption`. |  | 2.7.2 |
 | TLS-07 | HSTS | Fail | Medium | max-age is 86400 seconds (about 1 day), which is less than six months (180 days). | SN (related) | 2.10.3 |
 | TLS-08 | CA keys in the certificate chain | Pass | High | No CA certificate in the chain has an ECDSA P-256 key: `Example CA` (intermediate, ECDSA P-384), `Example Root` (root, RSA 4096). |  | 2.7.1 |
+| TLS-09 | TLS enabled | Pass | High | A TLS connection can be made on port 443. Whether the protocol versions and the certificate are adequate is judged separately in TLS-02 to TLS-08. | WEB-20, SN (related) | 2.7.1 |
 | HDR-01 | Content Security Policy | Fail | Medium | A policy is present, but 'unsafe-inline' is allowed for scripts. | XS (related) | 2.10.3 |
 | HDR-02 | MIME sniffing protection | Pass | Low | X-Content-Type-Options: nosniff is present. |  | 2.10.3 |
 | HDR-03 | Clickjacking protection | Fail | Medium | There is neither X-Frame-Options nor CSP frame-ancestors. |  | 2.10.3 |
@@ -69,10 +70,14 @@ The checks below were not decided. This does not mean they passed.
 | ID | Check | Reason |
 | --- | --- | --- |
 | DNS-04 | DNS zone transfer restriction | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends one zone transfer request to each name server of the domain. |
-| EXP-01 | Directory listing | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
-| EXP-02 | Repository and environment files | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
-| EXP-03 | Default and status pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
-| EXP-04 | Administrator pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page. |
+| EXP-01 | Directory listing | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-02 | Repository and environment files | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-03 | Default and status pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-04 | Administrator pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-05 | Default error page | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-06 | Information in error pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-07 | WebDAV enabled | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| EXP-08 | Unneeded HTTP methods | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
 
 ## Post-quantum readiness
 
@@ -462,7 +467,7 @@ Over HTTP only read-only GET requests were sent, and response bodies were not re
 
 ### Criteria
 
-- The verdict criteria and the mapping to standards are version 0.4 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
+- The verdict criteria and the mapping to standards are version 0.5 of webposture's `checks.yaml`. The KISA item codes were confirmed in the text of the 2026 detailed guide, and the ISMS-P numbers in KISA's certification criteria handbook (November 2023). The mapping between checks and those items is webposture's reading. Check the criteria in the original documents before citing this report in a submission.
 - The KISA column gives the web item codes of the "Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure". "(related)" means the setting is not that item's own criterion but reduces the same risk. Codes used in this report: WEB-21 HTTP redirection, SN Plaintext data transmission, WEB-20 Enable SSL/TLS, XS Cross-site scripting, IL Information leakage, WEB-16 Restrict server information in response headers, CC Cookie tampering, CF Cross-site request forgery (CSRF).
 - No item of the KISA guide corresponds to the DNS checks (DNS-01 to DNS-03). Their verdicts rest on RFC 8659 (CAA) and on RFC 9904 and RFC 9905 (DNSSEC algorithms).
 - The ISMS-P column gives certification criteria numbers. The mapping is webposture's reading and does not replace an auditor's judgment. Numbers used in this report: 2.7.1 Application of cryptographic policy, 2.7.2 Cryptographic key management, 2.10.3 Public server security.

@@ -56,6 +56,9 @@ HTTP_CHECKS: dict[str, HttpCheck] = {
 }
 TLS_CHECKS = ("TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-08", "PQC-01", "PQC-02")
 
+TLS_ENABLED_CHECK = "TLS-09"
+"""Reads the HTTP probe and both TLS probes, so it belongs to neither list above."""
+
 DnsCheck = Callable[[DnsObservation], Finding]
 
 DNS_CHECKS: dict[str, DnsCheck] = {
@@ -75,6 +78,10 @@ EXPOSURE_CHECKS: dict[str, ExposureCheck] = {
     "EXP-02": exposure.check_repository_files,
     "EXP-03": exposure.check_default_pages,
     "EXP-04": exposure.check_admin_pages,
+    "EXP-05": exposure.check_default_error_page,
+    "EXP-06": exposure.check_error_page_details,
+    "EXP-07": exposure.check_webdav,
+    "EXP-08": exposure.check_http_methods,
 }
 """Checks that only run when the scan is asked for them (``--exposure``)."""
 
@@ -194,9 +201,10 @@ def exposure_not_run() -> list[SkippedCheck]:
     """The exposure checks as "not run", so that their absence is not read as a pass."""
     reason = tr(
         "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 "
-        "첫 페이지 밖의 정해진 경로에 요청을 보내 확인합니다.",
+        "첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다.",
         "This check runs only when it is asked for. With `--exposure`, `webposture scan` "
-        "sends requests to a fixed list of paths beyond the first page.",
+        "sends requests to a fixed list of paths beyond the first page and with the OPTIONS "
+        "and TRACE methods.",
     )
     checks = load_checks()
     return [
@@ -351,10 +359,11 @@ def run_scan(
 
     The DNS checks (DNS-01 to DNS-03) ask public resolvers and send nothing to the server.
 
-    ``exposure_checks`` adds EXP-01 to EXP-04, which ask for paths beyond the first page,
-    and DNS-04, which asks each name server of the domain for a zone transfer. The exposure
-    checks run last, so a server that starts refusing the scan because of them cannot spoil
-    the other verdicts. Without ``exposure_checks`` the report lists the five as not run.
+    ``exposure_checks`` adds EXP-01 to EXP-08, which ask for paths beyond the first page
+    and use the OPTIONS and TRACE methods, and DNS-04, which asks each name server of the
+    domain for a zone transfer. The exposure checks run last, so a server that starts
+    refusing the scan because of them cannot spoil the other verdicts. Without
+    ``exposure_checks`` the report lists the nine as not run.
 
     Raises:
         ScanFailedError: nothing answered on port 80 or 443.
@@ -396,6 +405,7 @@ def run_scan(
 
     by_id = {finding.id: finding for finding in evaluate_http(http)}
     by_id.update({finding.id: finding for finding in evaluate_tls(hello, cert, moment)})
+    by_id[TLS_ENABLED_CHECK] = tls.check_tls_enabled(http, hello, cert)
 
     results = [http_result, hello_result, cert_result]
     requests = [*http.requests, *hello.requests, *cert.requests]

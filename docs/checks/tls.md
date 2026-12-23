@@ -2,7 +2,7 @@ English | [한국어](tls.ko.md)
 
 # Check guide: TLS
 
-The eight checks TLS-01 to TLS-08 look at whether the traffic between a visitor's browser and the server is properly encrypted, and whether browsers will go on trusting the server's certificate. When the target is behind a CDN, the CDN's TLS settings are measured, not the origin server's. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
+The nine checks TLS-01 to TLS-09 look at whether the traffic between a visitor's browser and the server is properly encrypted, and whether browsers will go on trusting the server's certificate. When the target is behind a CDN, the CDN's TLS settings are measured, not the origin server's. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
 
 ## TLS-01 HTTPS redirect
 
@@ -179,6 +179,28 @@ Checks whether a certificate of the certificate authority (CA) that issued the s
 **Wording for a report.**
 
 > The server's certificate was issued through a certificate authority certificate that uses an ECDSA P-256 key. Chrome and Firefox have announced that from 15 March 2027 they will not trust certificates with such a chain, and after that date visitors will see a warning page. The certificate should be replaced before then with one issued from another chain, in consultation with the certificate authority or the hosting provider.
+
+## TLS-09 TLS enabled
+
+Whether the site can be reached over TLS at all.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| High | A TLS connection can be made on port 443. | WEB-20, SN (related) | 2.7.1 |
+
+**Concept.** TLS encrypts the traffic between a browser and a server. A web server offers it on port 443, and an address that starts with `https://` goes there. A server that has no certificate set up, or does not listen on port 443, can only be reached over plain HTTP on port 80.
+
+**Why it matters.** Without TLS, everything a visitor sends and receives travels as plain text, and anyone on the path can read or change it. The KISA guide's item on enabling SSL/TLS (WEB-20) rates a server as good when the SSL/TLS setting is enabled and as vulnerable when it is disabled, and gives as the threat that plain-text traffic can be stolen by simple eavesdropping and changed on the way. The other TLS checks ask how well TLS is set up. This check asks only whether it is there, which is what the item asks.
+
+**Example.** A site that was opened for a short event is served over HTTP only, and its sign-up form sends names and telephone numbers as plain text.
+
+**What is checked.** Whether a TLS connection was made on port 443 during the scan: an HTTPS answer, an answer to a TLS handshake or a handshake that reached the certificate each count. No connection is made for this check alone. The verdict is a fail only when port 443 refuses the connection while port 80 answers over HTTP, a redirect included: a host name that sends visitors on to another host over HTTP still takes their first request without encryption. When port 443 does not answer for another reason, such as a timeout, a firewall in between cannot be told apart from a server without TLS, and the verdict is "could not check". Ports other than 443 and the web server configuration are not looked at. A pass says nothing about the protocol versions or the certificate, which TLS-02 to TLS-08 judge, and when the target is behind a CDN, it is the CDN's TLS that answers.
+
+**Fix and impact.** Obtain a certificate and enable TLS on port 443 in the web server configuration, then send HTTP requests on to HTTPS (TLS-01). The KISA guide records the impact of the fix as none in ordinary cases. Pages that load images or scripts from `http://` addresses have to be changed to `https://`, because browsers block such mixed content on an HTTPS page.
+
+**Wording for a report.**
+
+> The site answers over HTTP on port 80 and refuses connections on port 443, so it cannot be reached over TLS. Traffic sent to it over HTTP can be read and changed on the way, so a certificate has to be installed and TLS enabled.
 
 ## References
 

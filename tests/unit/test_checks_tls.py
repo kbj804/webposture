@@ -6,11 +6,13 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from conftest import NOW, good_cert, good_hello
+from conftest import NOW, exchange, good_cert, good_hello, page
 
 from webposture.checks import pqc, tls
 from webposture.models import Status
-from webposture.probes.tls_cert import ChainCertificate
+from webposture.probes.http import HttpObservation
+from webposture.probes.tls_cert import CertObservation, ChainCertificate
+from webposture.probes.tls_hello import TlsHelloObservation
 from webposture.scan import evaluate_tls, pqc_inputs
 from webposture.scoring.pqc_score import Grade, score
 
@@ -39,6 +41,60 @@ def versions(
     v13: bool | None, v12: bool | None, v11: bool | None, v10: bool | None
 ) -> dict[str, Any]:
     return {"versions": {"TLS 1.3": v13, "TLS 1.2": v12, "TLS 1.1": v11, "TLS 1.0": v10}}
+
+
+# --- TLS-09 ---------------------------------------------------------------------------
+
+
+def no_handshake(**fields: Any) -> tuple[TlsHelloObservation, CertObservation]:
+    """Both TLS probes came back without a connection."""
+    hello = TlsHelloObservation(host="example.com", **{**UNREACHABLE, **fields})
+    cert = CertObservation(host="example.com", error="연결을 거부했습니다")
+    return hello, cert
+
+
+def test_tls_is_enabled_when_the_site_answers_over_https() -> None:
+    finding = tls.check_tls_enabled(page(), good_hello(), good_cert())
+    assert finding.status is PASS
+    assert finding.observed == {"https_answered": True, "handshake": True}
+    assert finding.kisa_web == ["WEB-20"] and finding.kisa_web_related == ["SN"]
+    assert finding.remediation == "tls_enable"
+
+
+def test_tls_is_enabled_when_only_a_handshake_was_seen() -> None:
+    """The page may not answer (a 5xx gateway, a timeout) while TLS itself works."""
+    http = HttpObservation(host="example.com", secure_error="응답 시간이 초과되었습니다")
+    assert tls.check_tls_enabled(http, good_hello(), good_cert()).status is PASS
+    # A certificate that fails verification still means TLS is there. TLS-06 judges it.
+    hello, _ = no_handshake(error="응답이 없습니다")
+    untrusted = good_cert(verified=False)
+    assert tls.check_tls_enabled(http, hello, untrusted).status is PASS
+
+
+def test_tls_is_not_enabled_when_port_443_is_closed_and_port_80_answers() -> None:
+    http = HttpObservation(
+        host="example.com",
+        plain=exchange(200, url="http://example.com/"),
+        secure_error="연결을 거부했습니다",
+    )
+    hello, cert = no_handshake(refused=True)
+    finding = tls.check_tls_enabled(http, hello, cert)
+    assert finding.status is FAIL
+    assert finding.observed == {"https_answered": False, "handshake": False, "port_443": "closed"}
+    assert "80번 포트" in finding.summary and "443번 포트" in finding.summary
+
+
+def test_tls_is_unknown_when_nothing_shows_why_it_does_not_answer() -> None:
+    hello, cert = no_handshake(error="응답 시간이 초과되었습니다")
+    # A timeout on port 443 can be a firewall in between, so it is not called a failure.
+    answering = HttpObservation(host="example.com", plain=exchange(200, url="http://example.com/"))
+    finding = tls.check_tls_enabled(answering, hello, cert)
+    assert finding.status is UNKNOWN
+    assert "응답 시간이 초과되었습니다" in finding.summary
+    # Port 443 refuses, but nothing answers on port 80 either: the host may simply be down.
+    hello, cert = no_handshake(refused=True)
+    silent = HttpObservation(host="example.com", plain_error="연결을 거부했습니다")
+    assert tls.check_tls_enabled(silent, hello, cert).status is UNKNOWN
 
 
 # --- TLS-02 ---------------------------------------------------------------------------

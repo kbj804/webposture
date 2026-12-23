@@ -99,7 +99,8 @@ def test_full_scan_over_loopback(store: DomainStore, local_site: Authority) -> N
     report = run_scan(verified_target(store), probes=probes)
     status = {finding.id: finding.status for finding in report.findings}
 
-    assert len(report.findings) == 21
+    assert len(report.findings) == 22
+    assert status["TLS-09"] is Status.PASS
     for check_id in ("TLS-01", "TLS-02", "TLS-03", "TLS-04", "TLS-05", "TLS-06", "TLS-07"):
         assert status[check_id] is Status.PASS, (check_id, report.findings)
     for check_id in ("HDR-01", "HDR-02", "HDR-03", "HDR-04", "HDR-06", "HDR-07", "HDR-08"):

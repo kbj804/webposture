@@ -274,6 +274,58 @@ def no_tls_summary(hello: TlsHelloObservation) -> str:
     )
 
 
+def check_tls_enabled(
+    http: HttpObservation, hello: TlsHelloObservation, cert: CertObservation
+) -> Finding:
+    """TLS-09: the site answers over TLS on port 443 at all.
+
+    The other TLS checks judge how well TLS is set up. This one only says whether it is
+    there, which is what the KISA guide's WEB-20 asks.
+    """
+    check_id = "TLS-09"
+    accepted = sorted(name for name, ok in hello.versions.items() if ok)
+    if cert.negotiated_version and cert.negotiated_version not in accepted:
+        accepted.append(cert.negotiated_version)
+    seen: dict[str, object] = {
+        "https_answered": bool(http.secure),
+        "handshake": bool(accepted) or cert.verified is not None,
+    }
+    if http.secure or accepted or cert.verified is not None:
+        return make_finding(
+            check_id,
+            Status.PASS,
+            tr(
+                "443번 포트에서 TLS 연결이 성립합니다. 프로토콜 버전과 인증서의 적정성은 "
+                "TLS-02부터 TLS-08에서 따로 판정합니다.",
+                "A TLS connection can be made on port 443. Whether the protocol versions and "
+                "the certificate are adequate is judged separately in TLS-02 to TLS-08.",
+            ),
+            seen,
+        )
+    if hello.refused and http.plain is not None:
+        return make_finding(
+            check_id,
+            Status.FAIL,
+            tr(
+                f"80번 포트는 HTTP로 응답({http.plain.status})하지만 443번 포트는 연결을 "
+                "거부합니다. 이 호스트 이름으로는 TLS로 접속할 수 없습니다.",
+                f"Port 80 answers over HTTP ({http.plain.status}), but port 443 refuses the "
+                "connection. This host name cannot be reached over TLS.",
+            ),
+            {**seen, "port_443": "closed"},
+        )
+    reason = hello.error or http.secure_error or tr("응답이 없습니다", "no response")
+    return make_finding(
+        check_id,
+        Status.UNKNOWN,
+        tr(
+            f"443번 포트에 TLS로 접속하지 못해 확인하지 못했습니다. 이유: {reason}.",
+            f"Could not check because the TLS connection to port 443 failed. Reason: {reason}.",
+        ),
+        {**seen, "error": reason},
+    )
+
+
 def supports_tls13(hello: TlsHelloObservation, cert: CertObservation | None) -> bool | None:
     """TLS 1.3 support, from the hello test or from an ordinary handshake that used it."""
     if cert is not None and cert.negotiated_version == "TLSv1.3":

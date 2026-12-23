@@ -1,4 +1,4 @@
-"""The exposure probe and checks EXP-01 to EXP-04, driven by an in-memory transport."""
+"""The exposure probe and checks EXP-01 to EXP-08, driven by an in-memory transport."""
 
 from __future__ import annotations
 
@@ -44,11 +44,15 @@ from webposture.probes.exposure import (
     MARKS,
     MAX_SILENT,
     PATHS,
+    TRACE_HEADER,
     ExposureObservation,
     ExposureProbe,
     PathObservation,
+    announces_dav,
     fingerprint,
+    listed_methods,
     paths_of,
+    read_error_page,
 )
 from webposture.probes.http import HttpProbe, read_prefix
 from webposture.probes.limits import RequestBudget
@@ -149,6 +153,12 @@ def verdicts(observed: ExposureObservation) -> dict[str, Status]:
 
 ALL_PASS = {check_id: Status.PASS for check_id in EXPOSURE_CHECKS}
 
+# The requests after the fixed paths: OPTIONS for the first page and for the path that does
+# not exist, then TRACE for the first page.
+METHOD_REQUESTS = 3
+# The checks that rest on the error page. They need only the first request of the probe.
+ERROR_PAGE_CHECKS = ("EXP-05", "EXP-06")
+
 
 # --- what the probe sends ---------------------------------------------------------------
 
@@ -164,17 +174,20 @@ def test_the_list_is_fixed_and_small() -> None:
         # A path judged by its body needs at least one mark to look for.
         assert bool(item.marks) == (item.group != ADMIN)
     # The worst case: every path once, a redirect followed for each administrator path,
-    # and the page that does not exist with its own redirect.
-    assert len(PATHS) + len(paths_of(ADMIN)) + 2 <= probe_module.MAX_REQUESTS
+    # the page that does not exist with its own redirect, and the three method requests.
+    assert len(PATHS) + len(paths_of(ADMIN)) + 2 + METHOD_REQUESTS <= probe_module.MAX_REQUESTS
 
 
 def test_a_clean_site_gets_each_path_once_and_passes(store: DomainStore) -> None:
     observed, recorder = observe(store, site())
 
     assert re.fullmatch(r"/webposture-[0-9a-f]{16}/", recorder.paths[0])
-    assert recorder.paths[1:] == [item.path for item in PATHS]
+    assert recorder.paths[1 : 1 + len(PATHS)] == [item.path for item in PATHS]
+    # After the fixed paths come the three method requests, and nothing else.
+    assert recorder.paths[1 + len(PATHS) :] == ["/", recorder.paths[0], "/"]
+    methods = [request.method for request in recorder.requests]
+    assert methods == ["GET"] * (1 + len(PATHS)) + ["OPTIONS", "OPTIONS", "TRACE"]
     for request in recorder.requests:
-        assert request.method == "GET"
         assert str(request.url).startswith(f"https://{PUBLIC_ADDRESS}/")
         assert request.headers["host"] == "example.com"
         assert request.headers["user-agent"] == USER_AGENT
@@ -186,8 +199,13 @@ def test_a_clean_site_gets_each_path_once_and_passes(store: DomainStore) -> None
     assert observed.missing_status == 404
     assert observed.stopped is None
     assert all(item.sent and item.status == 404 for item in observed.paths)
-    assert [record.url for record in observed.requests[1:]] == [
+    assert [record.url for record in observed.requests[1 : 1 + len(PATHS)]] == [
         f"https://example.com{item.path}" for item in PATHS
+    ]
+    assert [record.method for record in observed.requests[-METHOD_REQUESTS:]] == [
+        "OPTIONS",
+        "OPTIONS",
+        "TRACE",
     ]
     assert verdicts(observed) == ALL_PASS
 
@@ -201,7 +219,7 @@ def test_the_missing_page_path_changes_between_scans(store: DomainStore) -> None
 def test_requests_come_out_of_the_shared_budget(store: DomainStore) -> None:
     budget = RequestBudget(sleep=lambda _seconds: None)
     observe(store, site(), budget)
-    assert budget.used == len(PATHS) + 1
+    assert budget.used == len(PATHS) + 1 + METHOD_REQUESTS
 
 
 # --- EXP-01 directory listing -----------------------------------------------------------
@@ -474,7 +492,11 @@ def test_a_site_that_answers_every_path_alike_passes(store: DomainStore) -> None
 
     observed, _ = observe(store, handler)
     assert observed.missing_status == 200
-    assert verdicts(observed) == ALL_PASS
+    # A site that answers a missing path with a page has no error page to judge.
+    assert verdicts(observed) == {
+        **ALL_PASS,
+        **dict.fromkeys(ERROR_PAGE_CHECKS, Status.NOT_APPLICABLE),
+    }
 
 
 def test_a_site_behind_one_login_wall_passes(store: DomainStore) -> None:
@@ -496,7 +518,10 @@ def test_a_not_found_page_that_echoes_the_path_still_compares_equal(store: Domai
         return html(f"<html><head><title>Nothing at {request.url.path}</title></head></html>")
 
     observed, _ = observe(store, handler)
-    assert verdicts(observed) == ALL_PASS
+    assert verdicts(observed) == {
+        **ALL_PASS,
+        **dict.fromkeys(ERROR_PAGE_CHECKS, Status.NOT_APPLICABLE),
+    }
 
 
 def test_a_redirect_to_another_host_is_not_followed(store: DomainStore) -> None:
@@ -506,7 +531,7 @@ def test_a_redirect_to_another_host_is_not_followed(store: DomainStore) -> None:
 
     assert finding.status is Status.UNKNOWN
     assert all(request.headers["host"] == "example.com" for request in recorder.requests)
-    assert len(recorder.requests) == len(PATHS) + 1
+    assert len(recorder.requests) == len(PATHS) + 1 + METHOD_REQUESTS
     shown = {entry["path"]: entry for entry in finding.observed["paths"]}
     assert shown["/admin/"]["reason"] == "redirect_elsewhere"
 
@@ -515,9 +540,519 @@ def test_no_request_logs_in_or_posts(store: DomainStore) -> None:
     pages = {"/wp-login.php": html(LOGIN_PAGE), "/phpmyadmin/": html(LOGIN_PAGE)}
     observed, recorder = observe(store, site(pages))
     assert checks.check_admin_pages(observed).status is Status.FAIL
-    assert {request.method for request in recorder.requests} == {"GET"}
+    # Nothing that writes is ever sent: no POST, PUT, DELETE or any WebDAV method.
+    assert {request.method for request in recorder.requests} == {"GET", "OPTIONS", "TRACE"}
+    assert all(request.content == b"" for request in recorder.requests)
     assert all("authorization" not in request.headers for request in recorder.requests)
     assert all("cookie" not in request.headers for request in recorder.requests)
+
+
+# --- EXP-05 and EXP-06 error pages ------------------------------------------------------
+
+# Bodies as the servers sent them on 2026-12-23: nginx 1.24.0, Apache 2.4.58 and the
+# built-in server of Python 3.13. The Tomcat page is written after the source of its
+# ErrorReportValve (10.1); the IIS page was not taken from a running server.
+NGINX_404 = (
+    "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n"
+    "<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.24.0 (Ubuntu)</center>\r\n"
+    "</body>\r\n</html>\r\n"
+)
+NGINX_404_NO_VERSION = NGINX_404.replace("nginx/1.24.0 (Ubuntu)", "nginx")
+APACHE_404 = (
+    '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n<html><head>\n'
+    "<title>404 Not Found</title>\n</head><body>\n<h1>Not Found</h1>\n"
+    "<p>The requested URL was not found on this server.</p>\n</body></html>\n"
+)
+APACHE_404_SIGNED = APACHE_404.replace(
+    "</body>",
+    "<hr>\n<address>Apache/2.4.58 (Ubuntu) Server at example.com Port 443</address>\n</body>",
+)
+TOMCAT_404 = (
+    '<!doctype html><html lang="en"><head><title>HTTP Status 404 – Not Found</title></head>'
+    '<body><h1>HTTP Status 404 – Not Found</h1><hr class="line" />'
+    "<p><b>Type</b> Status Report</p><h3>Apache Tomcat/10.1.24</h3></body></html>"
+)
+PYTHON_404 = (
+    '<!DOCTYPE HTML>\n<html lang="en">\n<head><title>Error response</title></head>\n<body>\n'
+    "<h1>Error response</h1>\n<p>Error code: 404</p>\n<p>Message: File not found.</p>\n"
+    "</body>\n</html>\n"
+)
+OWN_404 = "<html><head><title>페이지를 찾을 수 없습니다</title></head><body>404</body></html>"
+
+
+def missing_page(body: str, status: int = 404) -> Handler:
+    """A site whose answer to any path it does not have is ``body``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return html(body, status)
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    ("body", "mark", "leaks"),
+    [
+        (NGINX_404, "nginx-error-page", ["server-version"]),
+        (NGINX_404_NO_VERSION, "nginx-error-page", []),
+        (APACHE_404, "apache-error-document", []),
+        (APACHE_404_SIGNED, "apache-error-document", ["server-version"]),
+        (TOMCAT_404, "tomcat-error-report", ["server-version"]),
+        (PYTHON_404, "python-http-server", []),
+    ],
+)
+def test_a_default_error_page_fails(
+    store: DomainStore, body: str, mark: str, leaks: list[str]
+) -> None:
+    observed, _ = observe(store, missing_page(body))
+    assert observed.error_page is not None
+    assert (observed.error_page.status, observed.error_page.body_read) == (404, True)
+    assert observed.error_page.default_page == mark
+    assert observed.error_page.leaks == leaks
+
+    default = checks.check_default_error_page(observed)
+    assert default.status is Status.FAIL
+    assert default.observed == {"status": 404, "default_page": mark}
+    assert default.kisa_web == ["WEB-22"]
+    assert default.remediation == "error_page_custom"
+
+    details = checks.check_error_page_details(observed)
+    assert details.status is (Status.FAIL if leaks else Status.PASS)
+    assert details.observed == {"status": 404, "leaks": leaks}
+    assert details.kisa_web == ["WEB-22", "EP"]
+    # What the page shows is named by kind. The text itself stays out of the report.
+    assert "1.24.0" not in details.summary and "10.1.24" not in details.summary
+    assert "2.4.58" not in details.summary
+
+
+def test_an_error_page_of_the_site_passes(store: DomainStore) -> None:
+    observed, _ = observe(store, missing_page(OWN_404))
+    assert checks.check_default_error_page(observed).status is Status.PASS
+    assert checks.check_error_page_details(observed).status is Status.PASS
+
+
+def test_an_empty_error_response_passes(store: DomainStore) -> None:
+    """Caddy answers a missing file with 404 and no body at all."""
+    observed, _ = observe(store, missing_page(""))
+    assert observed.error_page is not None and observed.error_page.body_read
+    assert verdicts(observed) == ALL_PASS
+
+
+@pytest.mark.parametrize(
+    ("body", "leak"),
+    [
+        (
+            "<h1>Server Error</h1><pre>Traceback (most recent call last):\n"
+            '  File "/srv/app/views.py", line 12, in page</pre>',
+            "stack-trace",
+        ),
+        (
+            "<pre>java.lang.NullPointerException\n\tat com.example.Page.render(Page.java:41)</pre>",
+            "stack-trace",
+        ),
+        (
+            "<b>Warning</b>: include(/var/www/html/missing.php): failed to open stream",
+            "file-path",
+        ),
+        (
+            "<title>Page not found at /x</title><p>You're seeing this error because you have "
+            "<code>DEBUG = True</code> in your Django settings file.</p>",
+            "debug-page",
+        ),
+    ],
+)
+def test_an_error_page_that_shows_internals_fails(store: DomainStore, body: str, leak: str) -> None:
+    observed, _ = observe(store, missing_page(f"<html><body>{body}</body></html>"))
+    assert observed.error_page is not None and leak in observed.error_page.leaks
+    finding = checks.check_error_page_details(observed)
+    assert finding.status is Status.FAIL
+    # The page is the site's own, so the other check has nothing to say against it.
+    assert checks.check_default_error_page(observed).status is Status.PASS
+    for shown in ("/srv/app", "com.example", "/var/www", "DEBUG = True"):
+        assert shown not in finding.summary
+        assert shown not in json.dumps(finding.observed)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Addresses on a site's own page, not version lines of server software.
+        '<a href="/docs/php/8.3/">PHP 8.3 documentation</a>',
+        '<a href="/downloads/nginx/1.24/">nginx 1.24</a>',
+        '<img src="/static/Apache/2.4/logo.png">',
+        # Ordinary page text, not a PHP error line.
+        "<b>Notice</b>: the page has moved. <b>Warning</b>: this link is old.",
+        "<p>Our Apache Tomcat hosting plans start at version 10.</p>",
+    ],
+)
+def test_ordinary_text_on_an_error_page_is_not_a_leak(store: DomainStore, body: str) -> None:
+    page = read_error_page(404, f"<html><body><h1>Not found</h1>{body}</body></html>".encode())
+    assert page.leaks == []
+    observed, _ = observe(store, missing_page(f"<html><body>{body}</body></html>"))
+    assert checks.check_error_page_details(observed).status is Status.PASS
+
+
+def test_a_php_error_line_is_a_leak() -> None:
+    body = (
+        b"<br />\n<b>Warning</b>:  include(config.php): Failed to open stream: No such file "
+        b"or directory in <b>/srv/site/index.php</b> on line <b>12</b><br />"
+    )
+    assert read_error_page(500, body).leaks == ["stack-trace"]
+
+
+def test_a_pass_names_the_software_the_check_recognizes(store: DomainStore) -> None:
+    observed, _ = observe(store, missing_page(OWN_404))
+    summary = checks.check_default_error_page(observed).summary
+    assert "Apache Tomcat" in summary and "식별하지 못합니다" in summary
+    assert "500" in checks.check_error_page_details(observed).summary
+
+
+def test_an_error_page_is_only_read_from_an_error_response() -> None:
+    page = read_error_page(200, NGINX_404.encode())
+    assert (page.default_page, page.leaks) == (None, [])
+    page = read_error_page(404, None)
+    assert (page.default_page, page.leaks, page.body_read) == (None, [], False)
+    page = read_error_page(500, APACHE_404.replace("404", "500").encode())
+    assert page.default_page == "apache-error-document"
+
+
+def test_a_missing_path_that_redirects_leaves_the_error_page_unknown(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return html("<html></html>")
+        return httpx.Response(302, headers={"location": "https://other.example/"})
+
+    observed, _ = observe(store, handler)
+    for check in (checks.check_default_error_page, checks.check_error_page_details):
+        finding = check(observed)
+        assert finding.status is Status.UNKNOWN
+        assert "302" in finding.summary
+
+
+def test_only_the_start_of_an_error_page_is_read(store: DomainStore) -> None:
+    bodies: list[Body] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = Body(b"<html>" + b"x" * 400_000, chunk=4096)
+        bodies.append(body)
+        return httpx.Response(404, stream=body)
+
+    observe(store, handler)
+    assert bodies[0].sent <= probe_module.PAGE_BYTES + 4096
+
+
+# --- EXP-07 and EXP-08 methods ----------------------------------------------------------
+
+APACHE_ALLOW = "POST,OPTIONS,HEAD,GET,TRACE"
+APACHE_DAV_ALLOW = (
+    "OPTIONS,GET,HEAD,POST,DELETE,TRACE,PROPFIND,PROPPATCH,COPY,MOVE,LOCK,UNLOCK,PUT,MKCOL"
+)
+
+
+def method_site(
+    options: Callable[[httpx.Request], httpx.Response] | None = None,
+    trace: Callable[[httpx.Request], httpx.Response] | None = None,
+) -> Handler:
+    """A site that answers 404 for the fixed paths and as told for OPTIONS and TRACE."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "OPTIONS" and options is not None:
+            return options(request)
+        if request.method == "TRACE" and trace is not None:
+            return trace(request)
+        if request.method != "GET":
+            return httpx.Response(405, text=NOT_FOUND)
+        return httpx.Response(404, text=NOT_FOUND)
+
+    return handler
+
+
+def echo(request: httpx.Request) -> httpx.Response:
+    """What Apache does with TRACE unless TraceEnable is off: the request comes back."""
+    lines = [f"TRACE {request.url.raw_path.decode()} HTTP/1.1"]
+    lines += [f"{name}: {value}" for name, value in request.headers.items()]
+    return raw("\r\n".join(lines).encode(), 200, {"content-type": "message/http"})
+
+
+def test_a_server_that_refuses_the_methods_passes(store: DomainStore) -> None:
+    """nginx answers both OPTIONS and TRACE with 405."""
+    observed, recorder = observe(store, method_site())
+    assert observed.methods is not None
+    assert [(item.path, item.sent, item.status) for item in observed.methods.options] == [
+        ("/", True, 405),
+        (recorder.paths[0], True, 405),
+    ]
+    assert (observed.methods.trace.status, observed.methods.trace.echoed) == (405, False)
+    dav = checks.check_webdav(observed)
+    assert dav.status is Status.PASS
+    # A pass does not rule WebDAV out: nginx does not announce it.
+    assert "dav_methods" in dav.summary
+    assert dav.kisa_web == ["WEB-18"] and dav.kisa_web_related == ["WM"]
+    methods = checks.check_http_methods(observed)
+    assert methods.status is Status.PASS
+    assert methods.kisa_web == ["WM"]
+    assert methods.observed == {"trace": {"status": 405, "echoed": False}, "allow_writing": []}
+
+
+def test_the_trace_request_carries_a_marker_and_nothing_of_the_user(store: DomainStore) -> None:
+    _, recorder = observe(store, method_site())
+    trace = recorder.requests[-1]
+    assert trace.method == "TRACE" and trace.url.path == "/"
+    assert re.fullmatch(r"[0-9a-f]{16}", trace.headers[TRACE_HEADER])
+    assert "cookie" not in trace.headers and "authorization" not in trace.headers
+    for request in recorder.requests[:-1]:
+        assert TRACE_HEADER not in request.headers
+
+
+def test_webdav_on_apache_shows_only_on_a_path_without_a_page(store: DomainStore) -> None:
+    """With ``Dav On``, Apache answers OPTIONS for ``/`` like any site when ``/`` has an
+    index page. The DAV header comes only for a path that has no page of its own."""
+
+    def options(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return httpx.Response(200, headers={"allow": APACHE_ALLOW})
+        return httpx.Response(
+            200,
+            headers={"dav": "1,2", "ms-author-via": "DAV", "allow": APACHE_DAV_ALLOW},
+        )
+
+    observed, recorder = observe(store, method_site(options))
+    assert observed.methods is not None
+    root, missing = observed.methods.options
+    assert (root.dav, missing.dav) == (False, True)
+    finding = checks.check_webdav(observed)
+    assert finding.status is Status.FAIL
+    assert f"`{recorder.paths[0]}`" in finding.summary
+    assert finding.remediation == "webdav"
+    # The writing methods the server lists are named, but not tried.
+    methods = checks.check_http_methods(observed)
+    assert methods.status is Status.PASS
+    assert methods.observed["allow_writing"] == [
+        "PUT",
+        "DELETE",
+        "MKCOL",
+        "COPY",
+        "MOVE",
+        "PROPPATCH",
+        "LOCK",
+    ]
+    assert "PUT, DELETE, MKCOL" in methods.summary
+    assert {request.method for request in recorder.requests} == {"GET", "OPTIONS", "TRACE"}
+
+
+def test_no_request_carries_a_cookie_the_site_set(store: DomainStore) -> None:
+    """Every request stands alone: a session cookie must not come back in a TRACE echo."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        headers = {"set-cookie": "sid=secret-session; Path=/"}
+        if request.method == "TRACE":
+            return echo(request)
+        if request.method == "OPTIONS":
+            return httpx.Response(200, headers={**headers, "allow": APACHE_ALLOW})
+        return httpx.Response(404, headers=headers, text=NOT_FOUND)
+
+    observed, recorder = observe(store, handler)
+    assert len(recorder.requests) == len(PATHS) + 1 + METHOD_REQUESTS
+    assert all("cookie" not in request.headers for request in recorder.requests)
+    assert "secret-session" not in json.dumps(observed.model_dump(mode="json"))
+
+
+def test_only_known_method_names_are_kept_from_an_allow_header(store: DomainStore) -> None:
+    assert listed_methods("GET, put ,DELETE", "OPTIONS,TRACE") == [
+        "GET",
+        "PUT",
+        "DELETE",
+        "OPTIONS",
+        "TRACE",
+    ]
+    # The header is text from the server. Words that are not methods do not reach a report.
+    assert listed_methods("VISIT-EVIL-EXAMPLE, <script>alert(1)</script>, PUT") == ["PUT"]
+    assert listed_methods("PUT," * 5000) == ["PUT"]
+    assert listed_methods(None, "") == []
+
+    def options(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"allow": "GET, VISIT-EVIL-EXAMPLE, DELETE"})
+
+    observed, _ = observe(store, method_site(options))
+    finding = checks.check_http_methods(observed)
+    assert finding.observed["allow_writing"] == ["DELETE"]
+    assert "EVIL" not in json.dumps([finding.summary, finding.observed])
+    assert "EVIL" not in json.dumps(checks.check_webdav(observed).observed)
+
+
+def test_dav_among_the_values_of_ms_author_via_announces_webdav() -> None:
+    assert announces_dav("1,2", None)
+    assert announces_dav(None, "DAV")
+    assert announces_dav("", "MS-FP/4.0, dav")
+    assert not announces_dav(None, "MS-FP/4.0")
+    assert not announces_dav(" ", None)
+
+
+@pytest.mark.parametrize(("status", "expected"), [(302, Status.UNKNOWN), (500, Status.UNKNOWN)])
+def test_an_options_answer_that_is_not_the_servers_own_is_unknown(
+    store: DomainStore, status: int, expected: Status
+) -> None:
+    def options(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, headers={"location": "/app/"} if status == 302 else {})
+
+    observed, _ = observe(store, method_site(options))
+    assert checks.check_webdav(observed).status is expected
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        # A redirect or a server error does not show what the server does with TRACE. On
+        # Apache, "TRACE /" answered 302 for a redirected first page while TRACE was on.
+        (301, Status.UNKNOWN),
+        (302, Status.UNKNOWN),
+        (500, Status.UNKNOWN),
+        (503, Status.UNKNOWN),
+        # These are the server's own answer: the method is refused or not implemented.
+        (400, Status.PASS),
+        (403, Status.PASS),
+        (404, Status.PASS),
+        (405, Status.PASS),
+        (501, Status.PASS),
+    ],
+)
+def test_the_trace_verdict_follows_the_status(
+    store: DomainStore, status: int, expected: Status
+) -> None:
+    def trace(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, headers={"location": "/app/"} if status < 400 else {})
+
+    observed, _ = observe(store, method_site(trace=trace))
+    finding = checks.check_http_methods(observed)
+    assert finding.status is expected
+    assert str(status) in finding.summary
+
+
+def test_the_ms_author_via_header_alone_announces_webdav(store: DomainStore) -> None:
+    def options(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"ms-author-via": "DAV", "public": "OPTIONS, PROPFIND"})
+
+    observed, _ = observe(store, method_site(options))
+    assert checks.check_webdav(observed).status is Status.FAIL
+
+
+def test_a_trace_request_that_comes_back_fails(store: DomainStore) -> None:
+    def options(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"allow": APACHE_ALLOW})
+
+    observed, _ = observe(store, method_site(options, echo))
+    assert observed.methods is not None and observed.methods.trace.echoed
+    finding = checks.check_http_methods(observed)
+    assert finding.status is Status.FAIL
+    assert finding.observed == {"trace": {"status": 200, "echoed": True}, "allow_writing": []}
+    assert finding.remediation == "http_methods"
+    # TRACE in an Allow header is not WebDAV.
+    assert checks.check_webdav(observed).status is Status.PASS
+
+
+def test_an_echo_is_known_by_the_marker_when_the_content_type_is_missing(
+    store: DomainStore,
+) -> None:
+    def trace(request: httpx.Request) -> httpx.Response:
+        return raw(f"x-webposture-trace: {request.headers[TRACE_HEADER]}".encode(), 200)
+
+    observed, _ = observe(store, method_site(trace=trace))
+    assert checks.check_http_methods(observed).status is Status.FAIL
+
+
+def test_a_server_that_answers_trace_with_its_page_passes(store: DomainStore) -> None:
+    """Caddy's file server answers any method with the page. That is not an echo."""
+
+    def page(request: httpx.Request) -> httpx.Response:
+        return html("<html><head><title>Home</title></head><body>Welcome</body></html>")
+
+    observed, _ = observe(store, method_site(page, page))
+    assert observed.methods is not None
+    assert (observed.methods.trace.status, observed.methods.trace.echoed) == (200, False)
+    assert checks.check_http_methods(observed).status is Status.PASS
+    assert checks.check_webdav(observed).status is Status.PASS
+
+
+def test_a_trace_answer_that_cannot_be_read_is_unknown(store: DomainStore) -> None:
+    def trace(request: httpx.Request) -> httpx.Response:
+        return raw(b"\x00\x01", 200, {"content-encoding": "br"})
+
+    observed, _ = observe(store, method_site(trace=trace))
+    assert checks.check_http_methods(observed).status is Status.UNKNOWN
+
+
+def test_unanswered_method_requests_are_unknown(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(404, text=NOT_FOUND)
+
+    observed, _ = observe(store, handler)
+    results = verdicts(observed)
+    assert results == {**ALL_PASS, "EXP-07": Status.UNKNOWN, "EXP-08": Status.UNKNOWN}
+
+
+def test_one_unanswered_options_request_is_unknown_unless_the_other_shows_webdav(
+    store: DomainStore,
+) -> None:
+    def quiet_root(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(405)
+
+    observed, _ = observe(store, method_site(quiet_root))
+    assert checks.check_webdav(observed).status is Status.UNKNOWN
+
+    def quiet_root_dav_elsewhere(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, headers={"dav": "1,2"})
+
+    observed, _ = observe(store, method_site(quiet_root_dav_elsewhere))
+    assert checks.check_webdav(observed).status is Status.FAIL
+
+
+def test_a_429_to_a_method_request_is_unknown(store: DomainStore) -> None:
+    def busy(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429)
+
+    observed, recorder = observe(store, method_site(busy))
+    # The probe stops at the first 429, so the second OPTIONS and the TRACE are not sent.
+    assert [request.method for request in recorder.requests[-2:]] == ["GET", "OPTIONS"]
+    assert checks.check_webdav(observed).status is Status.UNKNOWN
+    assert checks.check_http_methods(observed).status is Status.UNKNOWN
+    assert verdicts(observed)["EXP-01"] is Status.PASS
+
+
+def test_the_request_limit_leaves_the_method_checks_unknown(
+    store: DomainStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(probe_module, "MAX_REQUESTS", len(PATHS) + 2)
+    observed, recorder = observe(store, site())
+    assert len(recorder.requests) == len(PATHS) + 2
+    assert recorder.requests[-1].method == "OPTIONS"
+    assert verdicts(observed) == {**ALL_PASS, "EXP-07": Status.UNKNOWN, "EXP-08": Status.UNKNOWN}
+
+
+def test_the_new_summaries_are_written_in_english_too(store: DomainStore, english: None) -> None:
+    def options(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"dav": "1,2", "allow": APACHE_DAV_ALLOW})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "OPTIONS":
+            return options(request)
+        if request.method == "TRACE":
+            return echo(request)
+        return html(NGINX_404, 404)
+
+    observed, _ = observe(store, handler)
+    findings = {finding.id: finding for finding in evaluate_exposure(observed)}
+    assert "default error page" in findings["EXP-05"].summary
+    assert "version of the server software" in findings["EXP-06"].summary
+    assert "WebDAV is enabled" in findings["EXP-07"].summary
+    assert "sends a TRACE request back" in findings["EXP-08"].summary
+    for check_id in ("EXP-05", "EXP-06", "EXP-07", "EXP-08"):
+        assert findings[check_id].status is Status.FAIL
+        assert not re.search(r"[가-힣]", findings[check_id].summary + findings[check_id].title)
 
 
 # --- stopping early ---------------------------------------------------------------------
@@ -531,7 +1066,14 @@ def test_the_probe_stops_at_429(store: DomainStore) -> None:
     assert observed.stopped is not None and "429" in observed.stopped
     assert [item.sent for item in observed.paths[:4]] == [True, True, True, False]
     results = verdicts(observed)
-    assert results == {check_id: Status.UNKNOWN for check_id in EXPOSURE_CHECKS}
+    # The error page was read before the server asked to slow down, so its two checks keep
+    # their verdicts. Everything that needed a later request is unknown.
+    assert results == {
+        **{check_id: Status.UNKNOWN for check_id in EXPOSURE_CHECKS},
+        **dict.fromkeys(ERROR_PAGE_CHECKS, Status.PASS),
+    }
+    assert "429" in checks.check_webdav(observed).summary
+    assert "429" in checks.check_http_methods(observed).summary
     finding = checks.check_directory_listing(observed)
     assert "429" in finding.summary
     assert "`/uploads/`" in finding.summary
@@ -553,7 +1095,11 @@ def test_the_probe_stops_when_the_server_goes_silent(store: DomainStore) -> None
     assert observed.stopped is not None
     assert sum(item.sent for item in observed.paths) == 2 + MAX_SILENT
     assert verdicts(observed)["EXP-04"] is Status.UNKNOWN
-    assert all(status is not Status.PASS for status in verdicts(observed).values())
+    assert all(
+        status is not Status.PASS
+        for check_id, status in verdicts(observed).items()
+        if check_id not in ERROR_PAGE_CHECKS
+    )
 
 
 def test_one_unanswered_path_makes_its_check_unknown(store: DomainStore) -> None:
@@ -708,8 +1254,9 @@ def test_summaries_are_written_in_english_too(store: DomainStore, english: None)
     assert "downloaded from outside" in findings["EXP-02"].summary
     assert "open to the outside" in findings["EXP-03"].summary
     assert "a login form" in findings["EXP-04"].summary
+    for check_id in ("EXP-01", "EXP-02", "EXP-03", "EXP-04"):
+        assert findings[check_id].status is Status.FAIL
     for finding in findings.values():
-        assert finding.status is Status.FAIL
         assert not re.search(r"[가-힣]", finding.summary + finding.title)
 
 
@@ -755,6 +1302,10 @@ def test_a_scan_without_the_option_sends_nothing_beyond_the_first_page(
         "EXP-02",
         "EXP-03",
         "EXP-04",
+        "EXP-05",
+        "EXP-06",
+        "EXP-07",
+        "EXP-08",
     ]
     assert all("--exposure" in item.reason for item in report.skipped)
     checks_by_id = load_checks()
@@ -794,7 +1345,8 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
     assert "| EXP-01 | 디렉터리 목록 노출 | 취약 | 중 |" in markdown
     assert "WEB-04, DI" in markdown
     assert "autoindex off;" in markdown
-    assert "노출 점검은 첫 페이지 밖의 정해진 경로만 확인합니다" in markdown
+    assert "EXP-01부터 EXP-04는 첫 페이지 밖의 정해진 경로만 확인합니다" in markdown
+    assert "OPTIONS 요청 2개와 TRACE 요청 1개" in markdown
     assert "미점검" not in markdown
     page = render_html(report)
     assert "양자내성, DNS, 노출" in page
@@ -805,8 +1357,11 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
 def test_the_html_report_says_which_guide_items_the_option_would_add(store: DomainStore) -> None:
     without, _ = scan(store, site(), exposure=False)
     page = render_html(without)
-    assert "WEB-04, WEB-07, DI, AE 항목은 노출 점검을 요청하여 실행하면" in page
-    assert "미점검 5개" in page
+    assert (
+        "WEB-04, WEB-07, WEB-18, WEB-22, DI, EP, AE, WM 항목은 노출 점검을 요청하여 실행하면"
+        in page
+    )
+    assert "미점검 9개" in page
     with_checks, _ = scan(store, site(), exposure=True)
     assert "노출 점검을 요청하여 실행하면" not in render_html(with_checks)
 
@@ -822,6 +1377,41 @@ def test_a_probe_set_without_the_probe_lists_the_checks_as_not_run(store: Domain
     )
     report = run_scan(verified_target(store), probes=probes, exposure_checks=True)
     assert [item.id for item in report.skipped] == ["DNS-04", *EXPOSURE_CHECKS]
+
+
+def test_the_reports_name_only_the_requests_that_were_sent(store: DomainStore) -> None:
+    full, _ = scan(store, site(), exposure=True)
+    markdown, page = render_markdown(full), render_html(full)
+    assert "OPTIONS 요청 2개와 TRACE 요청 1개만 전송했습니다" in markdown
+    assert "OPTIONS 2회와 TRACE 1회를 포함" in page
+    assert "EXP-07과 EXP-08은 OPTIONS 요청" in markdown and "EXP-07과 EXP-08은 OPTIONS 요청" in page
+
+    # The server asks the scan to slow down at the first path: nothing but GET went out.
+    stopped, _ = scan(store, site({"/images/": httpx.Response(429)}), exposure=True)
+    assert not {record.method for record in stopped.requests} & {"OPTIONS", "TRACE"}
+    markdown, page = render_markdown(stopped), render_html(stopped)
+    for text in (markdown, page):
+        assert "OPTIONS 요청 2개와 TRACE" not in text and "TRACE 1회" not in text
+        assert "OPTIONS 요청을 보내지 못해" in text and "TRACE 요청을 보내지 못해" in text
+        assert "HTTP는 읽기 전용 GET 요청만 전송했습니다" in text
+
+
+def test_a_result_of_0_4_0_is_not_described_with_the_newer_checks(store: DomainStore) -> None:
+    """A stored result with EXP-01 to EXP-04 only, rendered again by this version."""
+    report, _ = scan(store, site(), exposure=True)
+    old = report.model_copy(
+        update={
+            "findings": [
+                f for f in report.findings if f.id not in ("TLS-09", *list(EXPOSURE_CHECKS)[4:])
+            ],
+            "requests": [r for r in report.requests if r.method not in ("OPTIONS", "TRACE")],
+        }
+    )
+    markdown, page = render_markdown(old), render_html(old)
+    for text in (markdown, page):
+        assert "노출 점검(EXP-01부터 EXP-04)을 제외한" in text
+        assert "EXP-05와 EXP-06은" not in text and "EXP-07과 EXP-08은" not in text
+        assert "TRACE" not in text.split("이 점검이 다루지 않는")[0]
 
 
 def test_a_result_with_exposure_checks_survives_a_round_trip(store: DomainStore) -> None:

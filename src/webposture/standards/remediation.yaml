@@ -137,6 +137,43 @@ items:
       사설 인증기관의 체인은 브라우저 업체가 공지한 조치의 대상이 아닙니다.
     action_en: "Ask the certificate authority (CA) that issued the certificate, or the hosting or CDN provider, when issuance moves to a chain whose CA keys are not ECDSA P-256, and replace the certificate with one issued from that chain before 2027-03-15."
     note_en: "This cannot be changed in the server configuration. The chain is decided by the CA that issues the certificate. With automatic renewal (ACME), check this item again on a certificate renewed after the CA has moved to the new chain. Some CAs issue from different intermediate certificates depending on the type of the server key (RSA or ECDSA), so asking for the other key type can change the chain. Chains of a private certificate authority are outside the action announced by the browser vendors."
+  tls_enable:
+    action: 443번 포트에서 TLS로 서비스하도록 인증서를 설치하고 HTTPS를 켜십시오.
+    nginx: |
+      # 사이트의 server 블록에 적습니다.
+      listen 443 ssl;
+      ssl_certificate     /etc/ssl/example.com/fullchain.pem;
+      ssl_certificate_key /etc/ssl/example.com/privkey.pem;
+    apache: |
+      <VirtualHost *:443>
+          ServerName example.com
+          SSLEngine on
+          SSLCertificateFile    /etc/ssl/example.com/fullchain.pem
+          SSLCertificateKeyFile /etc/ssl/example.com/privkey.pem
+      </VirtualHost>
+    caddy: |
+      # 사이트 주소를 도메인으로 적으면 Caddy가 인증서를 발급받아 HTTPS로 서비스합니다.
+      # 주소를 http://로 적었거나 auto_https를 껐다면 그 설정을 되돌리십시오.
+      example.com {
+          reverse_proxy localhost:8080
+      }
+    note: >-
+      example.com과 인증서 경로는 실제 값으로 바꾸십시오. Apache는 mod_ssl을 켜고 Listen 443이 있어야
+      합니다. 방화벽이나 보안 그룹에서 443번 포트가 막혀 있으면 서버 설정이 맞아도 외부에서는 연결되지
+      않습니다. HTTPS를 켠 뒤에는 TLS-01의 조치에 따라 HTTP 요청을 HTTPS로 넘기십시오.
+    action_en: "Install a certificate and turn on HTTPS so that the site is served over TLS on port 443."
+    nginx_en: |
+      # Goes in the server block of the site.
+      listen 443 ssl;
+      ssl_certificate     /etc/ssl/example.com/fullchain.pem;
+      ssl_certificate_key /etc/ssl/example.com/privkey.pem;
+    caddy_en: |
+      # When the site address is written as a domain, Caddy obtains a certificate and serves the site over HTTPS.
+      # If the address is written with http:// or auto_https is turned off, undo that setting.
+      example.com {
+          reverse_proxy localhost:8080
+      }
+    note_en: "Replace example.com and the certificate paths with the real values. Apache needs mod_ssl enabled and a Listen 443 line. If a firewall or security group blocks port 443, the site cannot be reached from outside even when the server configuration is right. Once HTTPS is on, redirect HTTP requests to HTTPS as the fix for TLS-01 describes."
   hsts:
     action: HTTPS 응답에 Strict-Transport-Security 헤더를 넣고 max-age를 6개월 이상으로 두십시오.
     nginx: |
@@ -532,3 +569,158 @@ items:
           deny all;
       }
     note_en: "203.0.113.0/24 and /admin/ are examples. Replace them with the IP range administrators actually connect from and with the real administrator path. For a server behind a CDN or proxy, check that the restriction is applied to the visitor's real IP address. If nginx passes the administrator path on to an application, do not create a new block; put the two lines in that block."
+  error_page_custom:
+    action: 에러 코드마다 사이트가 만든 에러 페이지를 지정하여 서버 소프트웨어의 기본 에러 페이지가 표시되지 않게 하십시오.
+    nginx: |
+      # error.html은 문서 루트에 두는 사이트의 에러 페이지입니다.
+      error_page 400 401 403 404 500 502 503 504 /error.html;
+    apache: |
+      # error.html은 문서 루트에 두는 사이트의 에러 페이지입니다.
+      ErrorDocument 400 /error.html
+      ErrorDocument 401 /error.html
+      ErrorDocument 403 /error.html
+      ErrorDocument 404 /error.html
+      ErrorDocument 500 /error.html
+    caddy: |
+      # error.html은 문서 루트에 두는 사이트의 에러 페이지입니다.
+      handle_errors {
+          rewrite * /error.html
+          file_server
+      }
+    note: >-
+      에러 페이지에는 서버 종류, 버전, 내부 경로를 적지 않습니다. 에러 코드와 관계없이 같은 페이지를 쓰면
+      응답의 차이로 내부 상태를 추정하기 어렵습니다. Tomcat은 web.xml의 error-page 요소로, IIS는 사용자
+      지정 오류 페이지 설정으로 지정합니다. 애플리케이션이 직접 에러 응답을 만드는 경로에는 애플리케이션의
+      에러 페이지가 적용되므로 그쪽도 함께 확인하십시오.
+    action_en: "Set an error page of the site's own for each error code, so that the default error page of the server software is not shown."
+    nginx_en: |
+      # error.html is the site's error page, placed in the document root.
+      error_page 400 401 403 404 500 502 503 504 /error.html;
+    apache_en: |
+      # error.html is the site's error page, placed in the document root.
+      ErrorDocument 400 /error.html
+      ErrorDocument 401 /error.html
+      ErrorDocument 403 /error.html
+      ErrorDocument 404 /error.html
+      ErrorDocument 500 /error.html
+    caddy_en: |
+      # error.html is the site's error page, placed in the document root.
+      handle_errors {
+          rewrite * /error.html
+          file_server
+      }
+    note_en: "Do not put the server product, its version or internal paths on the error page. Using the same page for every error code makes it harder to infer internal state from differences between responses. Tomcat sets error pages with the error-page element of web.xml, and IIS with its custom error pages setting. Paths where the application builds the error response itself show the application's error page, so check that as well."
+  error_page_details:
+    action: 에러 페이지에 서버 버전, 파일 경로, 스택 트레이스가 표시되지 않게 하십시오. 서버 소프트웨어의 버전 표기를 끄고, 애플리케이션의 디버그 모드와 상세 오류 표시를 운영 환경에서 끄십시오.
+    nginx: |
+      # 기본 에러 페이지와 Server 헤더에서 버전을 뺍니다.
+      server_tokens off;
+      # 뒤에 있는 애플리케이션의 오류 페이지 대신 error_page로 지정한 페이지를 보냅니다.
+      proxy_intercept_errors on;
+    apache: |
+      # 기본 에러 페이지 아래의 서버 버전 줄을 뺍니다.
+      ServerSignature Off
+    caddy: |
+      # Caddy가 만드는 에러 응답에는 본문이 없습니다. 뒤에 있는 애플리케이션의 오류 페이지는
+      # 이렇게 다른 응답으로 바꿉니다.
+      reverse_proxy localhost:8080 {
+          @error status 500 502 503 504
+          handle_response @error {
+              respond "Internal Server Error" {rp.status_code}
+          }
+      }
+    note: >-
+      스택 트레이스와 파일 경로는 대부분 애플리케이션이 표시합니다. 운영 환경에서는 디버그 모드를 끄십시오.
+      예를 들어 Django는 DEBUG = False, Spring Boot는 server.error.include-stacktrace=never, PHP는
+      display_errors = Off, ASP.NET은 customErrors mode="On"입니다. Tomcat의 기본 에러 페이지는
+      ErrorReportValve의 showReport와 showServerInfo를 false로 두면 상세 내용과 버전을 표시하지 않습니다.
+      nginx의 proxy_intercept_errors는 error_page를 함께 지정해야 동작하며, error_page로 지정한 코드의
+      응답 본문을 모두 그 페이지로 바꿉니다. JSON으로 오류를 응답하는 API가 같은 서버 블록에 있다면
+      API의 location은 제외하고 페이지를 제공하는 location에만 적용하십시오. Caddy 예시는 뒤에 있는
+      애플리케이션의 5xx 응답만 바꾸며, 상태 코드는 그대로 둡니다. Apache의 Server 헤더 버전은
+      전역 설정의 ServerTokens Prod로 뺍니다.
+    action_en: "Keep the server version, file paths and stack traces off error pages. Turn off the version display of the server software, and turn off the application's debug mode and detailed error output in production."
+    nginx_en: |
+      # Removes the version from the default error pages and from the Server header.
+      server_tokens off;
+      # Sends the page set with error_page in place of an error page from the application behind the server.
+      proxy_intercept_errors on;
+    apache_en: |
+      # Removes the server version line under the default error pages.
+      ServerSignature Off
+    caddy_en: |
+      # Error responses that Caddy builds have no body. An error page from the application behind
+      # the server is replaced with another response as follows.
+      reverse_proxy localhost:8080 {
+          @error status 500 502 503 504
+          handle_response @error {
+              respond "Internal Server Error" {rp.status_code}
+          }
+      }
+    note_en: "Stack traces and file paths are mostly shown by the application. Turn off debug mode in production. For example, that is DEBUG = False in Django, server.error.include-stacktrace=never in Spring Boot, display_errors = Off in PHP and customErrors mode=\"On\" in ASP.NET. Tomcat's default error page shows neither details nor the version when showReport and showServerInfo of the ErrorReportValve are set to false. In nginx, proxy_intercept_errors only works together with error_page, and it replaces the body of every response with a code named in error_page. If an API that answers errors in JSON is in the same server block, leave its location out and apply the setting only to the locations that serve pages. The Caddy example replaces only 5xx responses of the application behind the server and keeps their status code. The version in Apache's Server header is removed with ServerTokens Prod in the global configuration."
+  webdav:
+    action: WebDAV를 사용하지 않는다면 웹 서버에서 끄십시오.
+    nginx: |
+      # dav_methods 줄을 지우거나 off로 둡니다. 기본값이 off입니다.
+      dav_methods off;
+    apache: |
+      # Dav On이 적힌 줄을 찾아 Off로 바꾸거나 지웁니다. 다른 블록에 Dav Off를 추가하는 것으로는
+      # 같은 디렉터리나 상위 디렉터리에서 켠 WebDAV가 꺼지지 않습니다.
+      <Directory "/var/www/html">
+          Dav Off
+      </Directory>
+    caddy: |
+      # Caddy의 기본 배포판에는 WebDAV 기능이 없습니다. webdav 플러그인을 넣어 빌드한 경우에는
+      # Caddyfile에서 webdav 지시어를 지우고 file_server만 남깁니다.
+      file_server
+    note: >-
+      Apache는 설정 파일 전체에서 Dav On을 찾아 그 줄을 모두 고치십시오. Apache 2.4.58에서 확인한 바로는
+      Dav On이 남아 있으면 하위 디렉터리나 다른 블록의 Dav Off로는 꺼지지 않습니다.
+      mod_dav를 전혀 쓰지 않는다면 모듈을 불러오지 않는 편이 확실합니다. 이 경우에는 먼저 설정 파일에서
+      Dav와 DavLockDB 줄을 모두 지우십시오. 모듈이 없으면 이 줄들이 설정 오류가 되어 서버가 시작되지
+      않습니다. 데비안 계열에서는 a2dismod dav_fs dav의 순서로 모듈을 내립니다(dav_fs가 dav에 의존합니다).
+      어느 방법이든 다시 시작하기 전에 apachectl -t로 설정을 검사하십시오.
+      IIS는 서버 역할에서 WebDAV 게시 기능을 제거합니다. WebDAV가 업무에 필요하면 인증을 적용하고
+      내부망에서만 접근할 수 있도록 제한하십시오.
+    action_en: "If WebDAV is not used, turn it off in the web server."
+    nginx_en: |
+      # Remove the dav_methods line or set it to off. Off is the default.
+      dav_methods off;
+    apache_en: |
+      # Find the line that says Dav On and change it to Off, or delete it. Adding Dav Off in
+      # another block does not turn off WebDAV that is on for the same or a parent directory.
+      <Directory "/var/www/html">
+          Dav Off
+      </Directory>
+    caddy_en: |
+      # The standard Caddy build has no WebDAV. If Caddy was built with the webdav plugin,
+      # remove the webdav directive from the Caddyfile and keep only file_server.
+      file_server
+    note_en: "For Apache, find every Dav On in the configuration and change those lines themselves. As confirmed on Apache 2.4.58, while a Dav On remains, a Dav Off in a subdirectory or in another block does not turn WebDAV off. If mod_dav is not used at all, not loading the module is the surest way. In that case first remove every Dav and DavLockDB line from the configuration: without the module those lines are configuration errors and the server does not start. On Debian-based systems unload the modules in the order a2dismod dav_fs dav (dav_fs depends on dav). Either way, test the configuration with apachectl -t before restarting. In IIS, remove the WebDAV Publishing feature from the server role. If WebDAV is needed for work, require authentication and restrict access to the internal network."
+  http_methods:
+    action: TRACE처럼 사이트가 쓰지 않는 HTTP 메서드를 웹 서버에서 받지 않도록 하십시오.
+    nginx: |
+      # nginx는 TRACE 요청에 405로 응답하며 따로 끌 설정이 없습니다.
+      # 사이트가 쓰는 메서드만 받으려면 server 블록에 이렇게 적습니다.
+      if ($request_method !~ ^(GET|HEAD|POST)$) {
+          return 405;
+      }
+    apache: |
+      TraceEnable Off
+    caddy: |
+      @unneeded method TRACE CONNECT
+      respond @unneeded 405
+    note: >-
+      허용할 메서드 목록은 사이트에 맞게 정하십시오. nginx 예시의 목록에는 OPTIONS가 없으므로, 다른 출처의
+      요청(CORS 사전 요청)을 받는 사이트는 OPTIONS를 목록에 추가해야 합니다. REST API가 PUT, DELETE, PATCH를
+      쓴다면 그 메서드는 남겨 두고, 해당 경로에 인증과 권한 검증이 적용되어 있는지 확인하십시오. KISA 가이드는 PUT과 DELETE가
+      그 자체로 취약한 메서드는 아니라고 적고 있습니다. 파일을 만들고 지우는 WebDAV는 EXP-07의 조치에
+      따라 끄십시오.
+    action_en: "Make the web server refuse HTTP methods the site does not use, such as TRACE."
+    nginx_en: |
+      # nginx answers TRACE with 405 and has no setting to turn it off.
+      # To accept only the methods the site uses, put this in the server block.
+      if ($request_method !~ ^(GET|HEAD|POST)$) {
+          return 405;
+      }
+    note_en: "Choose the list of allowed methods to fit the site. The list in the nginx example has no OPTIONS, so a site that takes requests from other origins (CORS preflight requests) has to add OPTIONS to it. If a REST API uses PUT, DELETE or PATCH, keep those methods and check that authentication and authorization apply to its paths. The KISA guide notes that PUT and DELETE are not vulnerable methods in themselves. WebDAV, which creates and deletes files, is turned off as the fix for EXP-07 describes."

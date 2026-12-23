@@ -54,8 +54,11 @@ HYBRID = re.compile(r"X25519MLKEM768[:/ ]*", re.IGNORECASE)
 
 # Examples that only make sense as a whole block of their own, not inside a site.
 OWN_BLOCK = {"https_redirect"}
+# Examples the test configurations already consist of: a certificate and TLS on port 443.
+IN_THE_TEST_CONFIGURATION = {"cert_validity", "tls_enable"}
 # Checks the examples are meant to turn green, when applied together.
 FIXED_BY_EXAMPLES = (
+    "TLS-09",
     "TLS-01",
     "TLS-02",
     "TLS-03",
@@ -70,7 +73,7 @@ FIXED_BY_EXAMPLES = (
     "HDR-07",
     "HDR-08",
 )
-EXPOSURE = ("EXP-01", "EXP-02", "EXP-03", "EXP-04")
+EXPOSURE = ("EXP-01", "EXP-02", "EXP-03", "EXP-04", "EXP-05", "EXP-06", "EXP-07", "EXP-08")
 
 
 def examples(server: str) -> dict[str, str]:
@@ -183,6 +186,8 @@ def exposed_site() -> Iterator[Path]:
         for directory in ("images", ".git", "admin"):
             (root / directory).mkdir()
         (root / "index.html").write_text("ok")
+        # The page the error page examples point at.
+        (root / "error.html").write_text("<html><body>The page could not be shown.</body></html>")
         (root / "images" / "logo.txt").write_text("logo")
         (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
         (root / ".env").write_text("DB_PASSWORD=not-a-real-password\n")
@@ -261,8 +266,8 @@ def test_nginx_accepts_the_example(
     key: str, tmp_path: Path, certificate: tuple[Authority, tuple[Path, Path]]
 ) -> None:
     code = examples("nginx")[key]
-    if key == "cert_validity":
-        # The surrounding test configuration already has a certificate.
+    if key in IN_THE_TEST_CONFIGURATION:
+        # The surrounding test configuration already has a certificate and "listen ... ssl".
         pytest.skip("covered by the certificate lines of the test configuration")
     site, blocks = ("", code) if key in OWN_BLOCK else (code, "")
     blocks = blocks.replace("listen 80;", "listen 127.0.0.1:8080;").replace("listen [::]:80;", "")
@@ -376,8 +381,19 @@ def test_nginx_exposure_checks_fail_on_an_exposed_site(
     exposed_site: Path,
 ) -> None:
     status = nginx_exposure(tmp_path, store, monkeypatch, certificate, f"root {exposed_site};")
-    # nginx itself has no status page, manual or examples at the paths of EXP-03.
-    assert status == {"EXP-01": "fail", "EXP-02": "fail", "EXP-03": "pass", "EXP-04": "fail"}
+    # nginx itself has no status page, manual or examples at the paths of EXP-03. Its own
+    # 404 page names the product and the version (EXP-05, EXP-06). It answers OPTIONS and
+    # TRACE with 405, so nothing shows for EXP-07 and EXP-08.
+    assert status == {
+        "EXP-01": "fail",
+        "EXP-02": "fail",
+        "EXP-03": "pass",
+        "EXP-04": "fail",
+        "EXP-05": "fail",
+        "EXP-06": "fail",
+        "EXP-07": "pass",
+        "EXP-08": "pass",
+    }
 
 
 @needs_nginx
@@ -396,10 +412,60 @@ def test_nginx_examples_fix_the_exposure_checks(
             found["repository_files"],
             found["default_pages"],
             found["admin_pages"],
+            found["error_page_custom"],
+            found["error_page_details"],
+            found["webdav"],
+            found["http_methods"],
         ]
     )
     status = nginx_exposure(tmp_path, store, monkeypatch, certificate, site)
     assert set(status.values()) == {"pass"}, status
+
+
+@needs_nginx
+def test_nginx_webdav_does_not_show_from_outside(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    """The limit EXP-07 states: nginx with dav_methods answers OPTIONS like any nginx."""
+    if (
+        "http_dav_module"
+        not in subprocess.run(["nginx", "-V"], capture_output=True, text=True, check=True).stderr
+    ):
+        pytest.skip("this nginx was built without the WebDAV module")
+    site = f"root {exposed_site};\ndav_methods PUT DELETE MKCOL COPY MOVE;"
+    status = nginx_exposure(tmp_path, store, monkeypatch, certificate, site)
+    assert status["EXP-07"] == "pass"
+
+
+@needs_nginx
+def test_a_site_without_tls_fails_the_tls_enabled_check(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+) -> None:
+    authority, files = certificate
+    plain, secure, closed = free_port(), free_port(), free_port()
+    blocks = f"""
+    server {{
+        listen 127.0.0.1:{plain};
+        location / {{ return 200 "ok"; }}
+    }}
+"""
+    conf = nginx_conf(tmp_path, files, "", blocks, secure)
+    process = subprocess.Popen(["nginx", "-c", str(conf)], stderr=subprocess.DEVNULL)
+    try:
+        wait_for(plain, process, tmp_path / "error.log")
+        # Port 443 leads to a port nothing listens on, as on a server without TLS.
+        status = scan_local(store, monkeypatch, authority, {80: plain, 443: closed})
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+    assert status["TLS-09"] == Status.FAIL
 
 
 # --- Apache ------------------------------------------------------------------------------
@@ -436,6 +502,8 @@ def apache_conf(
         "autoindex",
         "status",
         "info",
+        "dav",
+        "dav_fs",
     ]
     load = "\n".join(
         f"LoadModule {name}_module {APACHE_MODULES}/mod_{name}.so"
@@ -499,7 +567,7 @@ def test_apache_accepts_the_example(
     key: str, tmp_path: Path, certificate: tuple[Authority, tuple[Path, Path]]
 ) -> None:
     code = examples("apache")[key]
-    if key == "cert_validity":
+    if key in IN_THE_TEST_CONFIGURATION:
         pytest.skip("covered by the certificate lines of the test configuration")
     top, site = apache_split(key, code)
     blocks = ""
@@ -551,9 +619,15 @@ def test_apache_examples_fix_the_checks(
         process.wait(timeout=10)
 
 
-# What a server with these features left on looks like: listings, and both built-in pages.
+# What a server with these features left on looks like: listings, both built-in pages, the
+# version under the error pages, and WebDAV on the document root. TRACE is on by default.
 APACHE_EXPOSED = """
 Options +Indexes
+ServerSignature On
+DavLockDB {locks}/DavLock
+<Directory "{root}">
+    Dav On
+</Directory>
 <Location "/server-status">
     SetHandler server-status
 </Location>
@@ -561,6 +635,10 @@ Options +Indexes
     SetHandler server-info
 </Location>
 """
+
+
+def apache_exposed(tmp_path: Path, root: Path) -> str:
+    return APACHE_EXPOSED.format(locks=tmp_path, root=root)
 
 
 def apache_exposure(
@@ -596,7 +674,12 @@ def test_apache_exposure_checks_fail_on_an_exposed_site(
     exposed_site: Path,
 ) -> None:
     status = apache_exposure(
-        tmp_path, store, monkeypatch, certificate, exposed_site, APACHE_EXPOSED
+        tmp_path,
+        store,
+        monkeypatch,
+        certificate,
+        exposed_site,
+        apache_exposed(tmp_path, exposed_site),
     )
     assert set(status.values()) == {"fail"}, status
 
@@ -613,17 +696,52 @@ def test_apache_examples_fix_the_exposure_checks(
     # The scan comes from loopback, which "Require local" lets in on purpose. The test
     # refuses everyone instead, so that it shows the two Location blocks taking effect.
     assert "Require local" in found["default_pages"]
+    # The WebDAV example is applied the way it says: the "Dav On" line itself becomes "Dav Off".
+    assert "Dav Off" in found["webdav"]
+    exposed = apache_exposed(tmp_path, exposed_site)
     site = "\n".join(
         [
-            APACHE_EXPOSED,
+            exposed.replace("Dav On", "Dav Off"),
             found["directory_listing"].replace("/var/www/html", str(exposed_site)),
             found["repository_files"],
             found["default_pages"].replace("Require local", "Require all denied"),
             found["admin_pages"],
+            found["error_page_custom"],
+            found["error_page_details"],
+            found["http_methods"],
         ]
     )
     status = apache_exposure(tmp_path, store, monkeypatch, certificate, exposed_site, site)
     assert set(status.values()) == {"pass"}, status
+
+
+@needs_apache
+def test_apache_webdav_stays_on_when_dav_off_is_only_added(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    """Why the example says to change the line: a second block with "Dav Off" changes nothing."""
+    added = examples("apache")["webdav"].replace("/var/www/html", str(exposed_site))
+    site = apache_exposed(tmp_path, exposed_site) + "\n" + added
+    status = apache_exposure(tmp_path, store, monkeypatch, certificate, exposed_site, site)
+    assert status["EXP-07"] == "fail"
+
+
+@needs_apache
+def test_apache_trace_behind_a_redirect_is_not_called_a_pass(
+    tmp_path: Path,
+    store: DomainStore,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate: tuple[Authority, tuple[Path, Path]],
+    exposed_site: Path,
+) -> None:
+    """With the first page redirected, "TRACE /" answers 302 although TRACE is still on."""
+    site = "RedirectMatch ^/$ /images/"
+    status = apache_exposure(tmp_path, store, monkeypatch, certificate, exposed_site, site)
+    assert status["EXP-08"] == "unknown"
 
 
 # --- Caddy -------------------------------------------------------------------------------
@@ -657,7 +775,9 @@ def test_caddy_accepts_the_example(
     code = with_paths(examples("caddy")[key], certificate[1])
 
     def wrapped(text: str) -> str:
-        return text if key in OWN_BLOCK else f"example.com {{\n{text}\n}}\n"
+        # The "TLS enabled" example is a whole site, like the redirect example.
+        own = key in OWN_BLOCK or key == "tls_enable"
+        return text if own else f"example.com {{\n{text}\n}}\n"
 
     result = caddy_adapt(tmp_path, wrapped(code))
     if "mlkem" in code and caddy_version() < (2, 10):
@@ -768,8 +888,19 @@ def test_caddy_exposure_checks_fail_on_an_exposed_site(
 ) -> None:
     site = f"root * {exposed_site}\nfile_server browse"
     status = caddy_exposure(tmp_path, store, monkeypatch, certificate, site)
-    # Caddy has no status page, manual or examples at the paths of EXP-03.
-    assert status == {"EXP-01": "fail", "EXP-02": "fail", "EXP-03": "pass", "EXP-04": "fail"}
+    # Caddy has no status page, manual or examples at the paths of EXP-03. It answers a
+    # missing file with 404 and no body, and OPTIONS and TRACE with the page itself, so
+    # EXP-05 to EXP-08 have nothing to find.
+    assert status == {
+        "EXP-01": "fail",
+        "EXP-02": "fail",
+        "EXP-03": "pass",
+        "EXP-04": "fail",
+        "EXP-05": "pass",
+        "EXP-06": "pass",
+        "EXP-07": "pass",
+        "EXP-08": "pass",
+    }
 
 
 @needs_caddy
@@ -789,6 +920,8 @@ def test_caddy_examples_fix_the_exposure_checks(
             found["repository_files"],
             found["default_pages"],
             found["admin_pages"],
+            found["error_page_custom"],
+            found["http_methods"],
         ]
     )
     status = caddy_exposure(tmp_path, store, monkeypatch, certificate, site)

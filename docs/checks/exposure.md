@@ -2,22 +2,23 @@ English | [한국어](exposure.ko.md)
 
 # Check guide: exposure
 
-The four checks EXP-01 to EXP-04 look at whether things that should not be visible from outside can be opened from outside: the list of files in a directory, source code repositories and environment files, the status pages and examples that server software ships with, and administrator pages. Unlike encryption or security headers, this kind of exposure is not closed by one setting. It comes from mistakes in deployment and from defaults that were never cleaned up after installation. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
+The eight checks EXP-01 to EXP-08 look at whether things that should not be visible from outside can be seen from outside. EXP-01 to EXP-04 ask for fixed paths: the list of files in a directory, source code repositories and environment files, the status pages and examples that server software ships with, and administrator pages. EXP-05 and EXP-06 read the page the site shows for an address that does not exist, and EXP-07 and EXP-08 ask the server which methods it accepts, to see whether WebDAV and the TRACE method are enabled. Unlike encryption or security headers, this kind of exposure is not closed by one setting. It comes from mistakes in deployment and from defaults that were never cleaned up after installation. How these documents are laid out, and the basic terms, are explained in the [check guide](README.md).
 
 ## Checks that run only when asked for
 
-The other checks are decided from TLS handshakes and requests for the first page. The exposure checks send requests to paths the site did not link to. A firewall or a security operations team may record such requests as probing for vulnerabilities. For that reason the exposure checks are not part of the default scan and run only when asked for, as in `webposture scan example.com --exposure`. The report of a scan that did not ask for them lists the four checks under "Checks not run". Not run does not mean pass. The same option also runs the DNS zone transfer check (DNS-04), which is explained in the [check guide: DNS](dns.md#dns-04-dns-zone-transfer-restriction).
+The other checks are decided from TLS handshakes and requests for the first page. The exposure checks send requests to paths the site did not link to, and three requests with methods other than GET. A firewall or a security operations team may record such requests as probing for vulnerabilities. For that reason the exposure checks are not part of the default scan and run only when asked for, as in `webposture scan example.com --exposure`. The report of a scan that did not ask for them lists the eight checks under "Checks not run". Not run does not mean pass. The same option also runs the DNS zone transfer check (DNS-04), which is explained in the [check guide: DNS](dns.md#dns-04-dns-zone-transfer-restriction).
 
 The exposure checks keep their requests within the following limits.
 
 - One GET request goes to each of the 25 paths in the table below. The list is fixed. No word list is tried, no file names are guessed, and no links on pages are followed.
-- First, one request goes to a path that cannot exist, to learn how the site answers a page that is not there.
+- First, one request goes to a path that cannot exist, to learn how the site answers a page that is not there. When the answer redirects within the same host, one more request goes to that address. EXP-05 and EXP-06 read the answer as the error page of the site, so they add no request of their own.
 - When an administrator path redirects within the same host, one more request goes to that address. A redirect to another host is not followed.
+- After the paths, two OPTIONS requests (for the first page and for the path that cannot exist) and one TRACE request (for the first page) are sent for EXP-07 and EXP-08. OPTIONS asks which methods the server supports, and TRACE asks the server to send the request back. Neither changes anything on the server.
 - The requests never exceed 40 in total, and they count against the limits of the whole scan (100 connections, 5 per second).
 - The checks stop when the server answers 429 (too many requests) or does not answer three times in a row. A check with a path that could not be confirmed gets the verdict "could not check", not "pass".
 - They run last, after every other check has finished, so that a server that blocks their requests cannot affect the other verdicts.
-- No login is attempted, no form is submitted, and nothing but GET is sent.
-- Only the start of a response body is read (up to 512 bytes for a file and 64 KB for a page). What is read is compared with fixed marks and then discarded, and the report and the JSON result record only which mark matched. The contents of an exposed environment file therefore do not travel any further through this tool.
+- No login is attempted, no form is submitted, and nothing but GET, OPTIONS and TRACE is sent. PUT, DELETE and the other methods that change what is stored on the server are never sent. No request carries a cookie: a cookie the site sets is dropped after each answer.
+- Only the start of a response body is read (up to 512 bytes for a file, 64 KB for a page and 2 KB for the answer to TRACE). What is read is compared with fixed marks and then discarded, and the report and the JSON result record only which mark matched. The contents of an exposed environment file therefore do not travel any further through this tool.
 
 <!-- paths:begin -->
 
@@ -31,6 +32,15 @@ The exposure checks keep their requests within the following limits.
 <!-- paths:end -->
 
 A pass means that nothing was found on the paths above. It does not mean that no other path of the site has the same problem. Someone who knows how the site is built has to continue from here with the directories and administrator addresses the site actually uses.
+
+The other four checks ask for no path from the list.
+
+| ID | Check | Request used | What decides the verdict |
+| --- | --- | --- | --- |
+| EXP-05 | Default error page | The GET request for the path that cannot exist | The form of the built-in error pages of nginx, Apache HTTP Server, Tomcat, IIS and Python's built-in server |
+| EXP-06 | Information in error pages | The same request | A version of server software, a stack trace, a file path of the server, or the debug page of a framework |
+| EXP-07 | WebDAV enabled | OPTIONS for the first page and for the path that cannot exist | The `DAV` header, or `DAV` among the values of `MS-Author-Via` |
+| EXP-08 | Unneeded HTTP methods | TRACE for the first page | A 2xx answer with the content type `message/http`, or with the marker of the request in its body |
 
 ## EXP-01 Directory listing
 
@@ -120,10 +130,101 @@ Whether an administrator login page answers from outside at an address that is e
 
 > An administrator login page of the site answers from outside at an address that is easy to guess. It can become a target for password guessing and for attacks on vulnerabilities of the administration tool, so access has to be restricted to designated IP addresses, and a second authentication factor has to be applied where access from outside is needed.
 
+## EXP-05 Default error page
+
+Whether the site answers a page that does not exist with an error page of its own, not with the one built into its server software.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Low | A path that does not exist is not answered with the default error page of the server software. | WEB-22 | 2.10.3 |
+
+**Concept.** When a request cannot be served, the server answers with an error code such as 404 (not found) or 500 (server error) and a page that explains it. Server software has such pages built in, and a site can replace them with a page of its own.
+
+**Why it matters.** A built-in error page has the same form on every server that runs the product, so the page alone tells which server software a site uses, even where the `Server` header has been removed, and some of these pages print the version as well. The KISA guide's item on error page management (WEB-22) rates a site as good when error pages of its own are set, and as vulnerable when none are set or when sensitive information is exposed on an error. Its fix is one error page for the main error codes.
+
+**Example.** nginx answers an address that does not exist with a page that says "404 Not Found" above a line with the product name and, unless `server_tokens` is turned off, its version. Anyone who types an address the site does not have learns from that page which server software runs the site.
+
+**What is checked.** The answer to the one path that cannot exist is compared with the built-in error pages of nginx and servers built on it, Apache HTTP Server, Apache Tomcat, IIS and Python's built-in server. A pass means the page is none of these; the default pages of other software, such as JEUS, WebtoB and application frameworks, are not recognized, and the summary of the check says so. An error response without a body passes. When the site answers a missing path with a page and a 2xx status, there is no error page to look at and the verdict is "not applicable"; when it redirects elsewhere, the verdict is "could not check". No request is sent for this check beyond the one the exposure checks already send. Only the page for a missing address is looked at: the pages for other error codes (400, 403, 500 and so on) and the error page settings in the server configuration are not checked.
+
+**Fix and impact.** Set one error page of the site's own for the main error codes in the web server configuration. The KISA guide records the impact of the fix as none in ordinary cases. The page should keep answering with the error code: monitoring tools and search engines rely on it, so a missing address should not start answering 200.
+
+**Wording for a report.**
+
+> The site answers an address that does not exist with the default error page of its server software. The page shows which server software the site uses, so an error page of the site's own has to be set for the main error codes.
+
+## EXP-06 Information in error pages
+
+Whether the error page shows details of the server, such as its version, a file path or a stack trace.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Medium | The error page for a path that does not exist shows no server version, file path or stack trace. | WEB-22, EP | 2.10.3 |
+
+**Concept.** A stack trace is the list of function calls at the moment of an error, which a program prints for its developers. Web frameworks have a debug mode that shows the stack trace, file paths and settings on the error page, and server software can print its name and version at the foot of its error pages.
+
+**Why it matters.** A version leads an attacker to the known vulnerabilities of that version, and a file path or a stack trace shows how the application is built. The KISA guide's item on error pages of web applications (EP) rates a site as good when an error is answered with an error page the site defines and no excessive information is exposed, and as vulnerable when a default error page shows unnecessary information such as the server version, system paths and stack traces. The item on error page management (WEB-22) likewise rates the exposure of sensitive information on an error as vulnerable.
+
+**Example.** A site that was deployed with the debug mode of its framework left on answers an address that does not exist with a page that lists every address pattern of the application, and answers an error with the source lines around the failure.
+
+**What is checked.** The same answer as in EXP-05 is searched for four kinds of information: a version of server software written as the product writes it (as in `nginx/1.24.0`; an address such as `/docs/php/8.3/` is not taken for one), a stack trace or error line in the form Java, Python, PHP and .NET print it, a path of the server's file system, and the debug page of a framework. The report names the kind that was found and does not record the text. The guide's method for EP is to provoke an error, a server error (500) included. This check sends no input meant to provoke an error, so the pages shown on a server error or on wrong input are not checked and remain for vulnerability testing. Traces in other forms, such as those of Node.js or Ruby, are not recognized.
+
+**Fix and impact.** Turn off the version on error pages (`server_tokens off` in nginx, `ServerSignature Off` in Apache, `showServerInfo="false"` on Tomcat's error report valve), turn off the debug mode of the framework in production, and answer errors with the site's own page. Details of an error belong in the server log, where the operator can read them and a visitor cannot. Turning off debug output does not change how the service works.
+
+**Wording for a report.**
+
+> The error page of the site shows details of the server, such as its version, a file path or a stack trace. This information helps an attacker choose an attack, so the version and debug output have to be turned off and errors answered with the site's own error page.
+
+## EXP-07 WebDAV enabled
+
+Whether the server announces that WebDAV, which lets files on the server be changed over HTTP, is enabled.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Medium | No answer to an OPTIONS request carries a header that announces WebDAV. | WEB-18, WM (related) | 2.10.3 |
+
+**Concept.** WebDAV (Web Distributed Authoring and Versioning, RFC 4918) is an extension of HTTP for editing and managing files on a web server from a distance. It adds methods such as PROPFIND, MKCOL, COPY and MOVE and works with PUT and DELETE. A server answers an OPTIONS request with the methods it supports, and a server with WebDAV says so in a `DAV` header.
+
+**Why it matters.** With WebDAV enabled, the web server accepts requests that create, change and delete files, so a weakness in its authentication leads directly to files being planted on the server. The KISA guide's item on disabling WebDAV (WEB-18) rates a server as good when the WebDAV service is disabled and gives, as the threat, access to WebDAV resources by bypassing authentication. The item on unnecessary methods (WM) recommends disabling WebDAV as the extension through which PUT and DELETE create and delete files.
+
+**Example.** WebDAV was turned on for a directory so that an agency could upload files, and was never turned off after the project. If that directory accepts writes without authentication, anyone can upload a script file to it with a PUT request.
+
+**What is checked.** Two OPTIONS requests are sent, one for the first page and one for the path that cannot exist, and the answers are checked for a `DAV` header or for `DAV` among the values of `MS-Author-Via`. An answer that is a redirect, a 429 or a server error does not count as the server's answer, and when either request is left without one, the verdict is "could not check". Two paths are asked because Apache answers OPTIONS for a directory that has an index page without the header even when WebDAV is on; this was confirmed on Apache 2.4.58. OPTIONS only asks what the server supports and changes nothing on it. No PROPFIND, PUT or other WebDAV request is sent. A WebDAV setting that does not show in an answer to OPTIONS cannot be seen: nginx with `dav_methods` answered OPTIONS with 405 and no header on nginx 1.24. The settings of other directories are not seen either. A pass therefore does not show that WebDAV is off, and the server configuration still has to be checked.
+
+**Fix and impact.** Turn WebDAV off in the web server configuration, for every directory. In Apache, the `Dav On` line itself has to be changed to `Dav Off` or deleted: on Apache 2.4.58, a `Dav Off` added in a subdirectory or in another block did not turn off WebDAV while a `Dav On` remained. When the WebDAV modules are unloaded instead, every `Dav` and `DavLockDB` line has to be removed first, because without the modules those lines stop the server from starting; test the configuration (`apachectl -t`) before restarting. The KISA guide records the impact of the fix as none in ordinary cases. If a tool or a person publishes files through WebDAV, that work stops, so another route has to be settled first. Where WebDAV has to stay, the guide's item on methods has it run on a separated internal network behind proper authentication.
+
+**Wording for a report.**
+
+> The server of the site announces that WebDAV is enabled. WebDAV accepts requests that create and delete files on the server and has to be disabled unless it is needed, and where it is needed, it has to be restricted to an internal network with authentication.
+
+## EXP-08 Unneeded HTTP methods
+
+Whether the server sends a TRACE request back, and which methods that write the server lists.
+
+| Severity | Pass criterion | KISA | ISMS-P |
+| --- | --- | --- | --- |
+| Low | The server does not send a TRACE request back. | WM | 2.10.3 |
+
+**Concept.** An HTTP request starts with a method that says what is to be done. A page is read with GET and a form is sent with POST; PUT stores a file, DELETE removes one, and TRACE asks the server to send the request back as it received it, which is meant for diagnosis.
+
+**Why it matters.** A server that answers TRACE returns the headers of the request, cookies included, in the body of the response. In the attack called cross-site tracing (XST), a script uses this to read a cookie that `HttpOnly` hides from scripts. Browsers have long refused to send TRACE from scripts, so the risk today is small, which is why the severity is low. The KISA guide's item on unnecessary methods (WM) notes that a method being enabled is not enough to judge vulnerability; it rates a site as vulnerable when a request changed to PUT, DELETE, TRACE or CONNECT can be abused, and recommends turning off methods that are enabled without need.
+
+**Example.** Apache HTTP Server answers TRACE by default. A request `TRACE /` with a cookie comes back with status 200 and the cookie in the body, until `TraceEnable Off` is set.
+
+**What is checked.** One TRACE request is sent for the first page, with a random marker in a header and no cookie. The verdict is a fail when the answer is a 2xx response with the content type `message/http` or with the marker in its body. A server that answers TRACE with its ordinary page, as Caddy's file server does, passes. When the answer is a redirect, a 429 or a server error other than 501, it does not show what the server does with TRACE, and the verdict is "could not check": on Apache 2.4.58, a redirect configured for the first page answered `TRACE /` with 302 while TRACE was still sent back on other paths. The methods that write (PUT, DELETE, PATCH and the WebDAV methods) which the `Allow` header of the OPTIONS answers lists are named in the summary, without changing the verdict. PUT and DELETE are not sent, because they change what is on the server, so whether they work is not checked. The guide's method for this item is to try creating and deleting a file, and that remains for vulnerability testing in a test environment.
+
+**Fix and impact.** Turn TRACE off (`TraceEnable Off` in Apache) and refuse the methods the site does not use. A site that takes requests from other origins needs OPTIONS for CORS preflight requests, and an application that offers an API with PUT, DELETE or PATCH needs those methods, and the guide notes that they are not vulnerable by design there, so the methods to refuse have to be settled against what the application uses.
+
+**Wording for a report.**
+
+> The server of the site sends a TRACE request back as it received it. The method is meant for diagnosis and is not needed in service, so TRACE and the other methods the site does not use have to be turned off in the web server configuration.
+
 ## References
 
-- KISA, "2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure" (in Korean): the items WEB-04 (prevent directory listing), WEB-07 (remove unnecessary files from the web service path), WEB-13 (restrict exposure of configuration files), DI (directory indexing), IL (information leakage) and AE (administrator page exposure)
+- KISA, "2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure" (in Korean): the items WEB-04 (prevent directory listing), WEB-07 (remove unnecessary files from the web service path), WEB-13 (restrict exposure of configuration files), WEB-18 (disable WebDAV), WEB-22 (error page management), DI (directory indexing), EP (insufficient error pages), IL (information leakage), AE (administrator page exposure) and WM (abuse of unnecessary methods)
 - KISA's certification criteria handbook for ISMS-P (November 2023, in Korean): 2.6.3 Application access, 2.10.3 Public server security. The content of 2.6.3 was confirmed through a secondary source that quotes the handbook
 - Apache HTTP Server documentation: [mod_autoindex](https://httpd.apache.org/docs/2.4/mod/mod_autoindex.html), [mod_status](https://httpd.apache.org/docs/2.4/mod/mod_status.html), [mod_info](https://httpd.apache.org/docs/2.4/mod/mod_info.html)
-- nginx documentation: [ngx_http_autoindex_module](https://nginx.org/en/docs/http/ngx_http_autoindex_module.html)
+- nginx documentation: [ngx_http_autoindex_module](https://nginx.org/en/docs/http/ngx_http_autoindex_module.html), [error_page](https://nginx.org/en/docs/http/ngx_http_core_module.html#error_page), [ngx_http_dav_module](https://nginx.org/en/docs/http/ngx_http_dav_module.html)
+- Apache HTTP Server documentation: [ErrorDocument](https://httpd.apache.org/docs/2.4/mod/core.html#errordocument), [TraceEnable](https://httpd.apache.org/docs/2.4/mod/core.html#traceenable), [mod_dav](https://httpd.apache.org/docs/2.4/mod/mod_dav.html)
+- RFC 9110, HTTP Semantics: [the OPTIONS and TRACE methods](https://www.rfc-editor.org/rfc/rfc9110#name-methods). RFC 4918, [HTTP Extensions for Web Distributed Authoring and Versioning (WebDAV)](https://www.rfc-editor.org/rfc/rfc4918)
 - The marks of listing pages and default pages were confirmed against the real output and the distributed files of nginx 1.24, Apache 2.4.58, Caddy 2.6.2, PHP 8.3 and Tomcat 10.1. The listing pages of IIS, lighttpd and later versions of Caddy were not confirmed on real servers
+- The error pages and the answers to OPTIONS and TRACE were confirmed on nginx 1.24, Apache 2.4.58, Caddy 2.6.2 and the built-in server of Python 3.13 (December 2026). The mark of the Tomcat error page follows the source of its error report valve (10.1) and was not confirmed on a running server, and the mark of the IIS error page was not confirmed on a real server

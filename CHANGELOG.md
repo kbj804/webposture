@@ -4,6 +4,44 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [Unreleased]
+
+아직 릴리스하지 않은 변경입니다. KISA 가이드의 웹 관련 47개 항목(웹 서비스 26개, Web Application 21개) 가운데 외부에서 판정하는 항목을 8개에서 13개로 늘리고, 나머지 항목의 확인 방법을 HTML 리포트에 싣습니다. 점검 항목은 29개에서 34개(기본 점검 25개, 요청한 경우에만 실행하는 점검 9개)가 됩니다. 기존 29개 항목의 판정 기준과 JSON 형식(`schema_version` 0.6)은 0.4.0과 같으며, 점검 기준 버전은 0.5가 됩니다. 기본 점검의 `findings`에 TLS-09가 추가되고, `--exposure`를 지정하지 않은 결과의 `skipped`에 네 항목이 추가됩니다.
+
+### 추가
+
+- TLS-09 TLS 활성화(중요도 상): 443번 포트에서 TLS 연결이 성립하는지 확인합니다. KISA 가이드의 WEB-20(SSL/TLS 활성화)을 직접 판정하는 항목이며, 이전에는 TLS-02부터 TLS-05까지가 이 항목의 관련 점검으로만 표기되었습니다. 연결을 새로 만들지 않고 기존 프로브의 결과로 판정합니다. 80번 포트가 HTTP로 응답하는데 443번 포트가 연결을 거부하면 취약, 443번 포트가 다른 이유로 응답하지 않으면 점검 불가로 판정합니다.
+- EXP-05 기본 에러 페이지(중요도 하)와 EXP-06 에러 페이지의 정보 노출(중요도 중): 노출 점검이 이미 요청하는 존재할 수 없는 경로의 응답을 사이트의 에러 페이지로 확인합니다. EXP-05는 nginx, Apache HTTP Server, Tomcat, IIS, Python 내장 서버의 기본 에러 페이지인지, EXP-06은 서버 버전, 스택 트레이스, 서버의 파일 경로, 프레임워크의 디버그 페이지가 표시되는지 확인합니다. KISA 가이드의 WEB-22(에러 페이지 관리)와 EP(에러 페이지 적용 미흡)에 대응합니다. 이 두 항목을 위해 추가로 보내는 요청은 없으며, 표시된 내용은 리포트에 기록하지 않습니다.
+- EXP-07 WebDAV 활성화(중요도 중)와 EXP-08 불필요한 HTTP 메서드(중요도 하): 노출 점검이 경로 요청을 마친 뒤 OPTIONS 요청 두 개(첫 페이지와 존재할 수 없는 경로)와 TRACE 요청 하나(첫 페이지)를 보냅니다. EXP-07은 OPTIONS 응답에 WebDAV를 알리는 헤더가 있는지, EXP-08은 서버가 TRACE 요청의 내용을 돌려주는지 확인하며, OPTIONS 응답의 `Allow` 헤더에 적힌 쓰기 메서드를 요약에 기재합니다. KISA 가이드의 WEB-18(웹 서비스 WebDAV 비활성화)과 WM(불필요한 Method 악용)에 대응합니다. PUT, DELETE처럼 서버에 저장된 내용을 바꾸는 요청은 보내지 않습니다.
+- 다섯 항목의 조치 방법과 nginx, Apache, Caddy 설정 예시를 추가했습니다(`webposture explain EXP-07` 등).
+- HTML 리포트의 "이 점검이 다루지 않는 가이드 항목"이 항목 이름의 목록에서 표로 바뀌었습니다. 항목마다 가이드 판단 기준의 요지와 쪽 번호, 확인 방식(외부 점검, 능동 시험(입력값 조작), 능동 시험(계정 필요), 서버 내부 확인), 확인 방법을 제시합니다. 대응 점검 없이 관련 점검만 있는 항목에는 "직접 확인하는 방법"을 함께 표시합니다.
+- `kisa_web.yaml`에 47개 항목 전부의 쪽 번호, 판단 기준의 요지, 확인 방식, 확인 방법을 한국어와 영어로 기록했습니다. 확인 방식의 분류는 가이드의 판단 기준과 점검 방법을 읽고 webposture가 정한 것입니다(외부 점검 13개, 입력값을 조작하는 능동 시험 5개, 계정이 필요한 능동 시험 10개, 서버 내부 확인 19개).
+
+### 변경
+
+- 노출 점검은 GET 이외에 OPTIONS 요청 두 개와 TRACE 요청 하나를 보냅니다. 요청 상한(40회)은 이전과 같습니다. 리포트의 요청 목록에는 메서드가 그대로 기록됩니다. 명령줄의 `--exposure` 도움말, MCP `scan` 도구의 설명, 리포트의 점검 방법 문장에 이 요청을 기재했습니다.
+- 노출 점검은 존재할 수 없는 경로의 응답이 에러 응답이면 그 본문의 앞부분(64KB 이내)을 읽어 정해진 표식과 대조합니다. 이전에는 2xx 응답의 본문만 읽었습니다. 읽은 내용은 저장하지 않습니다.
+- 노출 점검의 요청에는 쿠키를 넣지 않습니다. 이전에는 사이트가 응답에서 설정한 쿠키가 같은 점검의 이후 요청에 함께 전송되었습니다. 이제 응답을 받을 때마다 쿠키를 버리므로, TRACE 요청을 포함한 모든 요청이 쿠키 없이 전송됩니다.
+- OPTIONS 응답의 `Allow` 헤더에서는 알려진 메서드 이름만 기록합니다. 그 밖의 문자열은 서버가 보낸 값이므로 결과에 남기지 않습니다.
+- 리포트의 점검 방법 문장은 실제로 전송한 OPTIONS와 TRACE 요청의 수를 기재합니다. 노출 점검이 중단되어 이 요청을 보내지 못했거나 0.4.0의 결과로 리포트를 다시 생성한 경우에는 GET 요청만 보냈다고 기재합니다.
+- WEB-20(SSL/TLS 활성화)은 TLS-09가 직접 판정하므로 HTML 리포트에서 이 항목에 자동 점검 결과가 표시됩니다. SN(데이터 평문 전송)에는 TLS-09가 관련 점검으로 추가됩니다.
+- 가이드 원문 안의 불일치는 항목표를 따랐습니다. 자동화 공격은 항목표(678쪽)에서 AU이고 항목 상세(777쪽)에는 CC로 인쇄되어 있으나, CC는 쿠키 변조의 코드이므로 AU로 표기합니다. WEB-24는 항목표와 항목 상세의 소분류가 다르나, webposture는 소분류를 사용하지 않습니다.
+
+### 문서
+
+- [점검 항목 해설: 노출](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.ko.md)에 EXP-05부터 EXP-08까지를, [점검 항목 해설: TLS](https://github.com/kbj804/webposture/blob/main/docs/checks/tls.ko.md#tls-09-tls-활성화)에 TLS-09를 추가했습니다. 노출 점검이 보내는 요청의 범위에 OPTIONS와 TRACE를 기재했습니다.
+- README, 아키텍처 문서, MCP 문서, HTML 리포트 설계 문서, 점검 예시 리포트를 새 항목에 맞게 수정했습니다.
+
+### 테스트
+
+- 새 항목의 판정과 프로브가 사용하는 메서드(GET, OPTIONS, TRACE뿐인지)를 메모리 안의 모의 서버로 확인했습니다. 에러 페이지의 표식은 nginx 1.24, Apache 2.4.58, Python 3.13 내장 서버가 실제로 보낸 본문으로 확인했습니다. Tomcat의 표식은 에러 리포트 밸브의 소스(10.1)를 따랐으며 실행 중인 서버에서 확인하지 못했고, IIS의 표식은 실제 서버에서 확인하지 못했습니다.
+- 로컬 장비의 nginx 1.24, Apache 2.4.58, Caddy 2.6.2를 대상으로 새 항목이 취약으로 판정되고 조치 예시를 적용하면 양호로 판정되는지 확인했습니다(`tests/lab`). 이 과정에서 두 가지를 확인했습니다. Apache는 WebDAV를 켠 상태에서도 시작 페이지가 있는 디렉터리의 OPTIONS 응답에는 DAV 헤더를 넣지 않으므로 프로브는 존재할 수 없는 경로에도 OPTIONS를 보냅니다. Apache에서는 `Dav On`이 남아 있으면 다른 블록의 `Dav Off`로 WebDAV가 꺼지지 않으므로 조치 예시는 그 줄 자체를 고치도록 안내합니다.
+- `dav_methods`를 설정한 nginx는 OPTIONS 응답에 WebDAV가 드러나지 않아 EXP-07이 양호로 판정됩니다. 이 한계를 점검 요약과 해설 문서에 기재했습니다. 첫 페이지를 리다이렉트하는 Apache는 TRACE가 켜져 있어도 `TRACE /`에 302로 응답하므로, EXP-07과 EXP-08은 리다이렉트, 429, 서버 오류 응답을 서버의 답으로 보지 않고 점검 불가로 판정합니다. EXP-05는 식별 대상(nginx 계열, Apache HTTP Server, Tomcat, IIS, Python 내장 서버) 이외의 소프트웨어의 기본 에러 페이지를 식별하지 못하며, 양호 요약에 이 점을 기재합니다. 운영 중인 서비스를 대상으로 새 항목을 실행한 사례는 아직 없습니다.
+
+### English summary
+
+Not released yet. Of the 47 web items of the KISA guide (26 web service, 21 web application), the number judged from outside goes from eight to thirteen, and the HTML report now says how each of the other items is confirmed. There are 34 checks instead of 29: 25 in the default scan and nine that run only when asked for. The verdict rules of the existing 29 checks and the JSON format (`schema_version` 0.6) are the same as in 0.4.0; the check criteria version becomes 0.5. `findings` of a default scan gains TLS-09, and `skipped` of a scan without `--exposure` gains four checks. New checks: TLS-09 (TLS enabled, high) judges the guide's WEB-20 directly from what the existing probes saw, with no new connection: a fail when port 80 answers over HTTP while port 443 refuses the connection, "could not check" when port 443 is silent for another reason. EXP-05 (default error page, low) and EXP-06 (information in error pages, medium) read the answer to the path that cannot exist, which the exposure checks already request, as the error page of the site, and map to WEB-22 and EP; what the page shows is not recorded. EXP-07 (WebDAV, medium) and EXP-08 (unneeded HTTP methods, low) add two OPTIONS requests (the first page and the path that cannot exist) and one TRACE request to the exposure checks and map to WEB-18 and WM; the writing methods an `Allow` header lists are named in the summary. No request that changes what is stored on the server, such as PUT or DELETE, is sent, and the limit of 40 requests is unchanged. All five have fixes with configuration examples for nginx, Apache and Caddy. In the HTML report, the list of guide items the scan does not cover is now a table with the gist of each criterion, its page, the way the item is confirmed (a check from outside, an active test with manipulated input, an active test that needs an account, or a look inside the server) and what to look at, and an item with only related checks shows how to confirm the item itself. `kisa_web.yaml` records this for all 47 items in Korean and English; the sorting (13 outside, 5 and 10 active, 19 inside) is webposture's reading of the guide. Where the guide disagrees with itself, the item tables were followed: automated attack is AU in the table on page 678 and printed as CC on its detail page, and is recorded as AU. The error page marks were confirmed against what nginx 1.24, Apache 2.4.58 and Python 3.13 send; the Tomcat mark follows the source of its error report valve and the IIS mark was not confirmed on a real server. The new checks and their examples were run against nginx 1.24, Apache 2.4.58 and Caddy 2.6.2 on a local machine. Two findings from that: Apache with WebDAV on does not show the DAV header for a directory that has an index page, so the probe also asks a path that cannot exist; and on Apache a `Dav Off` in another block does not turn WebDAV off while a `Dav On` remains, so the example says to change that line. nginx with `dav_methods` shows nothing in its answer to OPTIONS and passes EXP-07, a limit the summary of the check and the guide state. An Apache that redirects its first page answers `TRACE /` with 302 while TRACE is still on, so EXP-07 and EXP-08 do not take a redirect, a 429 or a server error for the server's answer and say "could not check". EXP-05 does not recognize the default error pages of software other than nginx and servers built on it, Apache HTTP Server, Tomcat, IIS and Python's built-in server, and its pass summary says so. Also changed: the requests of the exposure checks carry no cookie (before, a cookie the site set in an answer was sent with the later requests of the same probe; it is now dropped after each answer, so every request, TRACE included, goes out without one); only known method names are kept from an `Allow` header; and the reports state the number of OPTIONS and TRACE requests actually sent, or GET only when the probe stopped before them or a result of 0.4.0 is rendered again. The new checks have not yet been run against a service in operation.
+
 ## [0.4.0] - 2026-12-23
 
 MCP 서버와 HTML 리포트, 요청한 경우에만 실행하는 다섯 항목(노출 점검 네 항목과 DNS 영역 전송 점검), 그리고 기본 점검에 포함되는 네 항목(인증서 체인의 CA 키를 확인하는 TLS-08과 DNS 점검 세 항목)을 추가한 버전입니다. 기본 점검은 20개에서 24개 항목이 되었으며, 기존 20개 항목의 판정 기준과 JSON 형식(`schema_version` 0.6)은 0.3.0과 같습니다. 결과의 `findings`에 네 항목이 추가되므로, 기존 사이트를 다시 점검하면 취약 개수가 늘어날 수 있습니다. `--exposure`를 지정하지 않은 결과에는 노출 점검 네 항목과 영역 전송 점검이 미점검(`skipped`)으로 기재됩니다. KISA 가이드 항목과의 대응에 웹 서비스 분야를 추가하여 점검 기준 버전이 0.4가 되었으며, 리포트와 JSON에 표기되는 KISA 코드가 일부 항목에서 늘어납니다.

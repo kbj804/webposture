@@ -87,12 +87,12 @@ The server instructions, which the client passes to the model, describe this ord
 | --- | --- |
 | `host` (required) | Host to scan, such as `example.com` or `www.example.com`. A URL is reduced to its host. IP addresses are refused |
 | `format` | `markdown` (default) or `json` |
-| `exposure` | When `true`, the exposure checks (EXP-01 to EXP-04) and the zone transfer check (DNS-04) run as well. The default is `false` |
+| `exposure` | When `true`, the exposure checks (EXP-01 to EXP-08) and the zone transfer check (DNS-04) run as well. The default is `false` |
 | `lang` | `ko` or `en` |
 
 The result is the report as text. `markdown` is the same report that `webposture scan` writes to `report.md`: results by check, the fix for each failed check, the post-quantum readiness score and the list of requests sent. `json` is the same data that `webposture scan --format json` writes, with `schema_version` identifying the format. The JSON form carries the key of each fix, not its text, so `explain_check` supplies the fixes.
 
-With `exposure`, at most 40 more GET requests go to a fixed list of 25 paths beyond the first page. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The same argument also runs the zone transfer check (DNS-04), which sends one zone transfer request to each name server of the verified domain (at most 8). The report of a scan without it lists the five checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
+With `exposure`, at most 40 more requests are sent: GET requests to a fixed list of 25 paths beyond the first page, and two OPTIONS requests and one TRACE request. No request that writes, such as PUT or DELETE, is sent. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The same argument also runs the zone transfer check (DNS-04), which sends one zone transfer request to each name server of the verified domain (at most 8). The report of a scan without it lists the nine checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
 DNS-01 to DNS-03 are judged, as on the command line, from lookups at two public DNS resolvers, and no argument concerns them. How DNS-04 makes its request is set out in the [check guide: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.md#dns-04-dns-zone-transfer-restriction).
 

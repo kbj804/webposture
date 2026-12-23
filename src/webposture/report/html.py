@@ -39,8 +39,11 @@ from webposture.report.render import (
     fixes_for,
     group_lines,
     group_rows,
+    has_checks,
+    last_exposure_check,
     pqc_line,
     report_time,
+    requests_with,
     score_rows,
     summary_counts,
     timeline,
@@ -163,6 +166,27 @@ class KisaRow:
     direct: tuple[Finding, ...]
     related: tuple[Finding, ...]
     verdict: Verdict
+    how: str | None = None
+    """How the item is confirmed, shown when no check of the report judges it directly."""
+
+
+@dataclass(frozen=True)
+class GuideItem:
+    """One item of the KISA guide that no check of the report bears on."""
+
+    code: str
+    name: str
+    importance: str
+    """The importance the guide gives the item, as a label."""
+
+    page: int | None = None
+    criterion: str | None = None
+    method: str | None = None
+    """How the item can be confirmed, as a label: by a check from outside, by an active
+    test, or inside the server."""
+
+    how: str | None = None
+    """What to look at to confirm the item."""
 
 
 @dataclass(frozen=True)
@@ -173,8 +197,8 @@ class AreaCoverage:
     chapter: int
     total: int
     covered: tuple[str, ...]
-    uncovered: tuple[tuple[str, str, str], ...]
-    """``(code, name, importance label)`` of the items no check bears on."""
+    uncovered: tuple[GuideItem, ...]
+    """The items no check bears on, with how each of them is confirmed."""
 
 
 def _item_verdict(direct: tuple[Finding, ...]) -> Verdict:
@@ -238,9 +262,25 @@ def kisa_rows(report: Report) -> list[KisaRow]:
                 direct=own,
                 related=tuple(related.get(code, ())),
                 verdict=_item_verdict(own),
+                how=None if own else detail.get("how"),
             )
         )
     return rows
+
+
+def _guide_item(code: str, name: str) -> GuideItem:
+    data = guide()
+    detail = data["details"].get(code, {})
+    method = data.get("methods", {}).get(detail.get("method"), {})
+    return GuideItem(
+        code=code,
+        name=name,
+        importance=_importance_label(code) or "",
+        page=detail.get("page"),
+        criterion=detail.get("criterion"),
+        method=method.get("label"),
+        how=detail.get("how"),
+    )
 
 
 def kisa_coverage(report: Report) -> list[AreaCoverage]:
@@ -262,9 +302,7 @@ def kisa_coverage(report: Report) -> list[AreaCoverage]:
                 total=len(codes),
                 covered=tuple(code for code in codes if code in touched),
                 uncovered=tuple(
-                    (code, names[code], _importance_label(code) or "")
-                    for code in codes
-                    if code not in touched
+                    _guide_item(code, names[code]) for code in codes if code not in touched
                 ),
             )
         )
@@ -456,8 +494,14 @@ def bar_segments(counts: dict[str, int]) -> list[tuple[str, int, int]]:
     return segments
 
 
-def _scope_limits(exposure: bool) -> list[str]:
-    """Which pages the verdicts rest on. Longer when the exposure checks ran."""
+def _scope_limits(
+    exposure: bool, last: str = "EXP-08", error_pages: bool = True, methods: bool = True
+) -> list[str]:
+    """Which pages the verdicts rest on. Longer when the exposure checks ran.
+
+    ``last`` is the highest exposure check of the report, and the two flags say whether the
+    error page checks and the method checks are in it: a result of 0.4.0 has neither.
+    """
     if not exposure:
         return [
             tr(
@@ -467,33 +511,61 @@ def _scope_limits(exposure: bool) -> list[str]:
                 "login, other paths and other subdomains were not checked.",
             )
         ]
-    return [
+    limits = [
         tr(
-            "노출 점검(EXP-01부터 EXP-04)을 제외한 항목은 첫 페이지의 응답 헤더로 판정합니다. "
+            f"노출 점검(EXP-01부터 {last})을 제외한 항목은 첫 페이지의 응답 헤더로 판정합니다. "
             "로그인 이후 페이지와 다른 하위 도메인은 점검하지 않았습니다.",
-            "Apart from the exposure checks (EXP-01 to EXP-04), verdicts rest on the response "
+            f"Apart from the exposure checks (EXP-01 to {last}), verdicts rest on the response "
             "headers of the first page. Pages behind a login and other subdomains were not "
             "checked.",
         ),
         tr(
-            "노출 점검은 첫 페이지 밖의 정해진 경로만 확인합니다. 양호는 그 경로에서 발견되지 "
-            "않았음을 뜻하며, 다른 경로에 같은 문제가 없음을 뜻하지 않습니다. 파일 이름을 "
-            "추측하거나 링크를 따라가지 않았고, 로그인은 시도하지 않았습니다.",
-            "The exposure checks look only at a fixed list of paths beyond the first page. A "
-            "pass means nothing was found on those paths. It does not mean that no other path "
-            "has the same problem. No file names were guessed, no links were followed, and no "
+            "EXP-01부터 EXP-04는 첫 페이지 밖의 정해진 경로만 확인합니다. 양호는 그 경로에서 "
+            "발견되지 않았음을 뜻하며, 다른 경로에 같은 문제가 없음을 뜻하지 않습니다. 파일 "
+            "이름을 추측하거나 링크를 따라가지 않았고, 로그인은 시도하지 않았습니다.",
+            "EXP-01 to EXP-04 look only at a fixed list of paths beyond the first page. A pass "
+            "means nothing was found on those paths. It does not mean that no other path has "
+            "the same problem. No file names were guessed, no links were followed, and no "
             "login was attempted.",
         ),
         tr(
-            "EXP-04는 로그인 화면이나 인증 요청이 외부에 응답하는지만 확인합니다. 접근 제한이나 "
-            "2차 인증의 적용 여부는 확인할 수 없으므로, 취약 판정은 운용 상황을 확인하여 최종 "
-            "판단해야 합니다.",
+            "EXP-04는 로그인 화면이나 인증 요청이 외부에 응답하는지만 확인합니다. 접근 "
+            "제한이나 2차 인증의 적용 여부는 확인할 수 없으므로, 취약 판정은 운용 상황을 "
+            "확인하여 최종 판단해야 합니다.",
             "EXP-04 only looks at whether a login form or an authentication prompt answers "
-            "from outside. Whether access restrictions or a second authentication factor "
-            "apply cannot be seen, so a Fail verdict needs a final judgement on how the page "
-            "is operated.",
+            "from outside. Whether access restrictions or a second authentication factor apply "
+            "cannot be seen, so a Fail verdict needs a final judgement on how the page is "
+            "operated.",
         ),
     ]
+    if error_pages:
+        limits.append(
+            tr(
+                "EXP-05와 EXP-06은 존재하지 않는 경로 하나의 응답으로 판정합니다. 다른 에러 "
+                "코드(400, 403, 500 등)의 페이지와 잘못된 입력으로 발생하는 오류 화면은 확인하지 "
+                "않았습니다.",
+                "EXP-05 and EXP-06 rest on the answer to one path that does not exist. The pages "
+                "for other error codes (400, 403, 500 and so on) and the pages shown when wrong "
+                "input causes an error were not checked.",
+            )
+        )
+    if methods:
+        limits.append(
+            tr(
+                "EXP-07과 EXP-08은 OPTIONS 요청(첫 페이지와 존재하지 않는 경로)과 TRACE 요청(첫 "
+                "페이지)의 응답으로 판정합니다. "
+                "OPTIONS 응답에 드러나지 않는 WebDAV 설정(예: nginx의 dav_methods)과 다른 "
+                "디렉터리의 설정은 확인할 수 없습니다. PUT과 DELETE는 서버의 내용을 바꾸므로 "
+                "보내지 않았으며, 그 메서드가 동작하는지는 확인하지 않았습니다.",
+                "EXP-07 and EXP-08 rest on the answers to OPTIONS requests (the first page and a "
+                "path that does not exist) and a TRACE request (the first page). A WebDAV "
+                "setting that does not show in an answer to OPTIONS, such as "
+                "dav_methods in nginx, and the settings of other directories cannot be seen. PUT "
+                "and DELETE change what is on the server, so they were not sent, and whether they "
+                "work was not checked.",
+            )
+        )
+    return limits
 
 
 def _dns_limits(zone_transfer: bool = False) -> list[str]:
@@ -571,11 +643,17 @@ def check_families(report: Report) -> str:
 
 
 def method_limits(
-    exposure: bool = False, dns: bool = False, zone_transfer: bool = False
+    exposure: bool = False,
+    dns: bool = False,
+    zone_transfer: bool = False,
+    *,
+    last_exposure: str = "EXP-08",
+    error_pages: bool = True,
+    methods: bool = True,
 ) -> list[str]:
     """What the scan looked at and what it did not, as in the Markdown report."""
     return [
-        *_scope_limits(exposure),
+        *_scope_limits(exposure, last_exposure, error_pages, methods),
         tr(
             "다른 호스트로 가는 리다이렉트는 따라가지 않습니다. 소유 인증을 확인한 호스트에만 "
             "요청을 보냅니다.",
@@ -734,7 +812,16 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
         "tls_handshakes": tls_handshakes,
         "zone_requests": zone_requests,
         "zone_transfer_ran": zone_transfer_ran(report),
-        "limits": method_limits(exposure_ran(report), dns_ran(report), zone_transfer_ran(report)),
+        "limits": method_limits(
+            exposure_ran(report),
+            dns_ran(report),
+            zone_transfer_ran(report),
+            last_exposure=last_exposure_check(report),
+            error_pages=has_checks(report, "EXP-05", "EXP-06"),
+            methods=has_checks(report, "EXP-07", "EXP-08"),
+        ),
+        "options_requests": requests_with(report, "OPTIONS"),
+        "trace_requests": requests_with(report, "TRACE"),
         "exposure_ran": exposure_ran(report),
         "dns_ran": dns_ran(report),
         "families": check_families(report),
@@ -757,6 +844,7 @@ __all__ = [
     "Comparison",
     "ComparisonError",
     "Fix",
+    "GuideItem",
     "IsmsRow",
     "KisaRow",
     "Verdict",

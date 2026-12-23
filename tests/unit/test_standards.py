@@ -11,6 +11,7 @@ from webposture.scan import (
     EXPOSURE_CHECKS,
     HTTP_CHECKS,
     TLS_CHECKS,
+    TLS_ENABLED_CHECK,
     ZONE_TRANSFER_CHECK,
 )
 
@@ -19,27 +20,37 @@ def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_29_checks_in_six_families() -> None:
+def test_there_are_34_checks_in_six_families() -> None:
     checks = load_checks()
-    assert len(checks) == 29
+    assert len(checks) == 34
     families = [check_id.split("-")[0] for check_id in checks]
     assert {family: families.count(family) for family in set(families)} == {
-        "TLS": 8,
+        "TLS": 9,
         "HDR": 8,
         "CKY": 3,
         "PQC": 2,
         "DNS": 4,
-        "EXP": 4,
+        "EXP": 8,
     }
 
 
 def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
-    run_by = [*HTTP_CHECKS, *TLS_CHECKS, *DNS_CHECKS, ZONE_TRANSFER_CHECK, *EXPOSURE_CHECKS]
+    run_by = [
+        *HTTP_CHECKS,
+        *TLS_CHECKS,
+        TLS_ENABLED_CHECK,
+        *DNS_CHECKS,
+        ZONE_TRANSFER_CHECK,
+        *EXPOSURE_CHECKS,
+    ]
     assert sorted(run_by) == sorted(load_checks())
     # The exposure checks are the ones a scan only runs when asked, and they come last.
-    assert list(load_checks())[-4:] == list(EXPOSURE_CHECKS)
+    assert len(EXPOSURE_CHECKS) == 8
+    assert list(load_checks())[-8:] == list(EXPOSURE_CHECKS)
     # Before them comes the zone transfer check, which is asked for with the same option.
-    assert list(load_checks())[-8:-4] == [*DNS_CHECKS, ZONE_TRANSFER_CHECK]
+    assert list(load_checks())[-12:-8] == [*DNS_CHECKS, ZONE_TRANSFER_CHECK]
+    # "TLS enabled" rests on the HTTP probe and both TLS probes, so it has a place of its own.
+    assert TLS_ENABLED_CHECK == "TLS-09"
 
 
 def test_every_reference_points_at_a_known_item() -> None:

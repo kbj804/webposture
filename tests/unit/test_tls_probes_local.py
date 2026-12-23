@@ -358,6 +358,8 @@ def test_closed_port(store: DomainStore) -> None:
     observed = hello(store, connect)
     assert observed.error == "연결을 거부했습니다"
     assert observed.versions == {} and observed.requests == []
+    # "Refused" is told apart from other failures: TLS-09 calls only this one "no TLS".
+    assert observed.refused is True
 
 
 def test_server_that_says_nothing_is_unknown_not_refused(store: DomainStore) -> None:
@@ -382,6 +384,7 @@ def test_server_that_says_nothing_is_unknown_not_refused(store: DomainStore) -> 
     }
     assert observed.weak_suites is None and observed.rsa_key_exchange is None
     assert all(value is None for value in observed.groups.values())
+    assert observed.refused is False
 
 
 def test_non_tls_service_is_unknown(store: DomainStore) -> None:

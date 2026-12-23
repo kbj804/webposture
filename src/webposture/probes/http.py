@@ -308,6 +308,13 @@ def read_prefix(response: httpx.Response, limit: int) -> bytes | None:
     coding = response.headers.get("content-encoding", "").strip().lower()
     if coding not in ("", "identity", "gzip", "x-gzip"):
         return None
+    if response.is_stream_consumed:
+        # A body that was handed over whole, not streamed. The probes always stream, so this
+        # is a response built in memory; there is nothing left on the wire to take.
+        try:
+            return response.content[:limit]
+        except httpx.ResponseNotRead:
+            return None
     inflate = zlib.decompressobj(16 + zlib.MAX_WBITS) if "gzip" in coding else None
     data = b""
     try:
@@ -362,8 +369,15 @@ class _Session:
         *,
         headers: dict[str, str] | None = None,
         body_limit: int = 0,
+        method: str = "GET",
+        error_body: bool = False,
     ) -> Fetched:
-        """Send one GET. ``body_limit`` above zero also reads that many bytes of a 2xx body."""
+        """Send one request, a GET unless ``method`` says otherwise.
+
+        ``body_limit`` above zero also reads that many bytes of a 2xx body. With
+        ``error_body`` the start of a 4xx or 5xx body is read as well, which is how the
+        exposure probe looks at an error page.
+        """
         addresses = list(self.target.addresses[:MAX_ADDRESSES])
         if self._preferred in addresses:
             addresses.remove(self._preferred)
@@ -377,13 +391,15 @@ class _Session:
         for address in addresses:
             self.budget.spend()
             try:
-                response, body = self._send(scheme, address, raw_path, headers or {}, body_limit)
+                response, body = self._send(
+                    scheme, address, raw_path, headers or {}, body_limit, method, error_body
+                )
             except httpx.HTTPError as exc:
                 message, was_refused = describe_error(exc)
                 refused += int(was_refused)
                 failure = _RequestFailedError(message)
                 self.requests.append(
-                    RequestRecord(method="GET", url=display, address=address, error=message)
+                    RequestRecord(method=method, url=display, address=address, error=message)
                 )
                 continue
             self._preferred = address
@@ -391,7 +407,7 @@ class _Session:
                 self.last_secure_path = raw_path
             self.requests.append(
                 RequestRecord(
-                    method="GET", url=display, address=address, status=response.status_code
+                    method=method, url=display, address=address, status=response.status_code
                 )
             )
             exchange = HttpExchange(
@@ -410,12 +426,19 @@ class _Session:
         raise failure
 
     def _send(
-        self, scheme: str, address: str, raw_path: str, headers: dict[str, str], body_limit: int
+        self,
+        scheme: str,
+        address: str,
+        raw_path: str,
+        headers: dict[str, str],
+        body_limit: int,
+        method: str = "GET",
+        error_body: bool = False,
     ) -> tuple[httpx.Response, bytes | None]:
         # The URL carries the verified address; the host name goes in Host and SNI.
         literal = f"[{address}]" if ":" in address else address
         request = self.client.build_request(
-            "GET",
+            method,
             f"{scheme}://{literal}{raw_path}",
             headers={
                 "host": self.target.host,
@@ -427,10 +450,13 @@ class _Session:
         )
         response = self.client.send(request, stream=True)
         # Headers are all the first-page checks need, so their body is never read. Only a
-        # caller that names a limit gets the start of a successful body.
+        # caller that names a limit gets the start of a successful body, and the start of
+        # an error body only when it asks for that too.
         body: bytes | None = None
+        status = response.status_code
+        wanted = 200 <= status < 300 or (error_body and 400 <= status < 600)
         try:
-            if body_limit > 0 and 200 <= response.status_code < 300:
+            if body_limit > 0 and wanted:
                 body = read_prefix(response, body_limit)
         finally:
             response.close()

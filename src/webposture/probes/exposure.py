@@ -1,28 +1,35 @@
-"""Exposure probe: a short, fixed list of paths that should not answer from outside.
+"""Exposure probe: a short, fixed list of requests beyond the first page.
 
 The probe only runs when the scan is asked for it (``webposture scan --exposure``). The
 first-page checks send three requests to ``/``; this probe asks for paths the owner did
-not link to, which a firewall or an intrusion detection system may report. That is why it
-is a choice and not the default.
+not link to and uses two methods a visitor does not send, which a firewall or an intrusion
+detection system may report. That is why it is a choice and not the default.
 
-What it sends, all of it read-only ``GET`` requests to the verified host:
+What it sends, all of it to the verified host and none of it with a request body:
 
-1. One path that cannot exist, to learn how the site answers a page that is not there.
-2. The paths in :data:`PATHS`, once each: six directories, four repository and
+1. One ``GET`` for a path that cannot exist, to learn how the site answers a page that is
+   not there. When the answer redirects within the host, the target is requested once.
+   The start of the answer is also read as the site's error page.
+2. One ``GET`` for each path in :data:`PATHS`: six directories, four repository and
    environment files, seven default pages of server software, eight administrator paths.
 3. For an administrator path that redirects within the host, the redirect target, once.
+4. Two ``OPTIONS`` requests, for ``/`` and for the path that cannot exist, and one
+   ``TRACE`` request for ``/``. They ask which methods the server offers. None of the
+   three changes anything on the server.
 
 Rules the probe keeps, on top of those of :mod:`webposture.probes.http`:
 
 - The list is fixed and public. No word list, no guessing of file names, no crawling.
 - At most :data:`MAX_REQUESTS` requests, out of the budget the whole scan shares.
 - It stops when the server answers 429 or stays silent :data:`MAX_SILENT` times in a row.
-  Paths it did not reach are reported as not checked, never as safe.
-- It never logs in, never submits a form, and sends nothing but ``GET``.
-- It reads the start of a successful response body (:data:`FILE_BYTES` for a file,
-  :data:`PAGE_BYTES` for a page) and compares it in memory with the fixed marks below.
-  What it keeps is which mark matched. The bytes themselves are never stored, printed
-  or put in a report, so an exposed ``.env`` does not travel any further through this tool.
+  What it did not reach is reported as not checked, never as safe.
+- It never logs in, never submits a form, and sends nothing but ``GET``, ``OPTIONS`` and
+  ``TRACE``. It never sends ``PUT``, ``DELETE`` or any other method that writes.
+- No request carries a cookie. A cookie the site sets is dropped after each answer.
+- It reads the start of a response body (:data:`FILE_BYTES` for a file, :data:`PAGE_BYTES`
+  for a page) and compares it in memory with the fixed marks below. What it keeps is which
+  mark matched. The bytes themselves are never stored, printed or put in a report, so an
+  exposed ``.env`` or a stack trace does not travel any further through this tool.
 """
 
 from __future__ import annotations
@@ -44,13 +51,40 @@ from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
 from webposture.probes.tls_cert import trusted_context
 
 MAX_REQUESTS = 40
-"""Upper bound on the requests of this probe. The paths below need at most 35."""
+"""Upper bound on the requests of this probe. The paths and methods below need at most 38."""
 
 MAX_SILENT = 3
 """Unanswered requests in a row after which the probe stops."""
 
 FILE_BYTES = 512
 PAGE_BYTES = 65536
+TRACE_BYTES = 2048
+
+ROOT_PATH = "/"
+TRACE_HEADER = "x-webposture-trace"
+"""The header a ``TRACE`` request carries. A server that echoes the request returns it."""
+
+WRITING_METHODS = ("PUT", "DELETE", "PATCH", "MKCOL", "COPY", "MOVE", "PROPPATCH", "LOCK")
+"""Methods that change what is stored on a server. The probe never sends them; a check
+only mentions them when the server lists them in an ``Allow`` header."""
+
+KNOWN_METHODS = frozenset(
+    {
+        "GET",
+        "HEAD",
+        "POST",
+        "OPTIONS",
+        "TRACE",
+        "CONNECT",
+        "UNLOCK",
+        "PROPFIND",
+        "REPORT",
+        "SEARCH",
+        *WRITING_METHODS,
+    }
+)
+"""The method names kept from an ``Allow`` header. The header is text from the scanned
+server, so anything that is not one of these names is dropped, not recorded."""
 
 LISTING = "listing"
 FILES = "files"
@@ -61,8 +95,8 @@ GROUPS = (LISTING, FILES, DEFAULTS, ADMIN)
 Mark = Callable[[bytes], bool]
 
 
-def _pattern(expression: bytes) -> Mark:
-    compiled = re.compile(expression, re.IGNORECASE)
+def _pattern(expression: bytes, *, ignore_case: bool = True) -> Mark:
+    compiled = re.compile(expression, re.IGNORECASE if ignore_case else 0)
     return lambda body: compiled.search(body) is not None
 
 
@@ -104,6 +138,65 @@ MARKS: dict[str, Mark] = {
     "tomcat-docs": _pattern(rb"<title>\s*Apache Tomcat[^<]{0,60}Documentation"),
 }
 """The fixed marks a response body is compared with. A name from here is all a report keeps."""
+
+ERROR_PAGE_MARKS: dict[str, Mark] = {
+    # nginx and the servers built on it (OpenResty, Tengine) close every built-in error page
+    # with a rule and the product name: "<hr><center>nginx/1.24.0</center>".
+    "nginx-error-page": _pattern(
+        rb"<center><h1>\d{3} [^<]{1,80}</h1></center>\s*<hr><center>[^<]{1,80}</center>"
+    ),
+    # Apache httpd writes every built-in error document on this skeleton.
+    "apache-error-document": _pattern(
+        rb"<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2\.0//EN\">\s*<html><head>\s*"
+        rb"<title>\d{3} [^<]{1,80}</title>\s*</head><body>\s*<h1>"
+    ),
+    # Tomcat's ErrorReportValve: "HTTP Status 404 - Not Found" in the title and the heading.
+    "tomcat-error-report": _pattern(rb"<h1>HTTP Status \d{3} [^<]{0,300}</h1>"),
+    # IIS: the static pages under custerr ("404 - File or directory not found.") and the
+    # detailed error page.
+    "iis-error-page": _pattern(
+        rb"<title>IIS [0-9.]+ Detailed Error|<title>\d{3} - [^<]{1,120}</title>"
+        rb"[\s\S]{0,4000}?<h1>Server Error</h1>"
+    ),
+    # Python's http.server, which is meant for development.
+    "python-http-server": _pattern(rb"<h1>Error response</h1>\s*<p>Error code: \d{3}</p>"),
+}
+"""Marks of the error pages that server software builds when the site has none of its own."""
+
+ERROR_LEAK_MARKS: dict[str, Mark] = {
+    # A product name with its version, as in "nginx/1.24.0" or "Apache Tomcat/10.1.30".
+    # The names are matched as the products write them, and not inside an address: a link to
+    # "/docs/php/8.3/" or "/downloads/nginx/1.24/" on a site's own page is not a version line.
+    "server-version": _pattern(
+        rb"(?<![\w/.-])(?:nginx|openresty|Tengine|Apache(?: Tomcat)?|Microsoft-IIS|lighttpd|"
+        rb"PHP|OpenSSL|mod_\w+|JBoss(?:Web)?|WildFly|Jetty)/v?\d+\.\d+(?![\w.]*/)|"
+        rb"Jetty://\s*\d+\.\d+|ASP\.NET Version:\s*\d+\.\d+",
+        ignore_case=False,
+    ),
+    # Java, Python, PHP and .NET each print a stack trace or an error line in a fixed form.
+    # PHP's is "<b>Warning</b>: message in <b>file</b> on line <b>12</b>"; a bold "Notice:"
+    # alone is ordinary page text.
+    "stack-trace": _pattern(
+        rb"\bat [\w$.<>]+\([\w$]+\.(?:java|kt|scala|groovy):\d+\)|"
+        rb"Traceback \(most recent call last\)|"
+        rb"<b>(?:Fatal error|Parse error|Warning|Notice|Deprecated)</b>:\s[^\n]{0,600}?"
+        rb" in <b>[^<\n]{1,300}</b> on line <b>\d+</b>|"
+        rb"\[[A-Za-z.]*Exception: |\bStack Trace:\s",
+        ignore_case=False,
+    ),
+    # A path of the server's own file system.
+    "file-path": _pattern(
+        rb"/var/www/|/usr/share/nginx/|/usr/local/(?:apache2?|tomcat\d*|nginx)/|"
+        rb"/home/[\w.-]+/(?:public_html|www|htdocs)\b|"
+        rb"\b[A-Za-z]:\\(?:inetpub|wwwroot|xampp|Program Files)\\"
+    ),
+    # Django with DEBUG = True answers a missing page with its list of URL patterns.
+    "debug-page": _pattern(rb"you have <code>DEBUG = True</code>"),
+}
+"""Marks of information an error page should not show. Only the name of a mark is kept."""
+
+_METHOD_TOKEN = re.compile(r"[A-Za-z][A-Za-z-]{1,19}")
+_MAX_ALLOW_CHARS = 1024
 
 _PASSWORD_FIELD = re.compile(rb"<input\b[^>]{0,400}?\btype\s*=\s*[\"']?password", re.IGNORECASE)
 _TITLE = re.compile(rb"<title[^>]*>(.{0,300}?)</title>", re.IGNORECASE | re.DOTALL)
@@ -195,6 +288,55 @@ class PathObservation(BaseModel):
     """True when the answer is the one the site gives for a page that does not exist."""
 
 
+class ErrorPageObservation(BaseModel):
+    """The answer to the path that cannot exist, read as the site's error page."""
+
+    status: int | None = None
+    """Status of the answer that was read: the first one, or the one a redirect within
+    the host led to."""
+
+    body_read: bool = False
+    """True when the start of the body was read and compared with the marks."""
+
+    default_page: str | None = None
+    """Name of the mark in :data:`ERROR_PAGE_MARKS` that the body matched."""
+
+    leaks: list[str] = Field(default_factory=list)
+    """Names of the marks in :data:`ERROR_LEAK_MARKS` that the body matched."""
+
+
+class OptionsAnswer(BaseModel):
+    """What one ``OPTIONS`` request answered."""
+
+    path: str
+    sent: bool = False
+    status: int | None = None
+    error: str | None = None
+    dav: bool = False
+    """True when the answer carries a ``DAV`` header or ``MS-Author-Via: DAV``."""
+
+    allow: list[str] = Field(default_factory=list)
+    """Method names from the ``Allow`` and ``Public`` headers, in upper case."""
+
+
+class TraceAnswer(BaseModel):
+    """What the ``TRACE`` request answered."""
+
+    sent: bool = False
+    status: int | None = None
+    error: str | None = None
+    body_read: bool = False
+    echoed: bool = False
+    """True when the server sent the request back, which is what ``TRACE`` is for."""
+
+
+class MethodsObservation(BaseModel):
+    """Answers to the method requests. Facts only; the verdict is made in the checks."""
+
+    options: list[OptionsAnswer] = Field(default_factory=list)
+    trace: TraceAnswer = Field(default_factory=TraceAnswer)
+
+
 class ExposureObservation(BaseModel):
     """Everything the exposure probe saw."""
 
@@ -212,6 +354,13 @@ class ExposureObservation(BaseModel):
     """Why the probe stopped before the end of its list."""
 
     paths: list[PathObservation] = Field(default_factory=list)
+    error_page: ErrorPageObservation | None = None
+    """Set once the path that cannot exist has answered."""
+
+    methods: MethodsObservation | None = None
+    """Set once the path that cannot exist has answered. Requests the probe did not get
+    to are in it with ``sent`` false."""
+
     requests: list[RequestRecord] = Field(default_factory=list)
 
     def of(self, group: str) -> list[PathObservation]:
@@ -277,6 +426,39 @@ def same_answer(answer: _Answer, missing: _Answer | None, raw_path: str, missing
     return True
 
 
+def read_error_page(status: int, body: bytes | None) -> ErrorPageObservation:
+    """Compare the body of an error answer with the marks. Other answers are not read."""
+    page = ErrorPageObservation(status=status)
+    if body is None or status < 400:
+        return page
+    page.body_read = True
+    page.default_page = next((name for name, mark in ERROR_PAGE_MARKS.items() if mark(body)), None)
+    page.leaks = [name for name, mark in ERROR_LEAK_MARKS.items() if mark(body)]
+    return page
+
+
+def listed_methods(*values: str | None) -> list[str]:
+    """Known method names from ``Allow``-style header values, in upper case, without repeats.
+
+    A token that is not a method name in ``KNOWN_METHODS`` is left out, so nothing a server
+    makes up reaches the report.
+    """
+    names: list[str] = []
+    for value in values:
+        for token in _METHOD_TOKEN.findall((value or "")[:_MAX_ALLOW_CHARS]):
+            name = token.upper()
+            if name in KNOWN_METHODS and name not in names:
+                names.append(name)
+    return names
+
+
+def announces_dav(dav: str | None, author_via: str | None) -> bool:
+    """True when a ``DAV`` header is present or ``MS-Author-Via`` names DAV among its values."""
+    if (dav or "").strip():
+        return True
+    return "DAV" in {token.strip().upper() for token in (author_via or "").split(",")}
+
+
 class _StopProbe(Exception):
     """The probe must not send anything more."""
 
@@ -297,7 +479,15 @@ class _Run:
 
     # --- sending ---------------------------------------------------------------------
 
-    def _fetch(self, raw_path: str, body_limit: int) -> Fetched:
+    def _fetch(
+        self,
+        raw_path: str,
+        body_limit: int,
+        *,
+        method: str = "GET",
+        headers: dict[str, str] | None = None,
+        error_body: bool = False,
+    ) -> Fetched:
         if self.observed.stopped is not None:
             raise _StopProbe
         if self.session.budget.used - self.start_used >= MAX_REQUESTS:
@@ -307,12 +497,19 @@ class _Run:
             )
             raise _StopProbe
         try:
-            fetched = self.session.fetch(
-                self.scheme,
-                raw_path,
-                headers={"accept-encoding": "identity"},
-                body_limit=body_limit,
-            )
+            try:
+                fetched = self.session.fetch(
+                    self.scheme,
+                    raw_path,
+                    headers={"accept-encoding": "identity", **(headers or {})},
+                    body_limit=body_limit,
+                    method=method,
+                    error_body=error_body,
+                )
+            finally:
+                # Every request stands alone. A cookie the site set is not kept, so no later
+                # request, the TRACE request least of all, carries one.
+                self.session.client.cookies.clear()
         except _RequestFailedError:
             self.silent += 1
             if self.silent >= MAX_SILENT:
@@ -353,13 +550,20 @@ class _Run:
 
     def _follow(self, raw_path: str, first: _Answer) -> tuple[_Answer, str | None]:
         """``first``, or the answer one redirect further when it stays on the host."""
+        final, final_path, _ = self._follow_fetched(first)
+        return final, final_path
+
+    def _follow_fetched(
+        self, first: _Answer, *, error_body: bool = False
+    ) -> tuple[_Answer, str | None, Fetched | None]:
+        """Like :meth:`_follow`, and also the response the redirect led to."""
         if first.next_path is None:
-            return first, None
+            return first, None, None
         try:
-            fetched = self._fetch(first.next_path, PAGE_BYTES)
+            fetched = self._fetch(first.next_path, PAGE_BYTES, error_body=error_body)
         except (_RequestFailedError, _StopProbe):
-            return first, None
-        return self._answer(fetched, first.next_path), _strip_query(first.next_path)
+            return first, None, None
+        return self._answer(fetched, first.next_path), _strip_query(first.next_path), fetched
 
     # --- the list --------------------------------------------------------------------
 
@@ -367,14 +571,15 @@ class _Run:
         self.observed.paths = [PathObservation(group=item.group, path=item.path) for item in PATHS]
         if not self._learn_missing():
             return
-        for spec, record in zip(PATHS, self.observed.paths, strict=True):
-            try:
+        try:
+            for spec, record in zip(PATHS, self.observed.paths, strict=True):
                 if spec.group == ADMIN:
                     self._admin(spec, record)
                 else:
                     self._marked(spec, record)
-            except _StopProbe:
-                return
+            self._methods()
+        except _StopProbe:
+            return
 
     def _learn_missing(self) -> bool:
         """Ask for a path that cannot exist. Also settles which scheme answers."""
@@ -383,7 +588,7 @@ class _Run:
         for scheme in ("https", "http"):
             self.scheme = scheme
             try:
-                fetched = self._fetch(self.missing_path, PAGE_BYTES)
+                fetched = self._fetch(self.missing_path, PAGE_BYTES, error_body=True)
             except _StopProbe:
                 break
             except _RequestFailedError as exc:
@@ -396,9 +601,14 @@ class _Run:
                 # over HTTP would only collect the same redirect for every path.
                 break
             self.session.pin()
-            self.missing, _ = self._follow(self.missing_path, first)
+            self.missing, _, followed = self._follow_fetched(first, error_body=True)
             self.observed.scheme = scheme
             self.observed.missing_status = first.status
+            last = followed or fetched
+            self.observed.error_page = read_error_page(last.exchange.status, last.body)
+            self.observed.methods = MethodsObservation(
+                options=[OptionsAnswer(path=ROOT_PATH), OptionsAnswer(path=self.missing_path)]
+            )
             return self.observed.stopped is None
         if self.observed.stopped is None:
             self.observed.error = failure or tr("응답이 없습니다", "no response")
@@ -420,6 +630,51 @@ class _Run:
             return
         record.body_read = True
         record.mark = next((name for name in spec.marks if MARKS[name](fetched.body)), None)
+
+    def _methods(self) -> None:
+        """Ask which methods the server offers: two ``OPTIONS`` requests and one ``TRACE``.
+
+        ``OPTIONS`` goes to ``/`` and to the path that cannot exist, because Apache with
+        WebDAV enabled leaves the ``DAV`` header out for a directory that has an index page
+        and sends it for a path that does not exist.
+        """
+        methods = self.observed.methods
+        if methods is None:
+            return
+        for answer in methods.options:
+            try:
+                fetched = self._fetch(answer.path, 0, method="OPTIONS")
+            except _RequestFailedError as exc:
+                answer.sent = True
+                answer.error = exc.message
+                continue
+            response = fetched.response
+            answer.sent = True
+            answer.status = fetched.exchange.status
+            answer.dav = announces_dav(
+                response.headers.get("dav"), response.headers.get("ms-author-via")
+            )
+            answer.allow = listed_methods(
+                response.headers.get("allow"), response.headers.get("public")
+            )
+        trace = methods.trace
+        token = secrets.token_hex(8)
+        try:
+            fetched = self._fetch(
+                ROOT_PATH, TRACE_BYTES, method="TRACE", headers={TRACE_HEADER: token}
+            )
+        except _RequestFailedError as exc:
+            trace.sent = True
+            trace.error = exc.message
+            return
+        trace.sent = True
+        trace.status = fetched.exchange.status
+        trace.body_read = fetched.body is not None
+        kind = fetched.response.headers.get("content-type", "").strip().lower()
+        if 200 <= trace.status < 300:
+            trace.echoed = kind.startswith("message/http") or (
+                fetched.body is not None and token.encode("ascii") in fetched.body
+            )
 
     def _admin(self, spec: ProbePath, record: PathObservation) -> None:
         """An administrator path: does something answer there that the missing page does not?"""
