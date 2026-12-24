@@ -26,9 +26,11 @@ from webposture.models import Status
 from webposture.ownership.store import DomainStore
 from webposture.probes import run_probe
 from webposture.probes.active import (
+    MAX_PAGES,
     ActiveObservation,
     ActiveProbe,
     find_inputs,
+    page_links,
 )
 from webposture.probes.limits import RequestBudget
 from webposture.report.html import render_html
@@ -70,6 +72,18 @@ def home_only(request: httpx.Request) -> httpx.Response:
 
 
 # --- finding the inputs ------------------------------------------------------------------
+
+
+def test_page_links_are_same_host_pages_only() -> None:
+    body = (
+        b'<a href="/catalog">c</a>'
+        b'<a href="/style.css">css</a>'  # a static file, not a page
+        b'<a href="https://evil.test/x">off-host</a>'
+        b'<a href="/app.js?v=2">js</a>'  # a static file even with a query
+        b'<a href="/catalog">again</a>'  # a duplicate
+        b'<a href="/about">a</a>'
+    )
+    assert page_links("example.com", body) == ["/catalog", "/about"]
 
 
 def test_find_inputs_reads_only_the_verified_host() -> None:
@@ -330,6 +344,30 @@ def test_the_probe_stops_when_the_server_answers_429(store: DomainStore) -> None
         assert finding.status is not Status.PASS
 
 
+def test_a_stop_after_a_clean_parameter_is_not_a_pass(store: DomainStore) -> None:
+    """A budget or 429 stop during testing must not pass items whose later inputs were
+    never reached. The home page exposes two inputs and links to no page (no crawl); the
+    first parameter is tested clean, then the server refuses, and the result is "could not
+    check", not a pass."""
+    home = b'<html><body><form><input name="a"><input name="b"></form></body></html>'
+    state = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        state["n"] += 1
+        if state["n"] <= 5:  # the five probes of the first parameter answer cleanly
+            return httpx.Response(200, content=b"<p>ok</p>")
+        return httpx.Response(429, content=b"slow down")  # then the server refuses
+
+    observed = observe(store, handler)
+    assert observed.stopped_early is True
+    assert observed.pages_read == 0  # the home page links to no page, so nothing was crawled
+    assert checks.check_sql_injection(observed).status is Status.UNKNOWN
+    assert checks.check_cross_site_scripting(observed).status is Status.UNKNOWN
+    assert checks.check_file_download(observed).status is Status.UNKNOWN
+
+
 # --- the whole scan ----------------------------------------------------------------------
 
 
@@ -374,3 +412,100 @@ def test_with_active_the_five_items_are_judged(store: DomainStore) -> None:
     for text in (render_json(report), render_markdown(report), render_html(report)):
         assert "etc/passwd" not in text
         assert "ORA-00933" not in text
+
+
+# --- reaching inputs on inner pages ------------------------------------------------------
+
+
+def test_an_input_on_a_linked_page_is_found_and_tested(store: DomainStore) -> None:
+    """The home page links to an inner page whose own link exposes a parameter; the probe
+    reads that page, finds the parameter and tests it."""
+    home = b'<html><body><a href="/catalog">catalog</a></body></html>'
+    catalog = b'<html><body><a href="/catalog?pid=1">an item</a></body></html>'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        if request.url.path == "/catalog" and not request.url.query:
+            return httpx.Response(200, content=catalog)
+        value = _param(request, "pid") or ""
+        body = "you have an error in your sql syntax" if "'" in value else "ok"
+        return httpx.Response(200, content=f"<p>{body}</p>".encode())
+
+    observed = observe(store, handler)
+    assert observed.pages_read == 1
+    assert observed.parameters_found == 1
+    finding = checks.check_sql_injection(observed)
+    assert finding.status is Status.FAIL
+    assert "pid" in finding.summary or any(
+        h.parameter == "pid" for h in observed.sql_injection.hits
+    )
+
+
+def test_the_crawl_never_leaves_the_verified_host(store: DomainStore) -> None:
+    home = (
+        b"<html><body>"
+        b'<a href="https://evil.example/p?x=1">off</a>'
+        b'<a href="//evil.example/q?y=2">proto</a>'
+        b'<a href="/inner">inner</a>'
+        b"</body></html>"
+    )
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    run_probe(active_probe(handler), verified_target(store))
+    for request in seen:
+        assert request.url.host == PUBLIC_ADDRESS, request.url
+        assert request.headers["host"] == "example.com"
+        assert request.url.netloc.decode("ascii") == PUBLIC_ADDRESS
+    assert any(r.url.path == "/inner" for r in seen)  # the one same-host page was read
+
+
+def test_static_files_are_not_crawled(store: DomainStore) -> None:
+    home = (
+        b"<html><body>"
+        b'<a href="/style.css">css</a><a href="/app.js">js</a><a href="/page">p</a>'
+        b"</body></html>"
+    )
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    run_probe(active_probe(handler), verified_target(store))
+    assert "/page" in seen
+    assert "/style.css" not in seen and "/app.js" not in seen
+
+
+def test_no_pages_are_read_when_the_home_page_already_fills_up(store: DomainStore) -> None:
+    fields = b"".join(f'<input name="f{i}">'.encode() for i in range(MAX_PAGES + 20))
+    home = b'<html><body><a href="/more">more</a><form>' + fields + b"</form></body></html>"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.pages_read == 0  # the home page already gave MAX_PARAMETERS inputs
+
+
+def test_the_crawl_is_bounded(store: DomainStore) -> None:
+    links = b"".join(f'<a href="/p{i}">{i}</a>'.encode() for i in range(MAX_PAGES + 10))
+    home = b"<html><body>" + links + b"</body></html>"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>no inputs here</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.pages_read == MAX_PAGES

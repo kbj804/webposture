@@ -2,7 +2,7 @@ English | [한국어](active.ko.md)
 
 # Active checks
 
-These five checks are the KISA web-application items that can only be judged by sending crafted input. They run only with `webposture scan --active`, only against a host whose ownership was verified, and they send nothing destructive. Each one puts a harmless marker into an input the site's own home page exposes and reads a single sign from the answer. A verdict here is an indicator for the authorised assessor to confirm, not a finished finding of a working attack.
+These five checks are the KISA web-application items that can only be judged by sending crafted input. They run only with `webposture scan --active`, only against a host whose ownership was verified, and they send nothing destructive. Each one puts a harmless marker into an input the site exposes — on the home page or on one of a few same-host pages the home page links to — and reads a single sign from the answer. A verdict here is an indicator for the authorised assessor to confirm, not a finished finding of a working attack.
 
 ## SI SQL injection
 
@@ -18,7 +18,7 @@ Whether a value put into a request reaches a database query without being handle
 
 **Example.** A search page puts the search term straight into a query. A term with a single quote returns a database error, and a term crafted around the quote returns rows the search was never meant to show.
 
-**What is checked.** For each parameter the home page exposes, one GET request sends a single quote as that parameter's value, and the start of the answer is read for a database error message common drivers print (for MySQL, PostgreSQL, Oracle, SQLite and SQL Server). The sign is that a database error appeared; the answer's bytes are not stored. Only a single quote is sent: no boolean, union or timing payload, and nothing that reads or changes data. A pass means no error appeared in the parameters tested, within this limited check, not that the application is free of SQL injection.
+**What is checked.** For each parameter the site exposes, one GET request sends a single quote as that parameter's value, and the start of the answer is read for a database error message common drivers print (for MySQL, PostgreSQL, Oracle, SQLite and SQL Server). The sign is that a database error appeared; the answer's bytes are not stored. Only a single quote is sent: no boolean, union or timing payload, and nothing that reads or changes data. A pass means no error appeared in the parameters tested, within this limited check, not that the application is free of SQL injection.
 
 **Fix and impact.** Use bind variables (parameter binding) for every query and never join input into the query string. An ORM or prepared statements do this by default. Where an identifier such as a column name must be dynamic, check it against an allowlist. The fix changes how queries are written, not what the application does, so its impact in ordinary use is none.
 
@@ -40,7 +40,7 @@ Whether a value put into a request comes back in the page without being encoded.
 
 **Example.** A page shows the search term back to the visitor. A term that contains an HTML tag is written into the page as a tag, so a term crafted as a script tag runs in the browser of anyone who opens that search link.
 
-**What is checked.** For each parameter the home page exposes, one GET request sends an inert random marker wrapped in angle brackets, and the answer is checked for the marker coming back with its brackets intact. The marker runs nothing; it only shows whether output is encoded. The sign is that the value came back unencoded; the answer's bytes are not stored. A pass means the marker did not come back unencoded in the parameters tested, within this limited check.
+**What is checked.** For each parameter the site exposes, one GET request sends an inert random marker wrapped in angle brackets, and the answer is checked for the marker coming back with its brackets intact. The marker runs nothing; it only shows whether output is encoded. The sign is that the value came back unencoded; the answer's bytes are not stored. A pass means the marker did not come back unencoded in the parameters tested, within this limited check.
 
 **Fix and impact.** Encode user input for the context it is written into (HTML body, attribute, JavaScript, URL). A framework's auto-escaping does this; keep it on. Pass any HTML that has to be allowed through a vetted sanitizer, and add a Content-Security-Policy as a second layer. The fix changes how output is written, so its impact in ordinary use is none.
 
@@ -62,7 +62,7 @@ Whether a value that names a file lets a request reach a file outside the web ro
 
 **Example.** A page serves a document named by a `file` parameter. A value of `../../../../etc/passwd` returns a file from outside the document directory instead of the intended document.
 
-**What is checked.** For each parameter the home page exposes, one GET request sends a short relative traversal sequence, and the start of the answer is checked for the harmless first line of a file that lives outside the web root. The sign is that such a file appeared; the file's contents past that first line are never read or stored. A pass means no file outside the web root appeared in the parameters tested, within this limited check.
+**What is checked.** For each parameter the site exposes, one GET request sends a short relative traversal sequence, and the start of the answer is checked for the harmless first line of a file that lives outside the web root. The sign is that such a file appeared; the file's contents past that first line are never read or stored. A pass means no file outside the web root appeared in the parameters tested, within this limited check.
 
 **Fix and impact.** Pick the file to serve by an identifier, not by a path. Where a path is taken, normalize it and confirm it stays inside the intended directory, and reject parent-directory sequences and absolute paths. Keep the download directory's permissions minimal. The fix limits which files can be served, so its impact in ordinary use is none.
 
@@ -106,7 +106,7 @@ Whether a value put into a request is evaluated as code or a template by the ser
 
 **Example.** A template shows a greeting built from a `name` parameter. A value written as a template expression is computed by the engine, so an expression that runs a function runs it on the server.
 
-**What is checked.** For each parameter the home page exposes, one GET request sends an inert random marker followed by a harmless expression that computes a fixed number, and the answer is checked for the marker followed by that number. Finding it means the expression was evaluated. The probe runs no command and executes nothing on the server; the expression only computes a number. The sign is that the expression was computed; the answer's bytes are not stored. A pass means the expression did not come back computed in the parameters tested, within this limited check.
+**What is checked.** For each parameter the site exposes, one GET request sends an inert random marker followed by a harmless expression that computes a fixed number, and the answer is checked for the marker followed by that number. Finding it means the expression was evaluated. The probe runs no command and executes nothing on the server; the expression only computes a number. The sign is that the expression was computed; the answer's bytes are not stored. A pass means the expression did not come back computed in the parameters tested, within this limited check.
 
 **Fix and impact.** Do not evaluate input as code, a command or a template expression. Call fixed functions instead of `eval` or a shell, turn on auto-escaping in the template engine, and never place user input where it is parsed as an expression. Validate input against an allowlist. The fix changes how input is handled, so its impact in ordinary use is none.
 

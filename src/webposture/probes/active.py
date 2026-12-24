@@ -12,8 +12,11 @@ indicator for the assessor to follow up, never a finished verdict of a working a
 
 What it does, and the rules it keeps, on top of those of :mod:`webposture.probes.http`:
 
-- It tests only the query parameters that the verified home page itself exposes, read from
-  one request for ``/``. No parameter is guessed, no word list is used, nothing is crawled.
+- It tests the query parameters the verified home page exposes, and, to reach inputs that
+  live on inner pages, the parameters a few same-host pages the home page links to expose
+  (at most :data:`MAX_PAGES`, and only until :data:`MAX_PARAMETERS` inputs are in hand). No
+  parameter is guessed, no word list is used, and every page read is linked from the home
+  page and on the verified host.
 - Every request is a ``GET`` with no body and no cookie. It never logs in, never submits a
   form, never sends a method that writes, and never sends a request to any host but the
   verified one.
@@ -56,6 +59,10 @@ MAX_SILENT = 3
 
 MAX_PARAMETERS = 12
 """The most input points the probe will test, to keep the request count bounded."""
+
+MAX_PAGES = 4
+"""The most same-host pages, linked from the home page, that are read to find more inputs.
+Read only while fewer than :data:`MAX_PARAMETERS` inputs have been found."""
 
 HOME_BYTES = 262144
 """How much of the home page is read to find the parameters the site exposes."""
@@ -107,6 +114,8 @@ class ActiveObservation(BaseModel):
 
     parameters_found: int = 0
     parameters_tested: int = 0
+    pages_read: int = 0
+    """Same-host pages, beyond the home page, read to find more inputs."""
     stopped_early: bool = False
     code_injection: ItemResult = Field(default_factory=ItemResult)
     sql_injection: ItemResult = Field(default_factory=ItemResult)
@@ -181,15 +190,20 @@ class InputPoint:
     parameter: str
 
 
-def find_inputs(host: str, body: bytes) -> list[InputPoint]:
-    """The query parameters the home page exposes, as ``(path, parameter)`` pairs.
+# Files, not pages: links to these are not followed when looking for inner-page inputs.
+_ASSET = re.compile(
+    r"\.(?:css|js|mjs|png|jpe?g|gif|svg|ico|web[pm]|avif|woff2?|ttf|eot|otf|pdf|zip|t?gz|"
+    r"rar|7z|mp[34]|m4[av]|mov|wav|ogg|json|xml|rss|atom|txt|csv|map)$",
+    re.IGNORECASE,
+)
+
+
+def _gather(host: str, body: bytes, points: list[InputPoint], seen: set[tuple[str, str]]) -> None:
+    """Add the query parameters ``body`` exposes to ``points`` (deduped, capped).
 
     Only links and form fields that stay on the verified host are read. A link with a query
-    string gives its own parameters; a form field gives a parameter on the home page. The
-    list is bounded and in the order found, so the check is repeatable.
+    string gives its own parameters; a form field gives a parameter on the page itself.
     """
-    points: list[InputPoint] = []
-    seen: set[tuple[str, str]] = set()
 
     def add(path: str, parameter: str) -> None:
         key = (path, parameter)
@@ -202,7 +216,7 @@ def find_inputs(host: str, body: bytes) -> list[InputPoint]:
             link = raw.decode("ascii")
         except UnicodeDecodeError:
             continue
-        # Resolve against the home page and keep only links that stay on the verified host,
+        # Resolve against the host root and keep only links that stay on the verified host,
         # scheme and port. This turns a relative link into an absolute path, rejects a link
         # that leaves the host (including a protocol-relative "//other/" or a userinfo
         # "user@other/" that would otherwise corrupt the authority), and always yields a path
@@ -222,7 +236,43 @@ def find_inputs(host: str, body: bytes) -> list[InputPoint]:
         parameter = _text_parameters(raw)
         if parameter:
             add(ROOT_PATH, parameter)
+
+
+def find_inputs(host: str, body: bytes) -> list[InputPoint]:
+    """The query parameters a page exposes, as ``(path, parameter)`` pairs, bounded and in
+    the order found, so the check is repeatable."""
+    points: list[InputPoint] = []
+    seen: set[tuple[str, str]] = set()
+    _gather(host, body, points, seen)
     return points
+
+
+def page_links(host: str, body: bytes) -> list[str]:
+    """Paths of same-host pages the body links to, to read for more inputs.
+
+    Each is resolved against the host root and kept only if it stays on the verified host,
+    so a link that leaves the host is dropped. The home path and links that name a static
+    file are left out, the list is deduped and in the order found, and it is capped at
+    :data:`MAX_PAGES`.
+    """
+    paths: list[str] = []
+    seen: set[str] = set()
+    for raw in _HREF.findall(body):
+        try:
+            link = raw.decode("ascii")
+        except UnicodeDecodeError:
+            continue
+        resolved = same_host_path(host, ROOT_PATH, link)
+        if resolved is None:
+            continue
+        path = urlsplit(resolved).path or ROOT_PATH
+        if path == ROOT_PATH or path in seen or _ASSET.search(path):
+            continue
+        seen.add(path)
+        paths.append(path)
+        if len(paths) >= MAX_PAGES:
+            break
+    return paths
 
 
 def _with_value(path: str, parameter: str, value: str) -> str:
@@ -295,15 +345,15 @@ class _Run:
                 "The home page could not be read, so no input to test was found.",
             )
             return
-        inputs = find_inputs(self.session.target.host, body)
-        observed.parameters_found = len(inputs)
-        if not inputs:
-            observed.ran = True
-            return
         observed.ran = True
+        host = self.session.target.host
+        points: list[InputPoint] = []
+        seen: set[tuple[str, str]] = set()
+        _gather(host, body, points, seen)
         tested: set[str] = set()
         try:
-            for point in inputs:
+            self._crawl(body, points, seen, observed)
+            for point in points:
                 tested.add(point.parameter)
                 self._sql(point, observed.sql_injection)
                 self._xss(point, observed.cross_site_scripting)
@@ -312,7 +362,43 @@ class _Run:
                 self._evaluate(point, observed.code_injection)
         except _Stop:
             observed.stopped_early = True
+        observed.parameters_found = len(points)
         observed.parameters_tested = len(tested)
+
+    def _crawl(
+        self,
+        home_body: bytes,
+        points: list[InputPoint],
+        seen: set[tuple[str, str]],
+        observed: ActiveObservation,
+    ) -> None:
+        """Read a few same-host pages the home page links to, until enough inputs are found."""
+        host = self.session.target.host
+        if len(points) >= MAX_PARAMETERS:
+            return
+        for path in page_links(host, home_body):
+            if len(points) >= MAX_PARAMETERS:
+                break
+            page = self._page(path)
+            observed.pages_read += 1
+            if page is not None and page.body:
+                _gather(host, page.body, points, seen)
+
+    def _page(self, path: str) -> Fetched | None:
+        """One GET of a linked page to look for inputs, under the cap and the shared budget."""
+        if self.session.budget.used - self.start_used >= MAX_REQUESTS:
+            raise _Stop
+        try:
+            fetched = self.session.fetch("https", path, body_limit=HOME_BYTES)
+        except _RequestFailedError:
+            self.silent += 1
+            if self.silent >= MAX_SILENT:
+                raise _Stop from None
+            return None
+        self.silent = 0
+        if fetched.response.status_code == 429:
+            raise _Stop
+        return fetched
 
     def _home(self) -> bytes | None:
         try:

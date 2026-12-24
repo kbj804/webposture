@@ -4,6 +4,27 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [Unreleased]
+
+능동 점검의 입력 탐색을 홈 페이지 너머로 넓혀 내부 페이지의 입력까지 다룹니다. 판정 기준과 JSON 형식은 0.6.0과 같습니다.
+
+### 변경
+
+- 능동 점검(`webposture scan --active`)이 홈 페이지뿐 아니라 홈 페이지가 링크한 같은 호스트의 페이지 몇 개(최대 4개)까지 읽어 입력을 찾습니다. 내부 페이지에만 있는 입력(예: 상세 페이지의 매개변수)도 SI·XS·FD·CI 점검의 대상이 됩니다. 입력을 최대 12개 찾을 때까지만 페이지를 읽고, 모든 요청은 소유를 인증한 호스트에만 GET으로 보내며, 정적 파일 링크는 따라가지 않습니다. 공유 예산과 429 중단 규칙은 그대로이고, SF는 여전히 점검 불가입니다.
+- 능동 점검이 예산이나 429로 중간에 멈추면, 아직 시험하지 못한 입력이 남으므로 그때까지 징후가 없던 항목을 양호가 아니라 점검 불가로 판정합니다. 이전에는 일부만 시험하고도 양호로 나올 수 있었습니다(페이지를 더 읽게 되면서 드러난 문제).
+
+### 문서
+
+- KISA 가이드 문서(docs/kisa-guide)의 첫 문장이 "세 가지 방법"이라고 되어 있던 것을 제목·표와 같이 "네 가지 방법"으로 고쳤습니다.
+
+### 검증
+
+- 능동 점검의 단위 테스트 7개를 더했습니다(전체 1,212개). 중간에 멈추면 양호로 판정하지 않는지도 대조합니다. 내부 페이지의 입력을 찾아 시험하는지, 크롤이 다른 호스트로 나가지 않는지, 정적 파일을 따라가지 않는지, 홈 페이지만으로 입력이 다 차면 페이지를 더 읽지 않는지, 읽는 페이지 수가 최대 4개로 제한되는지를 대조합니다. 능동 점검을 운영 중인 서비스에 실행한 사례는 아직 없습니다.
+
+### English summary
+
+The active checks (`webposture scan --active`) now read inputs from a few same-host pages the home page links to (at most four), not just the home page, so inputs that live only on inner pages, such as a parameter on a detail page, are tested too. Pages are read only until twelve inputs are in hand; every request still goes by GET to the verified host only, static-file links are not followed, and the shared budget and the 429 stop are unchanged. SF is still "could not check". When the active checks stop early (budget or a 429) with inputs still untested, an item that showed no sign is now reported "could not check" rather than a pass; reading more pages made that stop routine, so this closes a would-be false pass. Fixed the KISA guide's opening sentence to say four ways, matching its title and table. Seven new unit tests (1,212 in all); the active checks have not yet been run against a service in operation. The verdict rules and the JSON format are the same as in 0.6.0.
+
 ## [0.6.0] - 2026-12-24
 
 KISA 가이드의 웹 관련 47개 항목 가운데 외부에서 판정할 수 없는 34개를 다루는 세 가지 방법을 추가합니다. 서버 설정 항목 19개는 서버에서 설정 파일을 읽어 판정하고(`webposture inspect`), 입력 처리 결함 5개(SQL 인젝션, 크로스사이트 스크립트, 파일 다운로드, 서버사이드 요청 위조, 코드 인젝션)는 소유를 인증한 도메인에만, 요청한 경우에만 무해한 표시값을 보내 판정하며(`webposture scan --active`), 나머지 Web Application 항목과 운영자의 판단이 필요한 항목은 담당자가 확인 기록지에 기록합니다(`webposture assess init`). 세 결과는 HTML 리포트의 KISA 가이드 항목별 결과에 외부 점검 결과와 함께 실립니다. 점검 항목은 39개가 되었으며, 점검 결과의 JSON 형식(`schema_version` 0.6)은 0.5.1과 같습니다.

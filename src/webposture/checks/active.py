@@ -70,10 +70,23 @@ def _active_finding(
             found.format(parameters=_parameters(item)) + tail,
         )
     if item.verdict == CLEAR:
+        if observed.stopped_early:
+            # The run was cut short (budget or a 429), so some inputs were never reached.
+            # A clean result over only part of them is not a pass; report it as could-not-check.
+            return make_finding(
+                check_id,
+                Status.UNKNOWN,
+                tr(
+                    "서버가 요청을 중단시켜 일부 입력만 시험했고, 시험한 범위에서는 징후가 "
+                    "없었습니다. 전체를 확인하려면 직접 시험하십시오.",
+                    "The server stopped the requests, so only some inputs were tested; no "
+                    "sign appeared in those. Test the rest yourself to confirm.",
+                ),
+            )
         return make_finding(
             check_id,
             Status.PASS,
-            clean.format(count=observed.parameters_tested) + tail,
+            clean.format(count=observed.parameters_tested),
         )
     # NO_INPUTS for this item although other items had inputs, or any other label.
     return make_finding(
