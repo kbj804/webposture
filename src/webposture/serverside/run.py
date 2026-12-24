@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from webposture import __version__
 from webposture.i18n import get_language, tr
-from webposture.serverside import apache, nginx, tomcat
+from webposture.serverside import apache, iis, nginx, tomcat
 from webposture.serverside.model import (
     GUIDE_TARGETS,
     INSPECTION_KIND,
@@ -48,6 +48,9 @@ def detect() -> dict[ServerKind, Path]:
     base = tomcat.find_base()
     if base is not None:
         found[ServerKind.TOMCAT] = base
+    iis_config = iis.find_config()
+    if iis_config is not None:
+        found[ServerKind.IIS] = iis_config
     return found
 
 
@@ -90,6 +93,7 @@ def run_inspection(
     nginx_config: Path | None = None,
     apache_config: Path | None = None,
     tomcat_base: Path | None = None,
+    iis_config: Path | None = None,
     auto: bool = True,
     run_binary: bool = True,
     proc: Path = PROC,
@@ -102,6 +106,8 @@ def run_inspection(
         chosen[ServerKind.APACHE] = apache_config
     if tomcat_base is not None:
         chosen[ServerKind.TOMCAT] = tomcat_base
+    if iis_config is not None:
+        chosen[ServerKind.IIS] = iis_config
 
     running = processes(proc)
     servers: list[ServerInfo] = []
@@ -116,6 +122,8 @@ def run_inspection(
                 info, found, problems = nginx.inspect(path, running=running, run_binary=run_binary)
             elif kind is ServerKind.APACHE:
                 info, found, problems = apache.inspect(path, running=running, run_binary=run_binary)
+            elif kind is ServerKind.IIS:
+                info, found, problems = iis.inspect(path, running=running)
             else:
                 info, found, problems = tomcat.inspect(path, running=running)
             notes += [

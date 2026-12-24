@@ -6,7 +6,12 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
-능동 점검의 입력 탐색을 홈 페이지 너머로 넓혀 내부 페이지의 입력까지 다룹니다. 판정 기준과 JSON 형식은 0.6.0과 같습니다.
+서버 설정 점검(`webposture inspect`)이 IIS를 다룹니다. 능동 점검의 입력 탐색은 홈 페이지 너머 내부 페이지까지 넓혔습니다. JSON 형식은 0.6.0과 같습니다.
+
+### 추가
+
+- `webposture inspect`가 IIS 설정(`applicationHost.config`와 각 사이트의 `web.config`)을 읽어 가이드가 IIS를 대상으로 두는 16개 항목(WEB-02, 03, 05, 06, 08, 09, 10, 11, 12, 13, 14, 15, 19, 24, 25, 26)을 판정합니다. `--iis`로 `applicationHost.config` 파일이나 그 파일이 든 디렉터리를 지정합니다. 설정 파일을 읽기만 하고 네트워크 요청을 보내거나 서버에 쓰지 않으며, IIS는 Windows 전용이지만 점검은 어느 플랫폼에서든 파일을 읽습니다. WEB-05(미등록 ISAPI/CGI 허용), WEB-06(이중 인코딩), WEB-09(LocalSystem 응용 프로그램 풀), WEB-13(설정 파일 노출)은 설정에서 취약을 판정하고, 나머지는 Windows 권한이나 IIS 관리자 저장소 등 파일 밖 사안이라 확인 필요입니다.
+- 사이트의 `web.config`가 서버 전체 설정을 재정의할 수 있는 항목(WEB-06, 08, 10, 13, 15, 19)은, 그 사이트의 `web.config`를 읽지 못하면(실 서버에서 흔한 경우) 서버 전체 양호 판정을 양호가 아니라 확인 필요로 보고합니다. WEB-09는 지정 계정(`SpecificUser`)으로 실행되는 풀을 확인 필요로 둡니다. 문서 형식(DTD)을 선언한 설정 파일은 읽지 않아 엔티티 기반 공격을 막습니다.
 
 ### 변경
 
@@ -19,11 +24,13 @@ Notable changes to this project. Each release has an English summary below the K
 
 ### 검증
 
-- 능동 점검의 단위 테스트 7개를 더했습니다(전체 1,212개). 중간에 멈추면 양호로 판정하지 않는지도 대조합니다. 내부 페이지의 입력을 찾아 시험하는지, 크롤이 다른 호스트로 나가지 않는지, 정적 파일을 따라가지 않는지, 홈 페이지만으로 입력이 다 차면 페이지를 더 읽지 않는지, 읽는 페이지 수가 최대 4개로 제한되는지를 대조합니다. 능동 점검을 운영 중인 서비스에 실행한 사례는 아직 없습니다.
+- 능동 점검의 단위 테스트 7개와 IIS 점검의 단위 테스트를 더했습니다(단위 전체 1,243개, lab 94개). 능동 점검은 중간에 멈추면 양호로 판정하지 않는지, 내부 페이지의 입력을 찾아 시험하는지, 크롤이 다른 호스트로 나가지 않고 정적 파일을 따라가지 않는지, 홈 페이지만으로 입력이 다 차면 페이지를 더 읽지 않는지, 읽는 페이지 수가 최대 4개로 제한되는지를 대조합니다. IIS 점검은 테스트용 설정과 IIS 설정 레퍼런스의 문서화된 기본값으로 각 판정을 확인했으며, 독립 검토에서 드러난 거짓 양호(사이트 `web.config`를 다 읽지 못했을 때의 과신, WEB-13의 `remove`로 인한 노출)와 WEB-09의 `SpecificUser` 과소 판정을 바로잡고 그에 대한 회귀 테스트를 더했습니다. 실행 중인 IIS 서버에서는 확인하지 않았고, JEUS·WebtoB는 실제 설정 샘플이 있어야 검증 가능한 점검을 만들 수 있어 아직 다루지 않습니다.
 
 ### English summary
 
-The active checks (`webposture scan --active`) now read inputs from a few same-host pages the home page links to (at most four), not just the home page, so inputs that live only on inner pages, such as a parameter on a detail page, are tested too. Pages are read only until twelve inputs are in hand; every request still goes by GET to the verified host only, static-file links are not followed, and the shared budget and the 429 stop are unchanged. SF is still "could not check". When the active checks stop early (budget or a 429) with inputs still untested, an item that showed no sign is now reported "could not check" rather than a pass; reading more pages made that stop routine, so this closes a would-be false pass. Fixed the KISA guide's opening sentence to say four ways, matching its title and table. Seven new unit tests (1,212 in all); the active checks have not yet been run against a service in operation. The verdict rules and the JSON format are the same as in 0.6.0.
+The server-side inspection (`webposture inspect`) now reads IIS configuration (`applicationHost.config` and each site's `web.config`) and judges the 16 guide items that target IIS (WEB-02, 03, 05, 06, 08, 09, 10, 11, 12, 13, 14, 15, 19, 24, 25, 26). `--iis` names the file or the directory holding it. It only reads the files and sends no network request; IIS runs on Windows but the inspection reads the files on any platform. WEB-05, WEB-06, WEB-09 and WEB-13 are judged from the configuration; items that rest on Windows permissions or the IIS Manager store need review. A site's `web.config` can override the server-wide settings, so for the overridable items (WEB-06, 08, 10, 13, 15, 19) a server-wide pass is reported "needs review" rather than a pass when that site's `web.config` was not read, which is the usual case on a live server. A configuration file that declares a document type (DTD) is not read, closing entity-based attacks. An independent review found and this change fixes two would-be false passes (over-trusting a server-wide pass when a site's `web.config` was not read, and missing a `<remove>` that re-exposes a denied extension in WEB-13) and an under-flag (a `SpecificUser` application pool now needs review), each with a regression test. The IIS verdicts were checked against test configurations and the documented IIS defaults, not on a running IIS server; JEUS and WebtoB are not inspected yet, as a verifiable inspection needs a real configuration sample of each.
+
+The active checks (`webposture scan --active`) now read inputs from a few same-host pages the home page links to (at most four), not just the home page, so inputs that live only on inner pages, such as a parameter on a detail page, are tested too. Pages are read only until twelve inputs are in hand; every request still goes by GET to the verified host only, static-file links are not followed, and the shared budget and the 429 stop are unchanged. SF is still "could not check". When the active checks stop early (budget or a 429) with inputs still untested, an item that showed no sign is now reported "could not check" rather than a pass; reading more pages made that stop routine, so this closes a would-be false pass. Fixed the KISA guide's opening sentence to say four ways, matching its title and table. The active checks have not yet been run against a service in operation. 1,243 unit tests and 94 lab tests in all. The JSON format is the same as in 0.6.0.
 
 ## [0.6.0] - 2026-12-24
 

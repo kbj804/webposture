@@ -42,7 +42,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/probes/` | TLS ClientHello, certificate, HTTP, DNS, zone transfer and exposure probes, request limit |
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
-| `src/webposture/serverside/` | Server-side inspection (`webposture inspect`): reading Nginx, Apache and Tomcat configuration and judging the server-side items of the KISA guide |
+| `src/webposture/serverside/` | Server-side inspection (`webposture inspect`): reading Nginx, Apache, Tomcat and IIS configuration and judging the server-side items of the KISA guide |
 | `src/webposture/assessment.py` | Assessment worksheet (`webposture assess init`): writing and reading |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
 | `src/webposture/report/` | Report templates and rendering: Markdown (`templates/ko`, `templates/en`), HTML (`templates/report.html.j2`, `html.py`), and reading a saved result (`load.py`) |

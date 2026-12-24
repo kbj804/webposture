@@ -42,7 +42,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, DNS 프로브, 영역 전송 프로브, 노출 프로브, 요청 상한 |
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
-| `src/webposture/serverside/` | 서버 설정 점검(`webposture inspect`): Nginx, Apache, Tomcat 설정 읽기와 KISA 서버 설정 항목의 판정 |
+| `src/webposture/serverside/` | 서버 설정 점검(`webposture inspect`): Nginx, Apache, Tomcat, IIS 설정 읽기와 KISA 서버 설정 항목의 판정 |
 | `src/webposture/assessment.py` | 확인 기록지(`webposture assess init`): 생성과 읽기 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
 | `src/webposture/report/` | 리포트 템플릿과 렌더링: Markdown(`templates/ko`, `templates/en`), HTML(`templates/report.html.j2`, `html.py`), 저장한 결과 읽기(`load.py`) |

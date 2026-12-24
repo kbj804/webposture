@@ -51,6 +51,33 @@ NGINX = "user www-data;\nevents {}\nhttp { server { root /var/www/html; ssi on; 
 APACHE = "LoadModule mpm_event_module x.so\nUser www-data\nDocumentRoot /srv/site\n"
 
 
+IIS_CONFIG = """<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <system.applicationHost>
+    <applicationPools>
+      <add name="DefaultAppPool"><processModel identityType="ApplicationPoolIdentity" /></add>
+    </applicationPools>
+    <sites>
+      <site name="Default Web Site" id="1">
+        <application path="/">
+          <virtualDirectory path="/" physicalPath="C:\\sites\\app" />
+        </application>
+      </site>
+    </sites>
+  </system.applicationHost>
+  <system.webServer>
+    <security>
+      <isapiCgiRestriction notListedIsapisAllowed="false" notListedCgisAllowed="false" />
+      <requestFiltering allowDoubleEscaping="false">
+        <requestLimits maxAllowedContentLength="10485760" />
+      </requestFiltering>
+    </security>
+    <handlers />
+  </system.webServer>
+</configuration>
+"""
+
+
 @pytest.fixture
 def servers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     """One small configuration per server, and no server found anywhere else."""
@@ -59,6 +86,7 @@ def servers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
         "nginx": write(tmp_path / "nginx" / "nginx.conf", NGINX),
         "apache": write(tmp_path / "apache2" / "apache2.conf", APACHE),
         "tomcat": build_tomcat(tmp_path),
+        "iis": write(tmp_path / "iis" / "applicationHost.config", IIS_CONFIG),
     }
 
 
@@ -71,6 +99,7 @@ def inspect_all(servers: dict[str, Path]) -> Inspection:
         nginx_config=servers["nginx"],
         apache_config=servers["apache"],
         tomcat_base=servers["tomcat"],
+        iis_config=servers["iis"],
         run_binary=False,
         proc=servers["nginx"].parent / "no-proc",
     )
@@ -91,7 +120,7 @@ def test_the_inspected_items_are_the_guides_server_side_items() -> None:
 def test_every_server_gets_a_verdict_on_every_item(servers: dict[str, Path]) -> None:
     inspection = inspect_all(servers)
     assert [server.kind for server in inspection.servers] == list(ServerKind)
-    assert len(inspection.verdicts) == 19 * 3
+    assert len(inspection.verdicts) == 19 * 4
     for kind in ServerKind:
         codes = [verdict.code for verdict in inspection.verdicts if verdict.server is kind]
         assert codes == list(INSPECTED_CODES)

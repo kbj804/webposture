@@ -829,10 +829,10 @@ def _print_inspection(inspection: Inspection) -> None:
 @app.command(
     name="inspect",
     help=tr(
-        "이 서버의 Nginx, Apache, Tomcat 설정 파일을 읽어 KISA 가이드의 서버 설정 항목을 "
+        "이 서버의 Nginx, Apache, Tomcat, IIS 설정 파일을 읽어 KISA 가이드의 서버 설정 항목을 "
         "판정합니다. 서버에서 실행하며, 네트워크 요청을 보내지 않고 아무것도 바꾸지 "
         "않습니다.",
-        "Read the Nginx, Apache and Tomcat configuration of this machine and judge the "
+        "Read the Nginx, Apache, Tomcat and IIS configuration of this machine and judge the "
         "server-side items of the KISA guide. Run it on the server; it sends no network "
         "request and changes nothing.",
     ),
@@ -873,6 +873,19 @@ def inspect_command(
             ),
         ),
     ] = None,
+    iis: Annotated[
+        Path | None,
+        typer.Option(
+            "--iis",
+            help=tr(
+                "applicationHost.config의 경로(또는 그 파일이 있는 디렉터리). 지정하지 않으면 "
+                "C:\\Windows\\System32\\inetsrv\\config 등에서 찾습니다.",
+                "Path of applicationHost.config (or the directory that holds it). Without "
+                "it, C:\\Windows\\System32\\inetsrv\\config and other usual places "
+                "are tried.",
+            ),
+        ),
+    ] = None,
     no_detect: Annotated[
         bool,
         typer.Option(
@@ -902,6 +915,8 @@ def inspect_command(
         ("--nginx", nginx, nginx),
         ("--apache", apache, apache),
         ("--tomcat", tomcat, tomcat / "conf" / "server.xml" if tomcat else None),
+        # --iis may be the file itself or the directory that holds it.
+        ("--iis", iis, iis / "applicationHost.config" if iis and iis.is_dir() else iis),
     ):
         try:
             there = path is None or (wanted is not None and wanted.is_file())
@@ -916,15 +931,19 @@ def inspect_command(
                 ExitCode.SCAN_FAILED,
             )
     inspection = run_inspection(
-        nginx_config=nginx, apache_config=apache, tomcat_base=tomcat, auto=not no_detect
+        nginx_config=nginx,
+        apache_config=apache,
+        tomcat_base=tomcat,
+        iis_config=iis,
+        auto=not no_detect,
     )
     if not inspection.servers:
         raise _fail(
             tr(
-                "점검할 웹 서버 설정을 찾지 못했습니다. --nginx, --apache, --tomcat으로 "
+                "점검할 웹 서버 설정을 찾지 못했습니다. --nginx, --apache, --tomcat, --iis로 "
                 "경로를 지정하십시오.",
                 "No web server configuration was found. Give the path with --nginx, "
-                "--apache or --tomcat.",
+                "--apache, --tomcat or --iis.",
             ),
             ExitCode.SCAN_FAILED,
         )

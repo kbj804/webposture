@@ -46,12 +46,14 @@ class ServerKind(StrEnum):
     NGINX = "nginx"
     APACHE = "apache"
     TOMCAT = "tomcat"
+    IIS = "iis"
 
 
 SERVER_NAMES: Final[dict[ServerKind, str]] = {
     ServerKind.NGINX: "Nginx",
     ServerKind.APACHE: "Apache",
     ServerKind.TOMCAT: "Tomcat",
+    ServerKind.IIS: "IIS",
 }
 
 GUIDE_TARGETS: Final[dict[str, tuple[str, ...]]] = {
@@ -77,8 +79,8 @@ GUIDE_TARGETS: Final[dict[str, tuple[str, ...]]] = {
 }
 """The servers the guide names as the target of each item an inspection judges.
 
-Taken from the "대상" line of each item in the 2026 edition of the guide. IIS, JEUS and
-WebtoB are named here but not inspected."""
+Taken from the "대상" line of each item in the 2026 edition of the guide. JEUS and WebtoB
+are named here but not inspected yet."""
 
 INSPECTED_CODES: Final[tuple[str, ...]] = tuple(GUIDE_TARGETS)
 

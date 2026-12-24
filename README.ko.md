@@ -112,7 +112,7 @@ webposture는 초기 단계(0.x)의 도구입니다. 판정 로직은 테스트 
 1. 소유 인증: DNS TXT 레코드로 도메인 소유를 확인합니다. 인증하지 않은 도메인은 점검을 거부합니다.
 2. 점검: TLS 설정, 보안 헤더, 쿠키, 양자내성 준비도, DNS 설정(CAA, DNSSEC)을 확인합니다. 요청한 경우에는 외부에 노출된 파일과 페이지, 네임서버의 영역 전송 허용 여부도 확인합니다. 서버에는 TLS 핸드셰이크와 GET, HEAD 같은 읽기 전용 요청만 보내며, DNS 설정은 공개 DNS 리졸버에 조회하여 확인합니다.
 3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 보고서를 한국어 또는 영어로, Markdown, JSON 또는 HTML 형식으로 출력합니다.
-4. KISA 가이드의 나머지 항목: 외부에서 판정할 수 없는 항목 가운데 서버 설정 항목 19개는 서버에서 Nginx, Apache, Tomcat의 설정 파일을 읽어 판정하고(`webposture inspect`), 입력 처리 결함 5개는 소유를 인증한 도메인에만, 요청한 경우에만 무해한 표시값을 보내 판정하며(`webposture scan --active`), 그 밖의 항목은 담당자가 확인 기록지에 결과와 근거를 기록하여(`webposture assess init`) 리포트에 함께 싣습니다.
+4. KISA 가이드의 나머지 항목: 외부에서 판정할 수 없는 항목 가운데 서버 설정 항목 19개는 서버에서 Nginx, Apache, Tomcat, IIS의 설정 파일을 읽어 판정하고(`webposture inspect`), 입력 처리 결함 5개는 소유를 인증한 도메인에만, 요청한 경우에만 무해한 표시값을 보내 판정하며(`webposture scan --active`), 그 밖의 항목은 담당자가 확인 기록지에 결과와 근거를 기록하여(`webposture assess init`) 리포트에 함께 싣습니다.
 
 ## 원칙
 
@@ -152,7 +152,7 @@ webposture scan example.com --format json -o -   # JSON을 표준 출력으로 �
 webposture scan example.com --format html        # 점검 결과보고서 형식의 report.html 생성
 webposture scan example.com --format html --baseline before.json   # 이전 JSON 결과와 비교
 webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
-webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat 설정을 읽어 KISA 서버 설정 항목 판정
+webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat, IIS 설정을 읽어 KISA 서버 설정 항목 판정
 webposture assess init                 # 담당자가 채울 확인 기록지(assessment.yaml) 생성
 webposture report result.json --inspection inspection.json --assessment assessment.yaml   # 세 결과를 한 리포트로
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
@@ -353,7 +353,7 @@ v0.5 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 - 인증서 체인의 CA 키 점검(TLS-08)은 로컬에서 생성한 인증기관의 인증서로 구동한 TLS 서버로 테스트했습니다. 공인 인증서를 사용하는 운영 중인 사이트를 대상으로 실행한 사례는 아직 없습니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
 - HTML 리포트는 구조와 이스케이프를 테스트로 확인하고 PDF 쪽으로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 못했습니다.
-- 서버 설정 점검(`inspect`)의 판정은 Nginx와 Apache 각각 13개 가운데 8개를 Nginx 1.24와 Apache 2.4.58의 실행 중인 서버에서 대조했고, 나머지 판정과 Tomcat의 판정은 테스트용 설정을 사용한 테스트로 확인했습니다. 실행 중인 Tomcat과 운영 중인 서비스의 서버에서는 확인하지 못했고, IIS, JEUS, WebtoB는 지원하지 않습니다. 설정의 일부를 읽지 못한 경우 그 부분이 바꿀 수 있는 양호 판정은 "점검 불가"로 표시합니다. WEB-24, WEB-25처럼 설정 파일만으로 판정할 수 없는 항목은 "확인 필요"로 남습니다.
+- 서버 설정 점검(`inspect`)의 판정은 Nginx와 Apache 각각 13개 가운데 8개를 Nginx 1.24와 Apache 2.4.58의 실행 중인 서버에서 대조했고, 나머지 판정과 Tomcat·IIS의 판정은 테스트용 설정을 사용한 테스트로 확인했습니다. 실행 중인 Tomcat, 실행 중인 IIS, 운영 중인 서비스의 서버에서는 확인하지 못했습니다. JEUS와 WebtoB는 아직 점검하지 않습니다. 설정 형식은 알려져 있으나 판정을 대조할 실제 샘플(실제 `http.m`과 `domain.xml`)이 있어야 검증 가능한 점검을 만들 수 있어, 지금은 확인 기록지로 기록합니다. 설정의 일부를 읽지 못한 경우 그 부분이 바꿀 수 있는 양호 판정은 "점검 불가"로 표시하며, IIS에서는 사이트의 읽지 못한 `web.config`가 재정의할 수 있는 서버 전체 양호 판정도 같게 다룹니다. WEB-24, WEB-25처럼 설정 파일만으로 판정할 수 없는 항목은 "확인 필요"로 남습니다.
 - 능동 점검(`--active`)은 사이트가 드러내는 매개변수(홈 페이지와 거기서 링크된 같은 호스트 페이지 몇 개, 최대 4개 페이지·입력 12개)를 시험하므로, 로그인 이후나 더 깊은 곳에서만 닿는 입력은 시험하지 않으며, 양호는 시험한 범위에서 신호가 나타나지 않았다는 뜻입니다. SF(서버사이드 요청 위조)는 서버가 다른 주소에 닿게 하지 않으므로 자동으로 판정하지 않고 "점검 불가"로 둡니다. 판정 신호는 메모리 내 전송으로 단위 테스트에서 확인했으며, 운영 중인 서비스를 대상으로 능동 점검을 실행한 사례는 아직 없습니다. 반사된 비밀 값은 저장하지 않고 어떤 신호가 맞았는지만 기록합니다.
 - 확인 기록지에 담당자가 기록한 판정과 근거는 그대로 리포트에 실리며, webposture는 그 내용을 검증하지 않습니다. 조작한 입력을 보내는 능동 시험은 수행하지 않습니다.
 - HTML 리포트에 표기하는 KISA 가이드 항목의 판단 기준은 webposture가 옮겨 적은 요지이며 가이드의 문장 그대로가 아닙니다.

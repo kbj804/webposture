@@ -37,7 +37,7 @@ webposture report result.json --inspection inspection.json --assessment assessme
 
 ## 서버 설정 점검
 
-`webposture inspect`는 실행한 서버에 있는 Nginx, Apache HTTP Server, Tomcat의 설정을 읽어 가이드의 서버 설정 항목 19개를 판정합니다.
+`webposture inspect`는 실행한 서버에 있는 Nginx, Apache HTTP Server, Tomcat, IIS의 설정을 읽어 가이드의 서버 설정 항목 19개를 판정합니다.
 
 - 설정 파일을 읽고 파일의 권한과 소유자를 조회하며, `/proc`에서 실행 중인 서버 프로세스의 계정을 확인합니다. 버전을 확인하기 위하여 `nginx -v`, `apache2 -v`(또는 `httpd -v`)를 실행하고, Tomcat은 `lib/catalina.jar`를 읽습니다. Tomcat의 기동 계정을 확인하기 위하여 systemd 유닛 파일을 읽습니다.
 - 네트워크 요청을 보내지 않으며 서버의 어떤 파일도 변경하지 않습니다.
@@ -53,6 +53,7 @@ webposture report result.json --inspection inspection.json --assessment assessme
 | Nginx | `/etc/nginx/nginx.conf`, `/usr/local/nginx/conf/nginx.conf` 등. `--nginx`로 지정할 수 있습니다. | `nginx.conf`와 `include`로 포함된 파일 |
 | Apache | `/etc/apache2/apache2.conf`, `/etc/httpd/conf/httpd.conf` 등. `--apache`로 지정할 수 있습니다. | 주 설정 파일, `Include`와 `IncludeOptional`로 포함된 파일, 같은 디렉터리의 `envvars` |
 | Tomcat | `CATALINA_BASE`, `CATALINA_HOME`, `/opt/tomcat` 등. `--tomcat`으로 지정할 수 있습니다. | `conf/server.xml`, `conf/web.xml`, `conf/context.xml`, 설정이 가리키는 계정 파일(기본값 `conf/tomcat-users.xml`), 호스트별 Context 파일(`xmlBase`로 지정한 위치 포함), 풀려 있는 각 애플리케이션(Context가 `docBase`로 가리키는 것 포함)의 `WEB-INF/web.xml`과 `META-INF/context.xml`, 버전 확인을 위한 `lib/catalina.jar`, Tomcat의 systemd 유닛 파일과 드롭인 파일 |
+| IIS | `C:\Windows\System32\inetsrv\config\applicationHost.config` 등. `--iis`로 지정할 수 있습니다(파일 또는 그 파일이 든 디렉터리). | `applicationHost.config`, 그리고 각 사이트의 `web.config`를 사이트의 실제 경로와 지정한 디렉터리에서 읽음. IIS는 Windows에서만 동작하지만, 점검은 어느 플랫폼에서든 이 파일들을 읽음 |
 
 `--no-detect`를 지정하면 경로를 지정한 서버만 점검합니다. 결과는 `inspection.json`(또는 `-o`로 지정한 파일)에 JSON으로 저장되고, 화면에는 항목별 결과와 조치가 필요한 항목의 근거가 출력됩니다. 취약으로 판정된 항목이 있어도 종료 코드는 0입니다. 점검할 서버 설정을 찾지 못한 경우와 `--nginx`, `--apache`, `--tomcat`으로 지정한 경로에 설정 파일이 없는 경우에는 3입니다.
 
@@ -70,30 +71,30 @@ webposture report result.json --inspection inspection.json --assessment assessme
 
 ### 항목별 판정 기준
 
-가이드가 항목의 대상으로 두지 않는 서버는 "대상 아님"으로 표기했습니다. 가이드의 대상 가운데 IIS, JEUS, WebtoB는 점검하지 않습니다.
+가이드가 항목의 대상으로 두지 않는 서버는 "대상 아님"으로 표기했습니다. 가이드의 대상 가운데 JEUS와 WebtoB는 아직 점검하지 않습니다("판정의 한계" 참고).
 
-| 항목 | 가이드 중요도 | Nginx | Apache | Tomcat |
-| --- | --- | --- | --- | --- |
-| WEB-01 Default 관리자 계정명 변경 | 상 | 대상 아님 | 대상 아님 | 관리자 역할(`manager-*`, `admin-*`)을 직접 또는 그룹으로 받은 계정의 이름이 `tomcat`, `admin` 같은 기본값이면 취약. 그런 계정이 없으면 양호. 계정은 설정이 가리키는 계정 파일에서 읽음 |
-| WEB-02 취약한 비밀번호 사용 제한 | 상 | 대상 아님 | 대상 아님 | 관리자 비밀번호가 평문이고 복잡도 기준에 못 미치면 취약. 계정 파일을 읽는 Realm이 다이제스트로 저장하는 경우 알고리즘이 SHA-256보다 약하거나, 저장된 값이 다이제스트 형식이 아니면 취약 |
-| WEB-03 비밀번호 파일 권한 관리 | 상 | 대상 아님 | 대상 아님 | 설정이 가리키는 계정 파일(기본값 `conf/tomcat-users.xml`)의 권한이 600보다 넓으면 취약 |
-| WEB-05 지정하지 않은 CGI/ISAPI 실행 제한 | 상 | `fastcgi_pass`, `scgi_pass`, `uwsgi_pass`가 있으면 확인 필요 | CGI 모듈을 로드한 경우: `ExecCGI`가 서버 전체, 가상 호스트 전체, `DocumentRoot`를 포함하는 디렉터리(와일드카드 포함)에 허용되어 있거나, `ScriptAlias /` 또는 모든 경로에 해당하는 `ScriptAliasMatch`가 있으면 취약. 적용 범위를 설정만으로 정할 수 없는 구역(`<Files>`, `<If>`, 패턴 구역)에 허용되어 있으면 확인 필요. 지정한 디렉터리로 한정되어 있으면 양호 | CGI 서블릿이 매핑되어 있으면 확인 필요. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 |
-| WEB-06 웹 서비스 상위 디렉터리 접근 제한 설정 | 상 | `location` 경로는 `/`로 끝나지 않는데 `alias`는 `/`로 끝나면 취약. 그 밖에는 확인 필요 | 확인 필요(`AllowOverride`와 인증 설정을 근거로 제시) | `allowLinking="true"`가 있으면 취약 |
-| WEB-08 웹 서비스 파일 업로드 및 다운로드 용량 제한 | 하 | `client_max_body_size 0`이면 취약. 지정하지 않으면 기본값 1m이 적용되어 양호 | `LimitRequestBody`가 0인 설정이 하나라도 있으면 취약. 서버 전체에 적용되는 제한(최상위 또는 모든 가상 호스트)이 없거나, `AllowOverride All`이 `.htaccess` 파일에서 이를 바꾸도록 허용하면 확인 필요 | `maxPostSize`가 음수이면 취약. 0이거나 숫자가 아니면 확인 필요. 지정하지 않으면 기본값 2MiB가 적용되어 양호 |
-| WEB-09 웹 서비스 프로세스 권한 제한 | 상 | `user root`(또는 `0`)이거나 worker 프로세스가 root이면 취약 | `User root`(또는 `#0`)이거나 모든 프로세스가 root이면 취약 | 실행 중인 프로세스가 root이거나, systemd 유닛(드롭인 파일 포함)에 `User=`가 없거나 root이면 취약. 둘 다 찾지 못하면 확인 필요 |
-| WEB-10 불필요한 프록시 설정 제한 | 상 | `proxy_pass`가 있으면 확인 필요 | `ProxyRequests On`이면 취약. `ProxyPass`, `P` 플래그가 있는 `RewriteRule`, `SetHandler "proxy:..."`가 있거나, `AllowOverride`(`All`, `FileInfo`)가 `.htaccess` 파일에서 이를 추가하도록 허용하면 확인 필요 | Connector에 `proxyName`, `proxyPort`가 있으면 확인 필요 |
-| WEB-11 웹 서비스 경로 설정 | 중 | `root`가 설치 시 기본 경로(설치 위치의 `html` 디렉터리 포함)나 시스템 디렉터리이면 취약. `root`가 없어 기본 경로의 파일을 제공할 수 있는 server가 있으면 확인 필요. 파일을 직접 제공하는 server가 없으면 양호 | `DocumentRoot`(상대 경로는 `ServerRoot` 기준)가 설치 시 기본 경로나 시스템 디렉터리이면 취약. `DocumentRoot`가 없으면 확인 필요 | 문서·예제 애플리케이션(`docs`, `examples`)이 남아 있으면 취약. `appBase`가 기본값이고 루트 애플리케이션(`server.xml`의 `path=""` 또는 `ROOT.xml`)에 별도의 `docBase`가 없으면 확인 필요 |
-| WEB-12 웹 서비스 링크 사용 금지 | 중 | `disable_symlinks`가 `on`이나 `if_not_owner`가 아닌 server가 있으면 취약 | `Options`가 `FollowSymLinks`를 켜거나, 모든 사이트에 적용되도록(최상위 또는 최상위의 `<Directory />`에서) `Options`를 다시 정하지 않으면 취약. `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | `allowLinking="true"`가 있으면 취약 |
-| WEB-13 웹 서비스 설정 파일 노출 제한 | 상 | 대상 아님 | 대상 아님 | DB 연결(데이터 소스 `Resource` 또는 DB에 직접 연결하는 `Realm`)이 있는 설정 파일의 권한이 600보다 넓으면 취약 |
-| WEB-14 웹 서비스 경로 내 파일의 접근 통제 | 상 | 설정 파일, 설정 디렉터리, `root` 경로에 일반 사용자(other) 권한이 있으면 취약. `root`가 상대 경로이거나 변수가 들어 있거나 없는 디렉터리이면 점검 불가 | 설정 파일, 설정 디렉터리, `DocumentRoot`에 일반 사용자 권한이 있으면 취약. `DocumentRoot` 디렉터리를 찾지 못하면 점검 불가 | `conf` 디렉터리와 그 안의 파일, `appBase`에 일반 사용자 권한이 있으면 취약 |
-| WEB-15 웹 서비스의 불필요한 스크립트 매핑 제거 | 상 | 대상 아님 | 대상 아님 | `conf/web.xml`에 `invoker` 매핑이 있으면 취약. `default`, `jsp` 외의 매핑이 있으면 확인 필요 |
-| WEB-17 웹 서비스 가상 디렉토리 삭제 | 중 | `alias`가 있으면 확인 필요 | `Alias`, `ScriptAlias`가 있으면 확인 필요 | `docBase`를 지정하거나 `PreResources`, `PostResources`, `JarResources`로 경로를 연결한 Context가 있으면 확인 필요 |
-| WEB-19 웹 서비스 SSI(Server Side Includes) 사용 제한 | 중 | `ssi on`이 있으면 취약 | `Options`에 `Includes`가 있고 `mod_include`를 로드하면 취약. `mod_include`를 로드한 상태에서 `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | SSI 서블릿이나 필터가 매핑되어 있으면 취약. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 |
-| WEB-23 LDAP 알고리즘 적절하게 구성 | 중 | 대상 아님 | 대상 아님 | `JNDIRealm`의 다이제스트 알고리즘이 SHA-256보다 약하면 취약. `JNDIRealm`에 알고리즘 설정이 없으면 확인 필요. `JNDIRealm`을 쓰지 않으면 해당 없음 |
-| WEB-24 별도의 업로드 경로 사용 및 권한 설정 | 중 | 확인 필요(업로드로 보이는 `location`을 근거로 제시) | 확인 필요(업로드로 보이는 디렉터리 설정을 근거로 제시) | 확인 필요(`multipart-config`의 저장 위치를 근거로 제시) |
-| WEB-25 주기적 보안 패치 및 벤더 권고사항 적용 | 상 | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(`catalina.jar`의 버전을 근거로 제시) |
-| WEB-26 로그 디렉터리 및 파일 권한 설정 | 중 | `access_log`, `error_log`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `ErrorLog`(지정하지 않으면 기본 위치 `logs/error_log`), `CustomLog`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `logs` 디렉터리, `AccessLogValve`의 디렉터리와 그 안의 파일에 일반 사용자 권한이 있으면 취약 |
-
+| 항목 | 가이드 중요도 | Nginx | Apache | Tomcat | IIS |
+| --- | --- | --- | --- | --- | --- |
+| WEB-01 Default 관리자 계정명 변경 | 상 | 대상 아님 | 대상 아님 | 관리자 역할(`manager-*`, `admin-*`)을 직접 또는 그룹으로 받은 계정의 이름이 `tomcat`, `admin` 같은 기본값이면 취약. 그런 계정이 없으면 양호. 계정은 설정이 가리키는 계정 파일에서 읽음 | 대상 아님 |
+| WEB-02 취약한 비밀번호 사용 제한 | 상 | 대상 아님 | 대상 아님 | 관리자 비밀번호가 평문이고 복잡도 기준에 못 미치면 취약. 계정 파일을 읽는 Realm이 다이제스트로 저장하는 경우 알고리즘이 SHA-256보다 약하거나, 저장된 값이 다이제스트 형식이 아니면 취약 | IIS 관리자 계정과 비밀번호는 Windows 계정 정책과 IIS 관리자 사용자 저장소(administration.config)에 있어 이 파일로는 확인 불가. 확인 필요 |
+| WEB-03 비밀번호 파일 권한 관리 | 상 | 대상 아님 | 대상 아님 | 설정이 가리키는 계정 파일(기본값 `conf/tomcat-users.xml`)의 권한이 600보다 넓으면 취약 | IIS 관리자 사용자 저장소의 접근 권한은 NTFS 권한에 있어 확인 불가. 확인 필요 |
+| WEB-05 지정하지 않은 CGI/ISAPI 실행 제한 | 상 | `fastcgi_pass`, `scgi_pass`, `uwsgi_pass`가 있으면 확인 필요 | CGI 모듈을 로드한 경우: `ExecCGI`가 서버 전체, 가상 호스트 전체, `DocumentRoot`를 포함하는 디렉터리(와일드카드 포함)에 허용되어 있거나, `ScriptAlias /` 또는 모든 경로에 해당하는 `ScriptAliasMatch`가 있으면 취약. 적용 범위를 설정만으로 정할 수 없는 구역(`<Files>`, `<If>`, 패턴 구역)에 허용되어 있으면 확인 필요. 지정한 디렉터리로 한정되어 있으면 양호 | CGI 서블릿이 매핑되어 있으면 확인 필요. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 | `isapiCgiRestriction`의 `notListedIsapisAllowed` 또는 `notListedCgisAllowed`가 `true`이면 취약. 둘 다 기본값이 false(미등록 모듈 차단)이므로 그 외에는 양호 |
+| WEB-06 웹 서비스 상위 디렉터리 접근 제한 설정 | 상 | `location` 경로는 `/`로 끝나지 않는데 `alias`는 `/`로 끝나면 취약. 그 밖에는 확인 필요 | 확인 필요(`AllowOverride`와 인증 설정을 근거로 제시) | `allowLinking="true"`가 있으면 취약 | `requestFiltering`에 `allowDoubleEscaping="true"`가 있으면 취약. 기본값이 false이므로 그 외에는 양호 |
+| WEB-08 웹 서비스 파일 업로드 및 다운로드 용량 제한 | 하 | `client_max_body_size 0`이면 취약. 지정하지 않으면 기본값 1m이 적용되어 양호 | `LimitRequestBody`가 0인 설정이 하나라도 있으면 취약. 서버 전체에 적용되는 제한(최상위 또는 모든 가상 호스트)이 없거나, `AllowOverride All`이 `.htaccess` 파일에서 이를 바꾸도록 허용하면 확인 필요 | `maxPostSize`가 음수이면 취약. 0이거나 숫자가 아니면 확인 필요. 지정하지 않으면 기본값 2MiB가 적용되어 양호 | `requestFiltering`의 `requestLimits maxAllowedContentLength`가 설정되어 있으면 양호. 설정이 없으면 기본값(30,000,000바이트)이 적용되므로 확인 필요 |
+| WEB-09 웹 서비스 프로세스 권한 제한 | 상 | `user root`(또는 `0`)이거나 worker 프로세스가 root이면 취약 | `User root`(또는 `#0`)이거나 모든 프로세스가 root이면 취약 | 실행 중인 프로세스가 root이거나, systemd 유닛(드롭인 파일 포함)에 `User=`가 없거나 root이면 취약. 둘 다 찾지 못하면 확인 필요 | 응용 프로그램 풀이 `LocalSystem`으로 실행되면 취약. 지정 계정(`SpecificUser`)으로 실행되면 그 권한이 파일에 없으므로 확인 필요. 그 외에는 양호 |
+| WEB-10 불필요한 프록시 설정 제한 | 상 | `proxy_pass`가 있으면 확인 필요 | `ProxyRequests On`이면 취약. `ProxyPass`, `P` 플래그가 있는 `RewriteRule`, `SetHandler "proxy:..."`가 있거나, `AllowOverride`(`All`, `FileInfo`)가 `.htaccess` 파일에서 이를 추가하도록 허용하면 확인 필요 | Connector에 `proxyName`, `proxyPort`가 있으면 확인 필요 | ARR `proxy`가 켜져 있으면 확인 필요. 그 외에는 양호 |
+| WEB-11 웹 서비스 경로 설정 | 중 | `root`가 설치 시 기본 경로(설치 위치의 `html` 디렉터리 포함)나 시스템 디렉터리이면 취약. `root`가 없어 기본 경로의 파일을 제공할 수 있는 server가 있으면 확인 필요. 파일을 직접 제공하는 server가 없으면 양호 | `DocumentRoot`(상대 경로는 `ServerRoot` 기준)가 설치 시 기본 경로나 시스템 디렉터리이면 취약. `DocumentRoot`가 없으면 확인 필요 | 문서·예제 애플리케이션(`docs`, `examples`)이 남아 있으면 취약. `appBase`가 기본값이고 루트 애플리케이션(`server.xml`의 `path=""` 또는 `ROOT.xml`)에 별도의 `docBase`가 없으면 확인 필요 | 기본 경로(`inetpub\wwwroot`)에서 제공하는 사이트가 있거나 사이트 실제 경로를 찾지 못하면 확인 필요. 모든 사이트가 별도 경로에서 제공되면 양호 |
+| WEB-12 웹 서비스 링크 사용 금지 | 중 | `disable_symlinks`가 `on`이나 `if_not_owner`가 아닌 server가 있으면 취약 | `Options`가 `FollowSymLinks`를 켜거나, 모든 사이트에 적용되도록(최상위 또는 최상위의 `<Directory />`에서) `Options`를 다시 정하지 않으면 취약. `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | `allowLinking="true"`가 있으면 취약 | IIS에는 심볼릭 링크를 따라가는 설정이 없어 확인 불가(정션 등은 Windows 사안). 확인 필요 |
+| WEB-13 웹 서비스 설정 파일 노출 제한 | 상 | 대상 아님 | 대상 아님 | DB 연결(데이터 소스 `Resource` 또는 DB에 직접 연결하는 `Realm`)이 있는 설정 파일의 권한이 600보다 넓으면 취약 | 요청 필터링이 약화되어 `web.config`나 숨김 경로(`bin`, `App_Data`)가 노출될 수 있으면 취약(거부 확장자를 다시 허용하거나 제거, 숨김 경로 제거). 기본값은 차단하므로 그 외에는 양호 |
+| WEB-14 웹 서비스 경로 내 파일의 접근 통제 | 상 | 설정 파일, 설정 디렉터리, `root` 경로에 일반 사용자(other) 권한이 있으면 취약. `root`가 상대 경로이거나 변수가 들어 있거나 없는 디렉터리이면 점검 불가 | 설정 파일, 설정 디렉터리, `DocumentRoot`에 일반 사용자 권한이 있으면 취약. `DocumentRoot` 디렉터리를 찾지 못하면 점검 불가 | `conf` 디렉터리와 그 안의 파일, `appBase`에 일반 사용자 권한이 있으면 취약 | 웹 경로 파일의 접근 권한은 NTFS 권한에 있어 확인 불가. 확인 필요 |
+| WEB-15 웹 서비스의 불필요한 스크립트 매핑 제거 | 상 | 대상 아님 | 대상 아님 | `conf/web.xml`에 `invoker` 매핑이 있으면 취약. `default`, `jsp` 외의 매핑이 있으면 확인 필요 | 서비스가 쓰지 않을 수 있는 확장자(`.printer`, `.htr` 등) 핸들러 매핑이 있으면 확인 필요. 그 외에는 양호 |
+| WEB-17 웹 서비스 가상 디렉토리 삭제 | 중 | `alias`가 있으면 확인 필요 | `Alias`, `ScriptAlias`가 있으면 확인 필요 | `docBase`를 지정하거나 `PreResources`, `PostResources`, `JarResources`로 경로를 연결한 Context가 있으면 확인 필요 | 대상 아님 |
+| WEB-19 웹 서비스 SSI(Server Side Includes) 사용 제한 | 중 | `ssi on`이 있으면 취약 | `Options`에 `Includes`가 있고 `mod_include`를 로드하면 취약. `mod_include`를 로드한 상태에서 `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | SSI 서블릿이나 필터가 매핑되어 있으면 취약. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 | SSI 핸들러(`.stm`, `.shtm`) 매핑이 있으면 확인 필요. 그 외에는 양호 |
+| WEB-23 LDAP 알고리즘 적절하게 구성 | 중 | 대상 아님 | 대상 아님 | `JNDIRealm`의 다이제스트 알고리즘이 SHA-256보다 약하면 취약. `JNDIRealm`에 알고리즘 설정이 없으면 확인 필요. `JNDIRealm`을 쓰지 않으면 해당 없음 | 대상 아님 |
+| WEB-24 별도의 업로드 경로 사용 및 권한 설정 | 중 | 확인 필요(업로드로 보이는 `location`을 근거로 제시) | 확인 필요(업로드로 보이는 디렉터리 설정을 근거로 제시) | 확인 필요(`multipart-config`의 저장 위치를 근거로 제시) | 업로드 경로와 권한은 애플리케이션 설정과 NTFS 권한에 있어 확인 불가. 확인 필요 |
+| WEB-25 주기적 보안 패치 및 벤더 권고사항 적용 | 상 | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(`catalina.jar`의 버전을 근거로 제시) | 보안 패치 적용 여부는 설정 파일로 판정 불가. 확인 필요 |
+| WEB-26 로그 디렉터리 및 파일 권한 설정 | 중 | `access_log`, `error_log`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `ErrorLog`(지정하지 않으면 기본 위치 `logs/error_log`), `CustomLog`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `logs` 디렉터리, `AccessLogValve`의 디렉터리와 그 안의 파일에 일반 사용자 권한이 있으면 취약 | 사이트의 `logFile` 디렉터리가 설정되어 있으면 확인 필요. 사이트 로그 설정이 없으면 확인 불가 |
+ --- |
 비밀번호 복잡도 기준은 가이드의 기준을 따릅니다. 8자 이상이면서 영문 대문자, 소문자, 숫자, 특수문자 가운데 3종류 이상이거나, 10자 이상이면서 2종류 이상이어야 합니다. 계정명이 들어 있거나, 같은 문자나 연속된 문자가 4자 이상 이어지거나, 널리 알려진 기본 비밀번호이면 기준에 못 미치는 것으로 봅니다.
 
 ### 판정의 한계
@@ -107,7 +108,8 @@ webposture report result.json --inspection inspection.json --assessment assessme
 - Tomcat의 XML 파일에 엔티티 정의가 있으면 읽지 않습니다. DTD의 이름만 적은 문서 형식 선언은 허용합니다. EUC-KR처럼 파서가 지원하지 않는 인코딩의 파일도 읽지 못합니다. `conf/server.xml`이 그런 파일이면 Tomcat 항목 전체가 점검 불가이고, 그 밖의 파일이면 그 파일이 결정하는 항목만 점검 불가입니다. 풀리지 않은 WAR 파일로 남아 있는 애플리케이션은 읽지 않으며 같은 방식으로 처리합니다.
 - 애플리케이션이 자체 설정 파일에 두는 DB 접속 정보, 업로드 경로, 인증 설정은 읽지 않습니다.
 - 파일 권한은 POSIX 권한 비트로만 판정합니다. ACL과 SELinux 설정은 반영하지 않으며, Windows에서는 권한 항목을 점검 불가로 판정합니다.
-- IIS, JEUS, WebtoB는 지원하지 않습니다. 이 서버의 항목은 확인 기록지로 기록합니다.
+- IIS는 사이트의 `web.config`가 서버 전체 `system.webServer` 설정을 재정의할 수 있습니다. 점검은 각 사이트의 `web.config`를 사이트의 실제 경로에서, 그리고 지정한 디렉터리 아래에서 읽습니다. 사이트는 자신의 `web.config`를 읽었을 때에만 "확인됨"으로 간주하며, 지정한 디렉터리 아래에서 찾은 `web.config`는 설정을 읽어 약화된 부분은 잡아내지만 어느 사이트의 것인지는 연결하지 못합니다. 어떤 사이트가 확인되지 않으면(실 서버에서는 사이트 경로가 다른 곳에 있어 보통 그러하며, 실제 경로가 해석되지 않을 때도 마찬가지입니다) 사이트가 재정의할 수 있는 항목(WEB-06, WEB-08, WEB-10, WEB-13, WEB-15, WEB-19)의 서버 전체 양호 판정은 양호가 아니라 확인 필요로 보고합니다. 여러 IIS 항목은 Windows 파일 권한이나 IIS 관리자 계정에 달려 있어 이 파일에 없으므로 항상 확인 필요입니다(WEB-02, WEB-03, WEB-12, WEB-14, WEB-24). 문서 형식(DTD)을 선언한 `applicationHost.config`나 `web.config`는 읽지 않으므로 엔티티 기반 공격은 들어올 수 없습니다. IIS 판정은 테스트용 설정과 IIS 설정 레퍼런스의 문서화된 기본값으로 확인했으며, 실행 중인 IIS 서버에서는 확인하지 않았습니다.
+- JEUS와 WebtoB는 아직 점검하지 않습니다. 설정 형식은 알려져 있으나(JEUS는 `domain.xml`과 `jeus-web-dd.xml`, WebtoB는 `http.m`), 판정의 근거가 되는 기본값까지 담긴 TmaxSoft의 디렉티브 수준 레퍼런스를 공개 자료로 안정적으로 확인하기 어렵고, 검증 가능한 점검을 만들려면 판정을 대조할 실제 샘플(실제 `http.m`과 `domain.xml`, 제품 버전 포함)이 필요합니다. 그때까지 이 서버의 항목은 확인 기록지로 기록합니다.
 
 ## 확인 기록지
 
