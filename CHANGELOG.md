@@ -4,9 +4,9 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
-## [Unreleased]
+## [0.5.1] - 2026-12-24
 
-아직 릴리스하지 않은 변경입니다. 점검 항목의 판정 기준과 JSON 형식은 0.5.0과 같으며, TLS-08과 HDR-05의 안내 문구를 보완했습니다.
+점검 항목의 판정 기준과 JSON 형식은 0.5.0과 같으며, TLS-08과 HDR-05의 안내 문구를 보완했습니다.
 
 ### 변경
 
@@ -22,7 +22,7 @@ Notable changes to this project. Each release has an English summary below the K
 
 ### English summary
 
-Not released yet. The verdict rules and the JSON format are the same as in 0.5.0; the guidance of TLS-08 and HDR-05 was extended. TLS-08: when the root certificate of the chain has an ECDSA P-256 key, the fail summary now also gives the date Microsoft announced for Windows. On 4 December 2026 the Microsoft Trusted Root Program announced that it will remove trust in ECDSA P-256 root certificates on Windows on 23 February 2027 and in Microsoft Edge on 15 March 2027. That announcement names root certificates, so the summary of a chain in which only an intermediate certificate is affected is unchanged, and no verdict changes. The fix for TLS-08 states the earlier deadline for an affected root, and the migration timeline in the reports lists the announcement (as of 2026-12-24). HDR-05: the note of the fix now says that hiding the version leaves the vulnerabilities of that version in place, that an update should be considered when the exposed version is lower than the fixed version in the product's security advisories, and that distribution packages can carry security fixes without a new version number, so the distribution's advisories or the package changelog decide. Documents: the check guide for TLS-08 describes the two Microsoft announcements (the root program's, and the Edge team's plan to stop trusting site certificates that chain to a CA with an ECDSA P-256 key by 15 March 2027) and adds report wording for an affected root; the guide for HDR-05 has a new paragraph under "Fix and impact" on an old exposed version, with the six nginx vulnerabilities fixed in 1.30.9 and 1.31.11 (released 9 December 2026) as the example. Whether distributions have fixed those six was not checked. Dates and versions were confirmed in the announcements and advisories themselves, which the references of each guide link.
+The verdict rules and the JSON format are the same as in 0.5.0; the guidance of TLS-08 and HDR-05 was extended. TLS-08: when the root certificate of the chain has an ECDSA P-256 key, the fail summary now also gives the date Microsoft announced for Windows. On 4 December 2026 the Microsoft Trusted Root Program announced that it will remove trust in ECDSA P-256 root certificates on Windows on 23 February 2027 and in Microsoft Edge on 15 March 2027. That announcement names root certificates, so the summary of a chain in which only an intermediate certificate is affected is unchanged, and no verdict changes. The fix for TLS-08 states the earlier deadline for an affected root, and the migration timeline in the reports lists the announcement (as of 2026-12-24). HDR-05: the note of the fix now says that hiding the version leaves the vulnerabilities of that version in place, that an update should be considered when the exposed version is lower than the fixed version in the product's security advisories, and that distribution packages can carry security fixes without a new version number, so the distribution's advisories or the package changelog decide. Documents: the check guide for TLS-08 describes the two Microsoft announcements (the root program's, and the Edge team's plan to stop trusting site certificates that chain to a CA with an ECDSA P-256 key by 15 March 2027) and adds report wording for an affected root; the guide for HDR-05 has a new paragraph under "Fix and impact" on an old exposed version, with the six nginx vulnerabilities fixed in 1.30.9 and 1.31.11 (released 9 December 2026) as the example. Whether distributions have fixed those six was not checked. Dates and versions were confirmed in the announcements and advisories themselves, which the references of each guide link.
 
 ## [0.5.0] - 2026-12-24
 
@@ -238,6 +238,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.5.1]: https://github.com/kbj804/webposture/releases/tag/v0.5.1
 [0.5.0]: https://github.com/kbj804/webposture/releases/tag/v0.5.0
 [0.4.0]: https://github.com/kbj804/webposture/releases/tag/v0.4.0
 [0.3.0]: https://github.com/kbj804/webposture/releases/tag/v0.3.0

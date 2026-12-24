@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="generator" content="webposture 0.5.0">
+<meta name="generator" content="webposture 0.5.1">
 <title>Web security check report for www.example.com</title>
 <style>:root {
   color-scheme: light;
@@ -196,7 +196,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <header class="cover">
   <p class="kind">Web security and post-quantum readiness self-assessment</p>
   <h1>Web security check report for www.example.com</h1>
-  <p class="small">Scanned at 2027-01-04 01:45 (UTC) · webposture 0.5.0</p>
+  <p class="small">Scanned at 2027-01-04 01:45 (UTC) · webposture 0.5.1</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -219,7 +219,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Target</th><td><code>www.example.com</code> (verified domain <code>example.com</code>)</td></tr>
     <tr><th scope="row">Scanned at</th><td>2027-01-04 01:45 (UTC)</td></tr>
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
-    <tr><th scope="row">Tool</th><td>webposture 0.5.0 (check criteria 0.5)</td></tr>
+    <tr><th scope="row">Tool</th><td>webposture 0.5.1 (check criteria 0.5)</td></tr>
     <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A. The DNS checks (DNS-01 to DNS-03) were made by lookups at two public DNS resolvers (Cloudflare, Google), and no request was sent to the scanned server for them.</td></tr>
     <tr><th scope="row">Checks</th><td>25 (TLS, security headers, cookies, post-quantum, DNS), 9 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
@@ -272,7 +272,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <p class="small">Sorted by severity. Fixes are given with the detailed results, and the table for the remediation plan is in section 7.</p>
 
 <h2 id="comparison">3. Comparison with the earlier scan</h2>
-<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.5.0 (check criteria 0.5).</p>
+<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.5.1 (check criteria 0.5).</p>
 <div class="tiles">
   <div class="tile t-pass"><div class="value">3</div><div class="label">Fixed (fail to pass)</div></div>
   <div class="tile t-fail"><div class="value">13</div><div class="label">Still failing</div></div>
@@ -1776,7 +1776,7 @@ tls {
 
 <h2 id="appendix">9. Appendix</h2>
 <h3 id="appendix-requests">A. Requests sent</h3>
-<p>Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server&#39;s first answer was read and the connection was closed. The HTTP requests can be found in the server&#39;s access log by this User-Agent. <code>webposture/0.5.0 (+https://github.com/kbj804/webposture)</code> The lookups of the DNS checks went to public DNS resolvers and are not in this table.</p>
+<p>Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server&#39;s first answer was read and the connection was closed. The HTTP requests can be found in the server&#39;s access log by this User-Agent. <code>webposture/0.5.1 (+https://github.com/kbj804/webposture)</code> The lookups of the DNS checks went to public DNS resolvers and are not in this table.</p>
 <table>
   <thead><tr><th class="num">No.</th><th>Request</th><th class="nowrap">Address</th><th>Result</th></tr></thead>
   <tbody>
@@ -1848,7 +1848,7 @@ tls {
 </ul>
 
 <footer class="small">
-  <p>Generated with webposture 0.5.0. This file loads no external resource and contains no script.</p>
+  <p>Generated with webposture 0.5.1. This file loads no external resource and contains no script.</p>
 </footer>
 </main>
 </body>
