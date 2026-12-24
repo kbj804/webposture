@@ -112,6 +112,7 @@ webposture는 초기 단계(0.x)의 도구입니다. 판정 로직은 테스트 
 1. 소유 인증: DNS TXT 레코드로 도메인 소유를 확인합니다. 인증하지 않은 도메인은 점검을 거부합니다.
 2. 점검: TLS 설정, 보안 헤더, 쿠키, 양자내성 준비도, DNS 설정(CAA, DNSSEC)을 확인합니다. 요청한 경우에는 외부에 노출된 파일과 페이지, 네임서버의 영역 전송 허용 여부도 확인합니다. 서버에는 TLS 핸드셰이크와 GET, HEAD 같은 읽기 전용 요청만 보내며, DNS 설정은 공개 DNS 리졸버에 조회하여 확인합니다.
 3. 리포트: 결과를 KISA 점검 항목과 ISMS-P 인증기준에 대응시킨 보고서를 한국어 또는 영어로, Markdown, JSON 또는 HTML 형식으로 출력합니다.
+4. KISA 가이드의 나머지 항목: 외부에서 판정할 수 없는 항목 가운데 서버 설정 항목 19개는 서버에서 Nginx, Apache, Tomcat의 설정 파일을 읽어 판정하고(`webposture inspect`), 그 밖의 항목은 담당자가 확인 기록지에 결과와 근거를 기록하여(`webposture assess init`) 리포트에 함께 싣습니다.
 
 ## 원칙
 
@@ -151,6 +152,9 @@ webposture scan example.com --format json -o -   # JSON을 표준 출력으로 �
 webposture scan example.com --format html        # 점검 결과보고서 형식의 report.html 생성
 webposture scan example.com --format html --baseline before.json   # 이전 JSON 결과와 비교
 webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
+webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat 설정을 읽어 KISA 서버 설정 항목 판정
+webposture assess init                 # 담당자가 채울 확인 기록지(assessment.yaml) 생성
+webposture report result.json --inspection inspection.json --assessment assessment.yaml   # 세 결과를 한 리포트로
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
 webposture scan example.com --exposure          # 노출 점검과 영역 전송 점검 포함 (추가 요청 전송)
 webposture domains                     # 인증한 도메인 목록
@@ -243,6 +247,10 @@ $ webposture explain TLS-07
 ### HTML 리포트
 
 `webposture scan example.com --format html`은 `report.html`을 생성합니다. 스크립트와 외부 자원이 없는 파일 하나이며, 브라우저에서 읽거나 A4로 인쇄하거나 PDF로 저장할 수 있습니다. 결과를 KISA 가이드 항목별(가이드의 중요도, 판단 기준의 요지, 사람이 이어서 확인해야 할 범위 포함)과 ISMS-P 인증기준별로 정리하고, 판정의 근거가 된 관측 값을 제시하며, 칸을 채울 수 있는 조치 계획표로 끝납니다. `--baseline <이전 JSON 결과>`를 지정하면 같은 호스트의 이전 점검과 비교하여 항목별로 조치됨, 계속 취약, 새로 취약을 표기합니다. `webposture report <JSON 결과>`는 저장해 둔 결과로 점검 없이 리포트를 다시 생성합니다. 구성, 구성의 근거, 한계는 [docs/html-report.ko.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md)에 정리했습니다.
+
+### KISA 가이드 항목 다루기
+
+KISA 가이드의 웹 관련 항목은 47개입니다. 외부 점검(`scan --exposure`)이 13개를 판정하고, 서버 설정 점검(`inspect`)이 19개를 판정하며, 나머지 15개는 담당자가 확인 기록지(`assess init`)에 기록합니다. `webposture inspect`는 서버에서 실행하는 명령으로, 설정 파일과 파일 권한, 실행 계정을 읽기만 하며 네트워크 요청을 보내지 않습니다. 도메인을 점검하지 않으므로 소유 인증을 사용하지 않습니다. `webposture report --inspection --assessment`는 세 결과를 HTML 리포트의 KISA 항목별 결과에 함께 싣고 47개 항목의 판정 현황을 제시합니다. 항목별 판정 기준, 확인 기록지의 형식, 한계는 [docs/kisa-guide.ko.md](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.ko.md)에 정리했습니다.
 
 ### 출력 언어
 
@@ -344,6 +352,8 @@ v0.5 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 - 인증서 체인의 CA 키 점검(TLS-08)은 로컬에서 생성한 인증기관의 인증서로 구동한 TLS 서버로 테스트했습니다. 공인 인증서를 사용하는 운영 중인 사이트를 대상으로 실행한 사례는 아직 없습니다.
 - 대상이 CDN 뒤에 있으면 원본 서버가 아니라 CDN의 TLS 설정이 측정됩니다. CDN 경유를 식별한 경우 리포트에 표기합니다.
 - HTML 리포트는 구조와 이스케이프를 테스트로 확인하고 PDF 쪽으로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 못했습니다.
+- 서버 설정 점검(`inspect`)의 판정은 Nginx와 Apache 각각 13개 가운데 8개를 Nginx 1.24와 Apache 2.4.58의 실행 중인 서버에서 대조했고, 나머지 판정과 Tomcat의 판정은 테스트용 설정을 사용한 테스트로 확인했습니다. 실행 중인 Tomcat과 운영 중인 서비스의 서버에서는 확인하지 못했고, IIS, JEUS, WebtoB는 지원하지 않습니다. 설정의 일부를 읽지 못한 경우 그 부분이 바꿀 수 있는 양호 판정은 "점검 불가"로 표시합니다. WEB-24, WEB-25처럼 설정 파일만으로 판정할 수 없는 항목은 "확인 필요"로 남습니다.
+- 확인 기록지에 담당자가 기록한 판정과 근거는 그대로 리포트에 실리며, webposture는 그 내용을 검증하지 않습니다. 조작한 입력을 보내는 능동 시험은 수행하지 않습니다.
 - HTML 리포트에 표기하는 KISA 가이드 항목의 판단 기준은 webposture가 옮겨 적은 요지이며 가이드의 문장 그대로가 아닙니다.
 - 영어 리포트에 표기하는 KISA·ISMS-P 항목과 전환 일정의 국내 문서 이름은 공식 번역이 아니라 webposture가 옮긴 것입니다.
 - ISMS-P 고시 원문(국가법령정보센터)과는 직접 대조하지 못했습니다. 번호와 명칭은 KISA 안내서로 확인했습니다.
@@ -357,6 +367,7 @@ v0.5 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.3 | 키 교환 그룹 목록 확대(ML-KEM 단독, 초안 및 폐기 그룹), Permissions-Policy와 Cross-Origin-Opener-Policy 점검, HSTS preload 조건 안내, 제품 정보 헤더 확대 | 공개 |
 | v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트, 노출 점검(`--exposure`), DNS 점검(CAA, DNSSEC, 영역 전송), 인증서 체인의 CA 키 점검 | 공개 |
 | v0.5 | KISA 가이드 항목 가운데 외부에서 판정하는 점검 5개 추가(TLS 활성화, 에러 페이지, WebDAV, HTTP 메서드), 도구가 판정하지 않는 가이드 항목의 확인 방법을 HTML 리포트에 수록 | 공개 |
+| v0.6 | KISA 가이드의 서버 설정 항목 19개를 서버에서 판정하는 점검(`webposture inspect`), 담당자 확인 기록지(`webposture assess init`), 두 결과를 함께 싣는 HTML 리포트 | main에 반영, 배포 전 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

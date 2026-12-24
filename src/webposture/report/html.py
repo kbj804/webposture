@@ -27,6 +27,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from markupsafe import Markup, escape
 
 from webposture import USER_AGENT
+from webposture.assessment import Assessment
 from webposture.checks import load_checks
 from webposture.i18n import Language, get_language, localize, tr
 from webposture.models import Finding, Report, Severity, Status, severity_label, status_label
@@ -48,6 +49,13 @@ from webposture.report.render import (
     summary_counts,
     timeline,
     zone_transfer_ran,
+)
+from webposture.serverside.model import (
+    SERVER_NAMES,
+    Inspection,
+    ItemStatus,
+    combine,
+    item_status_label,
 )
 
 BAR_WIDTH = 1000
@@ -283,15 +291,19 @@ def _guide_item(code: str, name: str) -> GuideItem:
     )
 
 
-def kisa_coverage(report: Report) -> list[AreaCoverage]:
-    """For each area of the guide, the items the report touches and the items it does not."""
+def kisa_coverage(report: Report, judged: frozenset[str] = frozenset()) -> list[AreaCoverage]:
+    """For each area of the guide, the items the report touches and the items it does not.
+
+    ``judged`` names the items an inspection or the assessor gave a verdict on. They
+    count as covered.
+    """
     data = guide()
     names: dict[str, str] = data["items"]
     touched = {
         code
         for finding in report.findings
         for code in (*finding.kisa_web, *finding.kisa_web_related)
-    }
+    } | judged
     areas = []
     for area in data["areas"]:
         codes: list[str] = area["codes"]
@@ -325,6 +337,174 @@ def exposure_only_codes(report: Report) -> list[str]:
         for code in spec.kisa_web
     }
     return [code for code in _guide_order() if code in wanted - touched]
+
+
+# --- KISA: server-side inspection and the assessor's record ----------------------------------
+
+
+@dataclass(frozen=True)
+class ServerVerdict:
+    """What the inspection found for one item on one server."""
+
+    server: str
+    verdict: Verdict
+    summary: str
+    evidence: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ExtraRow:
+    """A guide item judged by the server-side inspection or recorded by the assessor."""
+
+    code: str
+    name: str
+    area: str | None
+    importance: str | None
+    page: int | None
+    criterion: str | None
+    verdict: Verdict
+    basis: str
+    """Where the verdict comes from, as a label."""
+
+    recorded: str | None
+    """The assessor's evidence, when the assessor judged the item."""
+
+    servers: tuple[ServerVerdict, ...]
+    how: str | None
+    """What to look at, shown while the item still needs a person's judgment."""
+
+
+@dataclass(frozen=True)
+class TallyRow:
+    label: str
+    counts: dict[str, int]
+    total: int
+
+
+@dataclass(frozen=True)
+class Extra:
+    """Everything the report shows about the inspection and the assessment."""
+
+    rows: tuple[ExtraRow, ...]
+    tally: tuple[TallyRow, ...]
+    total: int
+    inspection: Inspection | None
+    inspected_at: str
+    servers: str
+    assessment: Assessment | None
+    ignored: tuple[str, ...]
+    """Items the assessor recorded although an outside check judges them. The outside
+    result stands."""
+
+    judged: frozenset[str]
+
+
+TALLY_STATUSES = (
+    ItemStatus.PASS,
+    ItemStatus.FAIL,
+    ItemStatus.REVIEW,
+    ItemStatus.UNKNOWN,
+    ItemStatus.NOT_APPLICABLE,
+)
+
+
+def _extra_verdict(status: ItemStatus) -> Verdict:
+    return Verdict(status.value, item_status_label(status))
+
+
+def kisa_extra(
+    report: Report, inspection: Inspection | None, assessment: Assessment | None
+) -> Extra | None:
+    """The items judged on the server or by the assessor, and the tally over the guide."""
+    if inspection is None and assessment is None:
+        return None
+    data = guide()
+    names: dict[str, str] = data["items"]
+    area_of = {code: area["name"] for area in data["areas"] for code in area["codes"]}
+    codes = list(area_of)
+    direct: dict[str, list[Finding]] = {}
+    for finding in report.findings:
+        for code in finding.kisa_web:
+            direct.setdefault(code, []).append(finding)
+
+    inspected: dict[str, list[ServerVerdict]] = {}
+    if inspection is not None:
+        for verdict in inspection.verdicts:
+            inspected.setdefault(verdict.code, []).append(
+                ServerVerdict(
+                    server=SERVER_NAMES[verdict.server],
+                    verdict=_extra_verdict(verdict.status),
+                    summary=verdict.summary,
+                    evidence=verdict.evidence,
+                )
+            )
+    entries = assessment.by_code() if assessment is not None else {}
+    ignored = tuple(code for code in codes if code in entries and code in direct)
+
+    outside = tr("외부 점검", "Outside check")
+    on_server = tr("서버 설정 점검", "Server-side inspection")
+    by_assessor = tr("담당자 확인", "Assessor's record")
+    unjudged = tr("판정 없음", "No verdict")
+    tally: dict[str, dict[str, int]] = {
+        label: {status.value: 0 for status in TALLY_STATUSES}
+        for label in (outside, on_server, by_assessor)
+    }
+    without = 0
+    rows = []
+    for code in codes:
+        own = inspected.get(code, [])
+        entry = entries.get(code)
+        if code in direct:
+            tally[outside][_item_verdict(tuple(direct[code])).code] += 1
+            continue
+        if entry is None and not own:
+            without += 1
+            continue
+        applicable = [item for item in own if item.verdict.code != ItemStatus.NOT_APPLICABLE.value]
+        shown = applicable or own
+        if entry is not None:
+            status, basis = entry.status, by_assessor
+        else:
+            status = combine([ItemStatus(item.verdict.code) for item in own])
+            basis = on_server
+        tally[basis][status.value] += 1
+        detail = data["details"].get(code, {})
+        open_ = status in {ItemStatus.REVIEW, ItemStatus.UNKNOWN}
+        rows.append(
+            ExtraRow(
+                code=code,
+                name=names.get(code, ""),
+                area=area_of.get(code),
+                importance=_importance_label(code),
+                page=detail.get("page"),
+                criterion=detail.get("criterion"),
+                verdict=_extra_verdict(status),
+                basis=basis,
+                recorded=entry.evidence if entry is not None else None,
+                servers=tuple(shown),
+                how=detail.get("how") if open_ else None,
+            )
+        )
+    tally_rows = [TallyRow(label, counts, sum(counts.values())) for label, counts in tally.items()]
+    tally_rows.append(TallyRow(unjudged, {}, without))
+    servers = ""
+    if inspection is not None:
+        servers = ", ".join(
+            SERVER_NAMES[server.kind] + (f" ({server.version})" if server.version else "")
+            for server in inspection.servers
+        )
+    return Extra(
+        rows=tuple(rows),
+        tally=tuple(tally_rows),
+        total=len(codes),
+        inspection=inspection,
+        inspected_at=report_time(inspection.inspected_at) if inspection is not None else "",
+        servers=servers,
+        assessment=assessment,
+        ignored=ignored,
+        # An item nothing could be read for is still an item the report does not cover.
+        judged=frozenset(row.code for row in rows if row.verdict.code != ItemStatus.UNKNOWN.value),
+    )
 
 
 # --- ISMS-P --------------------------------------------------------------------------------
@@ -770,8 +950,19 @@ def _request_counts(report: Report) -> tuple[int, int, int]:
     return len(report.requests) - tls - transfers, tls, transfers
 
 
-def render_html(report: Report, baseline: Report | None = None) -> str:
-    """The report as an HTML document. ``baseline`` adds a comparison with an earlier scan."""
+def render_html(
+    report: Report,
+    baseline: Report | None = None,
+    *,
+    inspection: Inspection | None = None,
+    assessment: Assessment | None = None,
+) -> str:
+    """The report as an HTML document.
+
+    ``baseline`` adds a comparison with an earlier scan. ``inspection`` and ``assessment``
+    add the guide items judged on the server and those the assessor recorded.
+    """
+    extra = kisa_extra(report, inspection, assessment)
     comparison = compare(report, baseline) if baseline is not None else None
     fixes = fixes_for(report)
     counts = summary_counts(report)
@@ -801,7 +992,9 @@ def render_html(report: Report, baseline: Report | None = None) -> str:
         "criteria": {check_id: spec.pass_criteria for check_id, spec in specs.items()},
         "evidence": evidence,
         "kisa_rows": kisa_rows(report),
-        "kisa_coverage": kisa_coverage(report),
+        "kisa_coverage": kisa_coverage(report, extra.judged if extra else frozenset()),
+        "kisa_extra": extra,
+        "tally_statuses": [(status.value, item_status_label(status)) for status in TALLY_STATUSES],
         "kisa_names": data["items"],
         "isms_rows": isms_rows(report),
         "isms_names": _names("isms_p.yaml", get_language()),
@@ -843,6 +1036,8 @@ __all__ = [
     "ChangeRow",
     "Comparison",
     "ComparisonError",
+    "Extra",
+    "ExtraRow",
     "Fix",
     "GuideItem",
     "IsmsRow",
@@ -855,6 +1050,7 @@ __all__ = [
     "evidence",
     "isms_rows",
     "kisa_coverage",
+    "kisa_extra",
     "kisa_rows",
     "render_html",
     "rich",

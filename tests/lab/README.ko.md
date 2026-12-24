@@ -2,12 +2,13 @@
 
 [English](README.md) | 한국어
 
-실제 웹 서버로 검증하는 테스트입니다. CI에서는 실행하지 않으며 수동으로 실행합니다. 두 종류가 있습니다.
+실제 웹 서버로 검증하는 테스트입니다. CI에서는 실행하지 않으며 수동으로 실행합니다. 세 종류가 있습니다.
 
 | 파일 | 검증 내용 | 필요 환경 | 상태 |
 | --- | --- | --- | --- |
 | `test_examples.py` | 조치 방법의 설정 예시가 nginx, Apache, Caddy에서 동작하는지 | 해당 서버 설치. Docker 불필요 | nginx 1.24, Apache 2.4.58, Caddy 2.6.2에서 통과 |
 | `test_lab.py` | 설정을 알고 있는 nginx 서버에서 TLS 프로브 결과가 설정과 일치하는지 | Docker | nginx 1.29(OpenSSL 3.5.5) 서버 5개에서 통과 |
+| `test_inspect.py` | 서버 설정 점검(`webposture inspect`)의 판정이 실제 nginx와 Apache의 설정 및 동작과 일치하는지 | 해당 서버 설치. Docker 불필요 | nginx 1.24, Apache 2.4.58에서 통과 |
 
 ## 조치 방법 예시 검증 (`test_examples.py`)
 
@@ -20,6 +21,17 @@ uv run pytest tests/lab/test_examples.py -s
 - 디렉터리 목록, `.git` 디렉터리, `.env` 파일, 로그인 화면이 있는 사이트를 nginx, Apache, Caddy로 구동하고 노출 점검(`--exposure`)을 실행하여, EXP-01부터 EXP-04가 취약으로 판정되고 예시를 적용하면 양호로 판정되는지 확인합니다. nginx와 Caddy에는 EXP-03이 확인하는 페이지가 없으므로 EXP-03은 Apache에서만 취약으로 판정됩니다. 같은 실행에서 EXP-05부터 EXP-08도 확인합니다. nginx는 자체 404 페이지 때문에 EXP-05와 EXP-06이 취약으로 판정되고, 버전 표시와 WebDAV, TRACE를 켜 둔 Apache는 네 항목이 모두 취약으로 판정되며, 없는 파일에 본문 없이 응답하는 Caddy는 네 항목이 모두 양호로 판정됩니다. 예시를 적용하면 세 서버 모두 양호로 판정됩니다. 한계를 기록하는 테스트도 두 개 있습니다. `dav_methods`를 설정한 nginx는 OPTIONS 응답에 아무것도 드러나지 않아 EXP-07이 양호로 판정되며, Apache에서는 `Dav Off` 블록을 추가하기만 해서는 WebDAV가 꺼지지 않습니다. 예시가 `Dav On` 줄 자체를 고치도록 안내하는 이유입니다. EXP-08이 리다이렉트 응답을 양호로 판정하지 않는 이유를 보여 주는 테스트도 있습니다. 첫 페이지를 리다이렉트하는 Apache는 TRACE가 켜져 있어도 `TRACE /`에 302로 응답하며, 이 경우 점검 불가로 판정됩니다. 80번 포트만 여는 nginx는 TLS-09가 취약으로 판정되는지 확인합니다. 점검이 `127.0.0.1`에서 접속하므로, Apache의 `Require local` 예시는 테스트에서 `Require all denied`로 바꾸어 적용합니다.
 - 설치되지 않은 서버의 테스트는 건너뜁니다. Caddy 테스트는 `127.0.0.1`의 80, 443번 포트를 사용할 수 있어야 합니다.
 - 하이브리드 그룹 예시는 서버의 OpenSSL이 3.5 미만이거나 Caddy가 2.10 미만이면 해당 버전에서 오류가 발생한다는 것까지만 확인합니다. 예시가 실제로 PQC-01을 양호로 바꾸는지는 아래 Docker 서버로 확인해야 합니다.
+
+## 서버 설정 점검 검증 (`test_inspect.py`)
+
+```bash
+uv run pytest tests/lab/test_inspect.py -s
+```
+
+- 이 장비에 설치된 기본 설정(`/etc/nginx/nginx.conf`, Apache의 주 설정 파일)을 오류 없이 읽는지 확인합니다.
+- 점검이 읽는 설정을 먼저 서버의 설정 검사(`nginx -t`, `apache2 -t`)에 통과시켜 파서가 서버가 받아들이는 설정을 읽는다는 것을 확인한 뒤, 판정을 설정 내용과 대조합니다.
+- 판정이 근거로 삼는 기본값과 동작을 `127.0.0.1`에서 실행한 서버로 관측합니다. nginx와 Apache가 심볼릭 링크를 기본으로 따라가고 `disable_symlinks on`, `Options None`에서는 403으로 응답하는 것, nginx에서 끝 슬래시가 맞지 않는 `alias`로 상위 디렉터리의 파일이 읽히는 것, nginx가 2MiB의 요청 본문을 기본 설정에서는 거부하고 `client_max_body_size 0`에서는 받는 것, SSI가 켠 경우에만 실행되는 것(Apache는 `mod_include`를 로드한 경우에만), Apache가 `LimitRequestBody`를 넘는 본문을 413으로 거부하는 것을 확인합니다.
+- Tomcat은 이 테스트에 포함되지 않습니다. Tomcat의 판정은 단위 테스트(`tests/unit/test_serverside_tomcat.py`)로 확인했으며, Tomcat 10.1의 기본 설정 파일은 점검을 직접 실행하여 확인했습니다.
 
 ## TLS 프로브 검증 (`test_lab.py`)
 

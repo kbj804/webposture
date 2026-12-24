@@ -2,12 +2,13 @@
 
 English | [한국어](README.ko.md)
 
-These tests verify webposture against real web servers. They do not run in CI and are run by hand. There are two kinds.
+These tests verify webposture against real web servers. They do not run in CI and are run by hand. There are three kinds.
 
 | File | What it verifies | Requirements | Status |
 | --- | --- | --- | --- |
 | `test_examples.py` | That the configuration examples in the fixes work on nginx, Apache and Caddy | The servers installed. Docker is not needed | Passes on nginx 1.24, Apache 2.4.58 and Caddy 2.6.2 |
 | `test_lab.py` | That TLS probe results match the configuration of nginx servers whose configuration is known | Docker | Passes on five nginx 1.29 (OpenSSL 3.5.5) servers |
+| `test_inspect.py` | That the verdicts of the server-side inspection (`webposture inspect`) match the configuration and the behaviour of real nginx and Apache | The servers installed. Docker is not needed | Passes on nginx 1.24 and Apache 2.4.58 |
 
 ## Verifying the fix examples (`test_examples.py`)
 
@@ -20,6 +21,17 @@ uv run pytest tests/lab/test_examples.py -s
 - A site with a directory listing, a `.git` directory, a `.env` file and a login page is served by nginx, Apache and Caddy and the exposure checks (`--exposure`) are run, to confirm that EXP-01 through EXP-04 are decided as fail and, once the examples are applied, as pass. nginx and Caddy have none of the pages EXP-03 looks for, so EXP-03 is decided as fail on Apache only. The same runs cover EXP-05 through EXP-08: nginx fails EXP-05 and EXP-06 with its own 404 page, Apache with the version line, WebDAV and TRACE left on fails all four, and Caddy, which answers a missing file without a body, passes all four; with the examples applied every server passes. Two more tests record limits: nginx with `dav_methods` still passes EXP-07, because nothing shows in its answer to OPTIONS, and on Apache a `Dav Off` block that is only added leaves WebDAV on, which is why the example says to change the `Dav On` line itself. A third one shows why EXP-08 does not pass on a redirect: an Apache that redirects its first page answers `TRACE /` with 302 while TRACE is still on, and the verdict is "could not check". An nginx that listens on port 80 only is confirmed to fail TLS-09. The scan connects from `127.0.0.1`, so the test applies the Apache `Require local` example as `Require all denied`.
 - Tests for servers that are not installed are skipped. The Caddy test needs ports 80 and 443 on `127.0.0.1` to be available.
 - For the hybrid group example, when the server's OpenSSL is older than 3.5 or Caddy is older than 2.10, the test confirms only that the example produces an error on that version. Whether the example actually changes PQC-01 to pass has to be confirmed with the Docker servers below.
+
+## Verifying the server-side inspection (`test_inspect.py`)
+
+```bash
+uv run pytest tests/lab/test_inspect.py -s
+```
+
+- The default configuration installed on this machine (`/etc/nginx/nginx.conf`, the main configuration file of Apache) is read without an error.
+- The configurations the inspection reads are first passed through the server's own configuration check (`nginx -t`, `apache2 -t`), which shows that the parser reads what the server accepts, and the verdicts are then compared with what the configuration says.
+- The defaults and behaviours the verdicts rest on are observed on a server running on `127.0.0.1`: that nginx and Apache follow symbolic links by default and answer 403 with `disable_symlinks on` and `Options None`, that on nginx an `alias` whose trailing slash does not match lets a request read a file in the parent directory, that nginx refuses a request body of 2 MiB by default and accepts it with `client_max_body_size 0`, that SSI runs only when it is switched on (on Apache only with `mod_include` loaded and `Options` allowing it), and that Apache refuses a body over `LimitRequestBody` with 413.
+- Tomcat is not part of this test. The verdicts for Tomcat are covered by the unit tests (`tests/unit/test_serverside_tomcat.py`); the default configuration files of Tomcat 10.1 were run through the inspection by hand.
 
 ## Verifying the TLS probes (`test_lab.py`)
 

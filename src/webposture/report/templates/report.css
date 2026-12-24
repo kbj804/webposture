@@ -109,6 +109,7 @@ tr.sub td { background: #fcfcfd; color: var(--muted); font-size: 0.9rem; }
 .s-pass { color: var(--pass); background: var(--pass-bg); }
 .s-unknown { color: var(--unknown); background: var(--unknown-bg); }
 .s-not_applicable, .s-none { color: var(--na); background: var(--na-bg); }
+.s-review { color: #175cd3; background: #eff8ff; }
 .c-resolved { color: var(--pass); background: var(--pass-bg); }
 .c-regressed, .c-still_failing { color: var(--fail); background: var(--fail-bg); }
 .c-changed { color: var(--unknown); background: var(--unknown-bg); }
@@ -126,6 +127,10 @@ tr.sub td { background: #fcfcfd; color: var(--muted); font-size: 0.9rem; }
 svg.bar { display: block; width: 100%; height: 12px; border-radius: 6px; margin: 4px 0 12px; }
 ul.plain { list-style: none; margin: 0; padding: 0; }
 ul.plain li { margin: 2px 0; }
+ul.evidence { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 0.85rem; }
+ul.evidence li { margin: 1px 0; }
+table.kisa td p { margin: 2px 0 4px; }
+p.recorded { white-space: pre-line; }
 ul.cols { columns: 2; column-gap: 28px; margin: 6px 0 12px; padding-left: 18px; font-size: 0.9rem; }
 article.check {
   border: 1px solid var(--line);

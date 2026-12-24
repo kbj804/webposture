@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-fa/FfXKeDJiDkTuY5sjaAH7xB30gb8PqFKkhvQlL8c8='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-TZID6G1XwIDSUpLV91YoFKVEAv9aOGaOOJ0luxnEkgg='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -119,6 +119,7 @@ tr.sub td { background: #fcfcfd; color: var(--muted); font-size: 0.9rem; }
 .s-pass { color: var(--pass); background: var(--pass-bg); }
 .s-unknown { color: var(--unknown); background: var(--unknown-bg); }
 .s-not_applicable, .s-none { color: var(--na); background: var(--na-bg); }
+.s-review { color: #175cd3; background: #eff8ff; }
 .c-resolved { color: var(--pass); background: var(--pass-bg); }
 .c-regressed, .c-still_failing { color: var(--fail); background: var(--fail-bg); }
 .c-changed { color: var(--unknown); background: var(--unknown-bg); }
@@ -136,6 +137,10 @@ tr.sub td { background: #fcfcfd; color: var(--muted); font-size: 0.9rem; }
 svg.bar { display: block; width: 100%; height: 12px; border-radius: 6px; margin: 4px 0 12px; }
 ul.plain { list-style: none; margin: 0; padding: 0; }
 ul.plain li { margin: 2px 0; }
+ul.evidence { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 0.85rem; }
+ul.evidence li { margin: 1px 0; }
+table.kisa td p { margin: 2px 0 4px; }
+p.recorded { white-space: pre-line; }
 ul.cols { columns: 2; column-gap: 28px; margin: 6px 0 12px; padding-left: 18px; font-size: 0.9rem; }
 article.check {
   border: 1px solid var(--line);
@@ -595,6 +600,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <h3>Guide items this scan does not cover</h3>
 <p>The items below were not judged. That does not mean they are good. They require looking at server configuration files, source code or functions behind a login, which a remote automated check cannot do. Each item is listed with the way it is confirmed and what to look at.</p>
 <p class="small">The ways of confirming were sorted by webposture from the guide&#39;s criteria and check methods. &#34;Check inside the server&#34; means looking at the server&#39;s configuration files, file permissions and processes, or an answer from the operator. &#34;Active test (manipulated input)&#34; means the item is confirmed by sending manipulated input, and &#34;Active test (needs an account)&#34; means a test a person carries out with a logged-in account. Active tests have to be carried out by an authorised tester. What to look at is a summary of the guide&#39;s check cases and does not replace the original.</p>
+<p>There are two ways to bring these items into the verdicts. For the items marked &#34;Check inside the server&#34;, <code>webposture inspect</code>, run on the server, reads the configuration of Nginx, Apache and Tomcat and judges them. For the others, and for items that need the operator&#39;s judgment, the assessor records the outcome and the grounds in the assessment worksheet (<code>webposture assess init</code>). <code>webposture report --inspection --assessment</code> puts both into this report.</p>
 <p>The items WEB-04, WEB-07, WEB-18, WEB-22, DI, EP, AE, WM are an exception: when the exposure checks are asked for (scan --exposure), they are checked within a fixed list of paths and requests. The exposure checks were not run in this scan.</p>
 <h4>Chapter 3, Web service: 23 of 26 items not covered</h4>
 <table class="guide-items">

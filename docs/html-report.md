@@ -20,6 +20,9 @@ webposture scan www.example.com --format html --baseline 2027-01-04.json -o foll
 
 # write the report again from a saved JSON result, without scanning
 webposture report 2027-01-18.json --baseline 2027-01-04.json -o follow-up.html
+
+# put the server-side inspection and the assessment worksheet into the results by KISA guide item
+webposture report 2027-01-18.json --inspection inspection.json --assessment assessment.yaml
 ```
 
 `webposture report` reads a result that `scan --format json` saved and writes it as HTML (the default) or Markdown (`--format md`). It sends nothing over the network, so it needs no ownership verification. The report is written in the language of the scan that produced the result, whatever `--lang` says, because the sentences of a result are stored in that language. Results saved by versions before 0.2.0 can be read too.
@@ -31,7 +34,7 @@ webposture report 2027-01-18.json --baseline 2027-01-04.json -o follow-up.html
 | 1. Scan overview | Target, time of the scan, ownership verification, tool version and criteria version, method (number of requests, no response bodies read), reference documents, and two cells for the person who performed the check and the person who reviewed it |
 | 2. Summary | Number of checks by verdict, the readiness score, notes to read before the verdicts, and the failed checks by severity |
 | 3. Comparison with the earlier scan | Only with `--baseline`: for each check the earlier verdict, this verdict and the change (fixed, still failing, newly failing) |
-| 4. Results by KISA guide item | For each guide item the scan bears on: the guide's importance, the gist of its criterion with the page, the checks that judge it directly, the related checks, the automated result, and what remains to be confirmed by a person; an item no check judges directly also says how to confirm the item itself. Then the guide items the scan does not cover, each with the gist of its criterion, the way it is confirmed (a check from outside, an active test, or a look inside the server) and what to look at |
+| 4. Results by KISA guide item | For each guide item the scan bears on: the guide's importance, the gist of its criterion with the page, the checks that judge it directly, the related checks, the automated result, and what remains to be confirmed by a person; an item no check judges directly also says how to confirm the item itself. Then the guide items the scan does not cover, each with the gist of its criterion, the way it is confirmed (a check from outside, an active test, or a look inside the server) and what to look at. With `--inspection` or `--assessment`: a table of the items judged by the server-side inspection and the assessor (criterion, grounds, result) and the verdicts over the 47 web items of the guide |
 | 5. Results by ISMS-P control | The checks grouped by control number, with the count of each verdict |
 | 6. Detailed results by check | For each check the criterion, the result, the observed values under the names the JSON uses, the standards it maps to and, for a failed check, the fix with configuration examples |
 | 7. Remediation plan and follow-up | One row per failed check with empty cells for priority, owner, due date, outcome and remarks |
@@ -106,4 +109,5 @@ The two results must be scans of the same host, and the baseline must be the ear
 - The report is self-assessment material. It does not replace an assessment or an audit, or the judgment of the person who carries one out.
 - The automated result of a guide item covers only what a remote check can see. What remains is written under each item in section 4.
 - The HTML was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
+- The result of the server-side inspection reports the configuration of the server the command ran on; whether that server serves the domain of the report is not checked. The verdicts and grounds of the assessment worksheet are printed as the assessor recorded them and are not verified by webposture. The report states both above the table. The criterion for each item and the limits are in [Covering the KISA guide](kisa-guide.md).
 - The MCP server returns Markdown or JSON, not HTML. Save the JSON and run `webposture report` to get the HTML report.

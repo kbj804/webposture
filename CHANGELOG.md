@@ -4,6 +4,47 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [Unreleased]
+
+KISA 가이드의 웹 관련 47개 항목 가운데 외부에서 판정할 수 없는 34개를 다루는 두 가지 방법을 추가합니다. 서버 설정 항목 19개는 서버에서 설정 파일을 읽어 판정하고(`webposture inspect`), Web Application 항목 15개와 운영자의 판단이 필요한 항목은 담당자가 확인 기록지에 기록합니다(`webposture assess init`). 두 결과는 HTML 리포트의 KISA 가이드 항목별 결과에 외부 점검 결과와 함께 실립니다. 점검 항목 34개의 판정 기준과 점검 결과의 JSON 형식(`schema_version` 0.6)은 0.5.1과 같습니다.
+
+### 추가
+
+- `webposture inspect`: 실행한 서버의 Nginx, Apache HTTP Server, Tomcat 설정을 읽어 KISA 가이드의 서버 설정 항목 19개(WEB-01, 02, 03, 05, 06, 08, 09, 10, 11, 12, 13, 14, 15, 17, 19, 23, 24, 25, 26)를 서버별로 판정합니다. 설정 파일과 `include`된 파일, 파일의 권한과 소유자, 실행 중인 프로세스의 계정을 읽기만 하며 네트워크 요청을 보내지 않습니다. 도메인을 점검하지 않으므로 소유 인증을 사용하지 않으며, 소유 인증 관문과 프로브는 변경하지 않았습니다. 결과는 `inspection.json`에 저장됩니다(`kind` `webposture-inspection`, `schema_version` 0.1).
+- 판정 값은 양호, 취약, 확인 필요(`review`), 해당 없음, 점검 불가입니다. "확인 필요"는 설정은 읽었으나 프록시 설정의 필요 여부처럼 운영자만 판단할 수 있는 부분이 남은 항목이며, 판단에 필요한 설정이 근거로 기록됩니다. WEB-24(업로드 경로)와 WEB-25(패치 적용)는 설정 파일만으로 판정할 수 없어 항상 확인 필요입니다. 가이드가 대상으로 두지 않는 서버는 해당 없음으로, 읽지 못한 설정은 점검 불가로 판정합니다. 설정의 일부만 읽은 경우(목록을 볼 수 없는 포함 디렉터리, 값이 없는 변수가 들어 있는 포함 경로, Apache의 매크로, 해석할 수 없는 Tomcat 파일, 풀리지 않은 WAR 파일)에는 그 부분이 바꿀 수 있는 항목의 양호 판정과 해당 없음 판정을 점검 불가로 보류하고 읽지 못한 부분을 결과에 기재합니다. 실행 계정에 조회 권한이 없는 파일, 값을 알 수 없는 변수가 들어 있는 경로도 같은 방식으로 처리합니다. Apache에서 `AllowOverride`나 `AllowOverrideList`가 `.htaccess`에서 항목이 다루는 설정을 바꾸도록 허용하면 WEB-05, 08, 10, 12, 19의 양호 판정은 확인 필요가 됩니다.
+- 비밀번호는 결과에 기록하지 않습니다. Tomcat 관리자 비밀번호는 가이드의 복잡도 기준 충족 여부만, DB 연결은 리소스나 Realm의 이름과 종류만 기록합니다. 근거로 기록하는 설정 줄에서는 URL의 계정 정보와 쿼리 문자열, 이름에 `secret`, `password`, `token`, `key` 등이 들어 있는 항목에 주어진 값, 재작성 규칙이 환경 변수에 넣는 값, 로그를 넘겨받는 프로그램의 인수를 가립니다.
+- `--nginx`, `--apache`, `--tomcat`으로 지정한 경로에 설정 파일이 없으면 오류로 종료합니다(종료 코드 3).
+- `webposture assess init`: 자동 점검이 직접 판정하지 않는 가이드 항목을 판단 기준, 확인 방법과 함께 YAML 확인 기록지(`assessment.yaml`)로 생성합니다. 담당자가 항목마다 판정(양호, 취약, 해당 없음)과 근거를 기재합니다. `--result`는 그 점검이 직접 판정한 항목을 제외하고, `--inspection`은 서버 설정 점검의 결과를 참고용으로 기재합니다. 이미 있는 파일은 `--force` 없이 덮어쓰지 않습니다.
+- `webposture report --inspection <파일> --assessment <파일>`: HTML 리포트의 KISA 가이드 항목별 결과에 서버 설정 점검과 담당자 확인으로 판정한 항목의 표(판단 기준, 서버별 결과와 근거, 담당자가 기록한 근거)와 가이드 웹 항목 47개의 판정 현황(판정 방법별 양호, 취약, 확인 필요, 점검 불가, 해당 없음의 수)을 추가합니다. 외부 점검이 직접 판정한 항목은 외부 점검의 결과를 따르며, 그 밖의 항목은 담당자의 기록, 서버 설정 점검의 순으로 결과를 정합니다. 서버 설정 점검이 점검 불가로 판정한 항목은 리포트가 다루지 않는 항목의 목록에 그대로 남습니다. 리포트는 서버 설정 점검이 리포트의 도메인과 대조되지 않았다는 점과 담당자의 기록이 검증된 내용이 아니라는 점을 표기합니다.
+
+### 변경
+
+- HTML 리포트의 "이 점검이 다루지 않는 가이드 항목"에 두 방법(`webposture inspect`, `webposture assess init`)의 안내를 추가했습니다. 두 옵션을 지정하지 않은 리포트의 나머지 내용은 이전과 같습니다.
+
+### 문서
+
+- [KISA 가이드 항목 다루기](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.ko.md)를 추가했습니다. 세 가지 방법과 실행 순서, 서버 설정 항목 19개의 서버별 판정 기준, 판정의 한계, 확인 기록지의 형식, 리포트에 반영하는 규칙, 검증한 범위를 기술합니다.
+- README, [HTML 리포트](https://github.com/kbj804/webposture/blob/main/docs/html-report.ko.md), [구조](https://github.com/kbj804/webposture/blob/main/docs/architecture.ko.md), [tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md) 문서에 새 명령과 테스트를 반영했습니다.
+
+### 검증
+
+- 단위 테스트 226개를 추가했습니다(전체 1,171개). `tests/lab/test_inspect.py`의 테스트 11개는 Nginx 1.24.0과 Apache 2.4.58에서 설정을 서버의 설정 검사에 통과시킨 뒤 서버마다 13개 판정 가운데 8개를 대조하고, 판정 네 가지가 근거로 삼는 동작(심볼릭 링크를 기본으로 따라가는 것, `alias`의 끝 슬래시 불일치, 2MiB 요청 본문의 거부와 허용, SSI가 켠 경우에만 동작하는 것)을 실행 중인 서버에서 관측합니다. 그 밖의 판정은 테스트용 설정을 사용한 단위 테스트로 확인했습니다.
+- 판정 규칙은 독립 검토를 두 차례 받았습니다. 양호로 잘못 판정하는 설정 40여 건과 근거에 비밀 값이 남는 경우 6건이 확인되어 수정했으며, 사례마다 테스트를 추가했습니다. 같은 종류의 사례가 더 남아 있을 수 있으므로, 양호 판정은 점검한 범위에서의 결과로 다루어야 합니다.
+- Tomcat의 판정은 단위 테스트로 확인했고, Tomcat 10.1 소스 저장소의 기본 설정 파일은 점검을 직접 실행하여 확인했습니다. 실행 중인 Tomcat에서는 확인하지 못했습니다. IIS, JEUS, WebtoB는 지원하지 않습니다. 운영 중인 서비스의 서버에서 실행한 사례는 아직 없습니다.
+
+### English summary
+
+Two ways to cover the 34 of the KISA guide's 47 web items that cannot be judged from outside.
+
+- `webposture inspect` runs on the server, reads the configuration of Nginx, Apache HTTP Server and Tomcat (the configuration files and what they include, file modes and owners, the accounts of the running processes) and judges the 19 server-side items per server. It sends no network request and changes nothing. It does not scan a domain, so ownership verification is not involved, and the ownership gate and the probes are unchanged. The result is saved as `inspection.json` (`kind` `webposture-inspection`, `schema_version` 0.1). A path given with `--nginx`, `--apache` or `--tomcat` that holds no configuration file ends the command with exit code 3.
+- Verdicts are pass, fail, needs review (`review`), not applicable and could not check. "Needs review" marks an item whose configuration was read but which turns on a judgment only the operator can make, with the relevant settings recorded as grounds. WEB-24 and WEB-25 always need review. A configuration that could not be read is "could not check". When only part of it was read (an included directory that cannot be listed, an include path with a variable that has no value, an Apache macro, a Tomcat file that cannot be parsed, a WAR file that is not unpacked), a pass or "not applicable" that part could change is held back to "could not check" and the result names what was not read. A file this account may not look at and a path with a variable that has no known value are treated the same way. On Apache, a pass on WEB-05, 08, 10, 12 and 19 becomes "needs review" where `AllowOverride` or `AllowOverrideList` lets `.htaccess` files change the setting the item is about.
+- Passwords are never recorded. In the configuration lines kept as grounds, credentials and query strings in URLs, the value given to a name with `secret`, `password`, `token`, `key` or the like in it, the value a rewrite rule puts into the environment and the arguments of a program a log is piped to are masked.
+- `webposture assess init` writes a YAML worksheet (`assessment.yaml`) of the guide items the outside check does not judge directly, with the criterion and what to look at; the assessor fills in a verdict and the grounds. `--result` leaves out the items that scan judged directly, `--inspection` notes the result of the inspection for reference, and an existing file is not overwritten without `--force`.
+- `webposture report --inspection <file> --assessment <file>` adds to the HTML report a table of the items judged on the server and by the assessor and the verdicts over the 47 items by way of judging. An item an outside check judges directly keeps that result; otherwise the assessor's record comes first, then the inspection. An item the inspection could not check stays in the list of items the report does not cover. The report states that the inspected server was not matched to the domain and that the assessor's record is not verified.
+- Changed: the section "Guide items this scan does not cover" of the HTML report now points to the two commands. The rest of a report made without the two options is as before. The verdict rules of the 34 checks and the JSON format of a scan result (`schema_version` 0.6) are the same as in 0.5.1.
+- Documents: new [Covering the KISA guide](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.md); the README and the HTML report, architecture and tests/lab documents describe the new commands and tests.
+- Verification: 226 new unit tests (1,171 in all). 11 lab tests on Nginx 1.24.0 and Apache 2.4.58 pass the configurations through the server's own check, compare 8 of the 13 verdicts of each server and observe on a running server that symbolic links are followed by default, that an `alias` whose trailing slash does not match reads the parent directory, that a 2 MiB request body is refused by default and accepted with `client_max_body_size 0`, and that SSI runs only when it is on. The other verdicts are covered by unit tests on test configurations. The verdict rules went through two independent reviews, which found about 40 configurations wrongly judged a pass and 6 cases of a secret left in the grounds; all were fixed, each with a test. More cases of the same kind may remain, so a pass is to be read as a result within what was checked. Tomcat is covered by unit tests, and the default configuration files of the Tomcat 10.1 source repository were run through the inspection by hand; nothing was confirmed on a running Tomcat. IIS, JEUS and WebtoB are not supported, and the inspection has not yet been run on the server of a service in operation.
+
 ## [0.5.1] - 2026-12-24
 
 점검 항목의 판정 기준과 JSON 형식은 0.5.0과 같으며, TLS-08과 HDR-05의 안내 문구를 보완했습니다.

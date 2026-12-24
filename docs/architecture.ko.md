@@ -23,6 +23,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 ## 설계 원칙
 
 - 관문은 한 곳에 둡니다. 프로브는 `VerifiedTarget`만 받으며, `VerifiedTarget`은 `ownership.guard.require_verified()`만 생성할 수 있습니다. 이 함수는 호출될 때마다 TXT 레코드를 다시 확인하고, 호스트가 공개 IP를 가리키는지도 확인합니다. 프로브는 `probes.run_probe()`로만 실행합니다.
+- 서버 설정 점검(`serverside/`)은 이 관문 밖에 있습니다. 실행한 장비의 설정 파일, 파일 권한, 프로세스 계정, systemd 유닛 파일, Tomcat의 `lib/catalina.jar`만 읽고, 버전을 확인하기 위하여 `nginx -v`와 `apache2 -v`(또는 `httpd -v`)를 실행합니다. 네트워크 연결을 열지 않고 프로브를 사용하지 않으므로, 점검 대상 도메인이 없습니다. 이 패키지에는 네트워크 클라이언트를 두지 않으며 테스트가 이를 확인합니다.
 - 관측과 판정을 분리합니다. 프로브는 값을 수집하고, 체크가 양호와 취약을 판정합니다. 판정 로직은 네트워크 없이 테스트할 수 있습니다.
 - 모든 문장은 한국어와 영어로 함께 둡니다. 코드의 문장은 `tr("한국어", "English")`로 작성하고, 데이터 파일은 `_en`으로 끝나는 키에 영어 문장을 둡니다. [언어](#언어)를 참고하십시오.
 - 기준은 데이터로 관리합니다. KISA, ISMS-P 대응과 전환 일정은 `standards/`의 YAML 파일에 있습니다. 기준이 개정되면 데이터만 수정합니다.
@@ -41,6 +42,8 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/probes/` | TLS ClientHello, 인증서, HTTP 프로브, DNS 프로브, 영역 전송 프로브, 노출 프로브, 요청 상한 |
 | `src/webposture/checks/` | 항목별 판정 |
 | `src/webposture/scoring/` | 양자내성 준비도 점수 |
+| `src/webposture/serverside/` | 서버 설정 점검(`webposture inspect`): Nginx, Apache, Tomcat 설정 읽기와 KISA 서버 설정 항목의 판정 |
+| `src/webposture/assessment.py` | 확인 기록지(`webposture assess init`): 생성과 읽기 |
 | `src/webposture/standards/` | 점검 항목과 기준 대응 데이터 |
 | `src/webposture/report/` | 리포트 템플릿과 렌더링: Markdown(`templates/ko`, `templates/en`), HTML(`templates/report.html.j2`, `html.py`), 저장한 결과 읽기(`load.py`) |
 | `skills/webposture/` | Claude 스킬 |
@@ -132,6 +135,14 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 파일은 다른 자원이 필요하지 않습니다. 스크립트, 인라인 style 속성, 외부 자원이 없으며, Content-Security-Policy는 파일 안의 스타일시트만 해시로 허용합니다(`style_hash`). 확인자가 기입하는 칸은 스크립트가 필요 없는 `contenteditable`입니다.
 - 템플릿은 자동 이스케이프를 켠 상태로 렌더링합니다. 요약 문장, 참고 사항, 조치 방법은 값을 백틱으로 표시하며, `rich` 필터는 전체 문자열을 먼저 이스케이프한 뒤 그 구간만 `<code>`로 바꿉니다. 따라서 점검 대상 서버에서 온 마크업은 페이지에 들어갈 수 없습니다. 제어 문자와 방향 전환 문자는 `\uXXXX`로 표기합니다(`clean`).
 - `report/load.py`는 `webposture report`와 `--baseline`을 위해 저장된 JSON 결과를 읽습니다. 0.2.0 이전 결과에 들어 있는 한국어 판정 라벨은 이후에 쓰는 코드로 바꿉니다. 다른 호스트의 결과나 더 이르지 않은 결과는 기준 결과로 받지 않으며(`ComparisonError`), `scan` 명령은 요청을 보내기 전에 기준 결과를 먼저 읽습니다.
+
+## 서버 설정 점검과 확인 기록지
+
+- `serverside/nginx.py`, `apache.py`, `tomcat.py`는 각각 설정을 읽는 부분과 항목별 판정 함수로 구성됩니다. 판정 함수는 항목 하나에 대한 `Verdict`(판정 값, 요약, 근거)를 반환하며, 파일과 프로세스 목록만 입력으로 받으므로 임시 디렉터리의 설정으로 테스트합니다.
+- `serverside/run.py`는 서버를 찾아 점검을 실행하고 결과(`Inspection`)를 JSON으로 저장하고 읽습니다. 가이드가 항목의 대상으로 두지 않는 서버에는 "해당 없음"을, 설정을 읽지 못한 서버에는 "점검 불가"를 기록합니다. 설정의 일부만 읽은 경우에는 서버별 모듈이 읽지 못한 부분을 보고하고, `serverside/model.py`의 `hold_back`이 그 부분이 바꿀 수 있는 양호 판정을 "점검 불가"로 바꿉니다. 가이드의 대상 서버 목록은 `serverside/model.py`의 `GUIDE_TARGETS`에 있습니다.
+- 판정 값은 점검 항목의 네 값에 "확인 필요"(`review`)를 더한 다섯 가지입니다. 설정은 읽었으나 운영자만 판단할 수 있는 부분이 남은 항목에 사용합니다.
+- `assessment.py`는 자동 점검이 직접 판정하지 않는 가이드 항목으로 확인 기록지(YAML)를 생성하고, 채워진 항목만 읽습니다. 판정 값의 표기는 두 언어를 모두 받습니다.
+- `report/html.py`의 `kisa_extra`가 세 결과를 합칩니다. 외부 점검이 직접 판정한 항목은 그 결과를 따르고, 그 밖의 항목은 담당자의 기록, 서버 설정 점검의 순으로 결과를 정합니다. `Report`의 JSON 형식은 바뀌지 않으며, 두 결과는 각각의 파일(`inspection.json`, `assessment.yaml`)로 전달됩니다.
 
 ## MCP 서버
 

@@ -112,6 +112,7 @@ The commands, a GitHub Actions workflow and the limits of each case are in [docs
 1. Ownership verification: confirms that the domain is yours with a DNS TXT record. Unverified domains are refused.
 2. Checks: TLS configuration, security headers, cookies, post-quantum readiness and DNS settings (CAA, DNSSEC). When asked, also files and pages that are exposed to the outside, and whether the name servers allow zone transfers. Only TLS handshakes and read-only requests such as GET and HEAD are sent to the server, and the DNS settings are looked up at public DNS resolvers.
 3. Report: a report, in English or Korean, that maps the results to KISA check items and ISMS-P certification criteria, as Markdown, JSON or HTML.
+4. The rest of the KISA guide: of the items that cannot be judged from outside, the 19 server-side items are judged on the server by reading the configuration of Nginx, Apache and Tomcat (`webposture inspect`), and for the others the assessor records the outcome and the grounds in an assessment worksheet (`webposture assess init`). Both appear in the report.
 
 ## Principles
 
@@ -151,6 +152,9 @@ webposture scan example.com --format json -o -   # write JSON to standard output
 webposture scan example.com --format html        # write report.html, a check result document
 webposture scan example.com --format html --baseline before.json   # compare with an earlier JSON result
 webposture report result.json          # write the HTML report again from a saved JSON result
+webposture inspect                     # judge the KISA server-side items from this server's Nginx, Apache and Tomcat configuration
+webposture assess init                 # write the worksheet (assessment.yaml) for the assessor to fill in
+webposture report result.json --inspection inspection.json --assessment assessment.yaml   # all three in one report
 webposture scan example.com --fail-under B       # exit code 1 when readiness is below B (for CI)
 webposture scan example.com --exposure          # include the exposure and zone transfer checks (more requests)
 webposture domains                     # list verified domains
@@ -243,6 +247,10 @@ Checks that must be fixed in the application, such as cookie attributes and CORS
 ### HTML report
 
 `webposture scan example.com --format html` writes `report.html`, one file with no script and no external resource that can be read in a browser, printed on A4 or saved as a PDF. It arranges the results by KISA guide item (with the guide's importance, the gist of its criterion and what remains to be confirmed by a person) and by ISMS-P control, shows the observed values each verdict rests on, and ends with a remediation plan whose cells can be filled in. `--baseline <earlier JSON result>` adds a comparison with an earlier scan of the same host: fixed, still failing or newly failing, check by check. `webposture report <JSON result>` writes the report again from a saved result without scanning. The layout, what it was based on and the limits are described in [docs/html-report.md](https://github.com/kbj804/webposture/blob/main/docs/html-report.md).
+
+### Covering the KISA guide
+
+The KISA guide has 47 web items. The outside checks (`scan --exposure`) judge 13, the server-side inspection (`inspect`) judges 19, and the assessor records the remaining 15 in the assessment worksheet (`assess init`). `webposture inspect` runs on the server; it only reads configuration files, file modes and process accounts and sends no network request. It does not scan a domain, so ownership verification is not used. `webposture report --inspection --assessment` puts the three results together under the KISA results of the HTML report, with the verdicts over the 47 items. The criterion for each item, the format of the worksheet and the limits are in [docs/kisa-guide.md](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.md).
 
 ### Output language
 
@@ -344,6 +352,8 @@ Not verified or not supported as of v0.5:
 - The check of the CA keys in the certificate chain (TLS-08) was tested against TLS servers started with certificates from a certification authority created locally. It has not yet been run against a site in operation that uses a public certificate.
 - When the target is behind a CDN, the CDN's TLS configuration is measured, not the origin server's. The report says so when it identifies a CDN.
 - The HTML report was checked by tests for structure and escaping and by rendering it to PDF pages. It has not been checked by hand in each browser.
+- Of the verdicts of the server-side inspection (`inspect`), 8 of the 13 for each of Nginx and Apache were compared on running Nginx 1.24 and Apache 2.4.58 servers; the others, and those for Tomcat, are covered by tests on test configurations. It was not confirmed on a running Tomcat or on the server of a service in operation, and IIS, JEUS and WebtoB are not supported. When part of a configuration cannot be read, a pass that part could change is reported as "could not check". Items that cannot be judged from configuration files alone, such as WEB-24 and WEB-25, stay "needs review".
+- The verdicts and grounds the assessor records in the worksheet are printed in the report as written; webposture does not verify them. Active tests that send crafted input are not run.
 - The criteria of KISA guide items shown in the HTML report are gists written by webposture, not the guide's wording.
 - The English names of KISA and ISMS-P items, and of Korean documents in the migration timeline, are webposture's translations, not official ones.
 - The official ISMS-P notice (on the Korean Law Information Center) has not been compared directly. Numbers and titles were confirmed in KISA's handbook.
@@ -357,6 +367,7 @@ Not verified or not supported as of v0.5:
 | v0.3 | Wider key exchange group list (ML-KEM alone, draft and obsolete groups), Permissions-Policy and Cross-Origin-Opener-Policy checks, HSTS preload conditions, more product headers | Released |
 | v0.4 | MCP server (`webposture mcp`) with six tools, HTML report, exposure checks (`--exposure`), DNS checks (CAA, DNSSEC, zone transfer), check of the CA keys in the certificate chain | Released |
 | v0.5 | Five more checks for KISA guide items judged from outside (TLS enabled, error pages, WebDAV, HTTP methods), and for each guide item the tool does not judge, how to confirm it, in the HTML report | Released |
+| v0.6 | Judging the 19 server-side items of the KISA guide on the server (`webposture inspect`), the assessment worksheet (`webposture assess init`), and an HTML report that carries both | On main, not released yet |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

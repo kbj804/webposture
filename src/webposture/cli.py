@@ -1,7 +1,7 @@
 """Command line interface.
 
-Commands: ``verify start``, ``verify check``, ``scan``, ``report``, ``domains``, ``explain``
-and ``mcp``.
+Commands: ``verify start``, ``verify check``, ``scan``, ``report``, ``inspect``,
+``assess init``, ``domains``, ``explain`` and ``mcp``.
 Exit codes are defined in :mod:`webposture.exit_codes`.
 
 Output is Korean or English (:mod:`webposture.i18n`). ``--lang`` is accepted before the
@@ -22,6 +22,12 @@ from rich.console import Console
 from rich.table import Table
 
 from webposture import __version__, audit
+from webposture.assessment import (
+    Assessment,
+    AssessmentFileError,
+    load_assessment,
+    render_worksheet,
+)
 from webposture.checks import get_check, load_checks
 from webposture.exit_codes import ExitCode
 from webposture.i18n import Language, parse_language, set_language, tr, use_language
@@ -48,6 +54,19 @@ from webposture.report.render import (
 )
 from webposture.scan import ScanFailedError, run_scan
 from webposture.scoring.pqc_score import Grade
+from webposture.serverside.model import (
+    SERVER_NAMES,
+    Inspection,
+    ItemStatus,
+    combine,
+    item_status_label,
+)
+from webposture.serverside.run import (
+    InspectionFileError,
+    load_inspection,
+    render_inspection,
+    run_inspection,
+)
 
 
 def _language_from_arguments(arguments: list[str]) -> Language | None:
@@ -107,6 +126,14 @@ verify_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(verify_app, name="verify")
+assess_app = typer.Typer(
+    help=tr(
+        "자동 점검이 판정하지 못하는 가이드 항목의 확인 기록지를 다룹니다.",
+        "Work with the assessment worksheet for the guide items no automated check can judge.",
+    ),
+    no_args_is_help=True,
+)
+app.add_typer(assess_app, name="assess")
 
 out = Console(highlight=False)
 err = Console(stderr=True, highlight=False)
@@ -452,14 +479,64 @@ def _load_baseline(path: Path | None, report_format: ReportFormat, host: str) ->
     return baseline
 
 
-def _render(report: Report, report_format: ReportFormat, baseline: Report | None) -> str:
+def _render(
+    report: Report,
+    report_format: ReportFormat,
+    baseline: Report | None,
+    inspection: Inspection | None = None,
+    assessment: Assessment | None = None,
+) -> str:
     if report_format is ReportFormat.JSON:
         return render_json(report)
     if report_format is ReportFormat.MARKDOWN:
         return render_markdown(report)
     try:
-        return render_html(report, baseline)
+        return render_html(report, baseline, inspection=inspection, assessment=assessment)
     except ComparisonError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+
+
+InspectionOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--inspection",
+        help=tr(
+            "`webposture inspect`로 저장한 서버 설정 점검 결과. HTML 리포트의 KISA 항목별 "
+            "결과에 서버에서 판정한 항목을 넣습니다.",
+            "An inspection saved with `webposture inspect`. The HTML report gains the "
+            "guide items judged on the server.",
+        ),
+    ),
+]
+AssessmentOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--assessment",
+        help=tr(
+            "담당자가 채운 확인 기록지(`webposture assess init`으로 만든 YAML). HTML "
+            "리포트의 KISA 항목별 결과에 담당자가 기록한 판정을 넣습니다.",
+            "The assessment worksheet the assessor filled in (the YAML made by "
+            "`webposture assess init`). The HTML report gains the verdicts recorded there.",
+        ),
+    ),
+]
+
+
+def _load_inspection(path: Path | None) -> Inspection | None:
+    if path is None:
+        return None
+    try:
+        return load_inspection(path)
+    except InspectionFileError as exc:
+        raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+
+
+def _load_assessment(path: Path | None) -> Assessment | None:
+    if path is None:
+        return None
+    try:
+        return load_assessment(path)
+    except AssessmentFileError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
 
 
@@ -660,6 +737,8 @@ def report_command(
         ),
     ] = None,
     baseline: BaselineOption = None,
+    inspection: InspectionOption = None,
+    assessment: AssessmentOption = None,
     lang: LangOption = None,
 ) -> None:
     if report_format is ReportFormat.JSON:
@@ -667,6 +746,17 @@ def report_command(
             tr(
                 "결과 파일이 이미 JSON입니다. --format에는 html이나 md를 지정하십시오.",
                 "The result file is already JSON. Give --format html or md.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    if report_format is not ReportFormat.HTML and (inspection or assessment):
+        raise _fail(
+            tr(
+                "--inspection과 --assessment는 --format html과 함께 사용합니다. 서버 설정 "
+                "점검과 담당자 확인은 HTML 리포트에만 들어갑니다.",
+                "--inspection and --assessment are used together with --format html. The "
+                "server-side inspection and the assessor's record are part of the HTML "
+                "report only.",
             ),
             ExitCode.SCAN_FAILED,
         )
@@ -678,10 +768,252 @@ def report_command(
     # The sentences of a result are in the language of the scan that made it, so the
     # report is written in that language whatever --lang says.
     with use_language(parse_language(report.language)):
-        text = _render(report, report_format, earlier)
+        inspected = _load_inspection(inspection)
+        assessed = _load_assessment(assessment)
+        text = _render(report, report_format, earlier, inspected, assessed)
     path = _write(text, output, report_format)
     if path is not None:
         _say(tr(f"리포트: {path}", f"Report: {path}"))
+
+
+def _print_inspection(inspection: Inspection) -> None:
+    """The inspection as a table: one line per guide item, then the items to act on."""
+    by_code: dict[str, list[ItemStatus]] = {}
+    for verdict in inspection.verdicts:
+        by_code.setdefault(verdict.code, []).append(verdict.status)
+    table = Table(show_header=True, header_style="bold")
+    table.add_column(tr("항목", "Item"))
+    table.add_column(tr("결과", "Result"))
+    for server in inspection.servers:
+        table.add_column(SERVER_NAMES[server.kind])
+    for code, statuses in by_code.items():
+        cells = []
+        for server in inspection.servers:
+            own = [v for v in inspection.verdicts if v.code == code and v.server == server.kind]
+            cells.append(item_status_label(own[0].status) if own else "-")
+        table.add_row(code, item_status_label(combine(statuses)), *cells)
+    out.print(table)
+    for verdict in inspection.verdicts:
+        if verdict.status not in {ItemStatus.FAIL, ItemStatus.REVIEW, ItemStatus.UNKNOWN}:
+            continue
+        label = item_status_label(verdict.status)
+        _say(f"[{label}] {verdict.code} {SERVER_NAMES[verdict.server]}: {verdict.summary}")
+        for line in verdict.evidence:
+            _say(f"    {line}")
+    for note in inspection.notes:
+        _say(tr(f"참고: {note}", f"Note: {note}"))
+
+
+@app.command(
+    name="inspect",
+    help=tr(
+        "이 서버의 Nginx, Apache, Tomcat 설정 파일을 읽어 KISA 가이드의 서버 설정 항목을 "
+        "판정합니다. 서버에서 실행하며, 네트워크 요청을 보내지 않고 아무것도 바꾸지 "
+        "않습니다.",
+        "Read the Nginx, Apache and Tomcat configuration of this machine and judge the "
+        "server-side items of the KISA guide. Run it on the server; it sends no network "
+        "request and changes nothing.",
+    ),
+)
+def inspect_command(
+    nginx: Annotated[
+        Path | None,
+        typer.Option(
+            "--nginx",
+            help=tr(
+                "nginx.conf의 경로. 지정하지 않으면 /etc/nginx/nginx.conf 등에서 찾습니다.",
+                "Path of nginx.conf. Without it, /etc/nginx/nginx.conf and other usual "
+                "places are tried.",
+            ),
+        ),
+    ] = None,
+    apache: Annotated[
+        Path | None,
+        typer.Option(
+            "--apache",
+            help=tr(
+                "apache2.conf 또는 httpd.conf의 경로. 지정하지 않으면 /etc/apache2, "
+                "/etc/httpd 등에서 찾습니다.",
+                "Path of apache2.conf or httpd.conf. Without it, /etc/apache2, /etc/httpd "
+                "and other usual places are tried.",
+            ),
+        ),
+    ] = None,
+    tomcat: Annotated[
+        Path | None,
+        typer.Option(
+            "--tomcat",
+            help=tr(
+                "Tomcat 기준 디렉터리(conf/server.xml이 있는 곳). 지정하지 않으면 "
+                "CATALINA_BASE, CATALINA_HOME과 /opt/tomcat 등에서 찾습니다.",
+                "The Tomcat base directory (the one that holds conf/server.xml). Without "
+                "it, CATALINA_BASE, CATALINA_HOME and places such as /opt/tomcat are tried.",
+            ),
+        ),
+    ] = None,
+    no_detect: Annotated[
+        bool,
+        typer.Option(
+            "--no-detect",
+            help=tr(
+                "경로를 지정한 서버만 점검하고 다른 서버는 찾지 않습니다.",
+                "Inspect only the servers whose path is given and look for no other.",
+            ),
+        ),
+    ] = False,
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr(
+                "결과(JSON)를 쓸 파일. 기본값은 inspection.json. '-'를 주면 표준 출력으로 "
+                "내보냅니다.",
+                "File to write the result (JSON) to. The default is inspection.json. '-' "
+                "writes to standard output.",
+            ),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    for option, path, wanted in (
+        ("--nginx", nginx, nginx),
+        ("--apache", apache, apache),
+        ("--tomcat", tomcat, tomcat / "conf" / "server.xml" if tomcat else None),
+    ):
+        try:
+            there = path is None or (wanted is not None and wanted.is_file())
+        except OSError:
+            there = False
+        if not there:
+            raise _fail(
+                tr(
+                    f"{option}에 지정한 {path}에서 설정 파일을 찾지 못했습니다.",
+                    f"No configuration file was found at {path}, given to {option}.",
+                ),
+                ExitCode.SCAN_FAILED,
+            )
+    inspection = run_inspection(
+        nginx_config=nginx, apache_config=apache, tomcat_base=tomcat, auto=not no_detect
+    )
+    if not inspection.servers:
+        raise _fail(
+            tr(
+                "점검할 웹 서버 설정을 찾지 못했습니다. --nginx, --apache, --tomcat으로 "
+                "경로를 지정하십시오.",
+                "No web server configuration was found. Give the path with --nginx, "
+                "--apache or --tomcat.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    text = render_inspection(inspection)
+    if output == STDOUT:
+        typer.echo(text, nl=False)
+        return
+    path = Path(output) if output else Path("inspection.json")
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"결과를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the result to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    _print_inspection(inspection)
+    _say(tr(f"결과: {path}", f"Result: {path}"))
+    _say(
+        tr(
+            "리포트에 넣으려면: webposture report result.json --inspection " + str(path),
+            "To put it into a report: webposture report result.json --inspection " + str(path),
+        )
+    )
+
+
+@assess_app.command(
+    "init",
+    help=tr(
+        "확인 기록지(YAML)를 만듭니다. 자동 점검이 판정하지 못하는 가이드 항목마다 판단 "
+        "기준과 확인 방법이 적혀 있으며, 담당자가 결과와 근거를 채웁니다.",
+        "Write an assessment worksheet (YAML). It lists, for every guide item no automated "
+        "check judges, the criterion and what to look at; the assessor fills in the "
+        "outcome and the grounds.",
+    ),
+)
+def assess_init(
+    result: Annotated[
+        Path | None,
+        typer.Option(
+            "--result",
+            help=tr(
+                "점검 결과(JSON). 주면 그 점검이 직접 판정한 항목을 기록지에서 뺍니다.",
+                "A scan result (JSON). With it, the items that scan judged directly are "
+                "left out of the worksheet.",
+            ),
+        ),
+    ] = None,
+    inspection: Annotated[
+        Path | None,
+        typer.Option(
+            "--inspection",
+            help=tr(
+                "서버 설정 점검 결과(JSON). 주면 항목마다 그 결과를 참고로 적어 둡니다.",
+                "An inspection result (JSON). With it, each item notes that result for reference.",
+            ),
+        ),
+    ] = None,
+    output: Annotated[
+        Path,
+        typer.Option(
+            "--output", "-o", help=tr("기록지를 쓸 파일.", "File to write the worksheet to.")
+        ),
+    ] = Path("assessment.yaml"),
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            help=tr("이미 있는 파일을 덮어씁니다.", "Overwrite a file that already exists."),
+        ),
+    ] = False,
+    lang: LangOption = None,
+) -> None:
+    report = None
+    if result is not None:
+        try:
+            report = load_result(result)
+        except ResultFileError as exc:
+            raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
+    inspected = _load_inspection(inspection)
+    if output.exists() and not force:
+        raise _fail(
+            tr(
+                f"{output}이(가) 이미 있습니다. 채워 둔 기록을 지우지 않도록 덮어쓰지 "
+                "않았습니다. 다른 파일 이름을 주거나 --force를 지정하십시오.",
+                f"{output} already exists. It was not overwritten, so that a filled-in "
+                "worksheet is not lost. Give another file name or --force.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    text = render_worksheet(report, inspected)
+    try:
+        output.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"기록지를 {output}에 쓰지 못했습니다: {exc}",
+                f"Could not write the worksheet to {output}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    count = text.count("\n- code: ")
+    _say(tr(f"확인 기록지: {output} (항목 {count}개)", f"Worksheet: {output} ({count} items)"))
+    _say(
+        tr(
+            "채운 뒤 리포트에 넣으려면: webposture report result.json --assessment " + str(output),
+            "After filling it in: webposture report result.json --assessment " + str(output),
+        )
+    )
 
 
 MCP_EXTRA = "webposture[mcp]"

@@ -1,0 +1,186 @@
+English | [한국어](kisa-guide.ko.md)
+
+# Covering the KISA guide
+
+KISA's "Detailed guide to technical vulnerability analysis and assessment for critical information infrastructure" (2026) has 47 web items: 26 for the web service and 21 for the web application. webposture covers these 47 items in three ways. This document states, for each item, which way is used and what is checked, and what is not checked.
+
+## Three ways
+
+| Way | Command | Items | Who judges |
+| --- | --- | --- | --- |
+| Outside check | `webposture scan --exposure` | 13 | webposture, from the responses of the site. |
+| Server-side inspection | `webposture inspect` | 19 | webposture, from the configuration files, file modes and process accounts of the server. What turns on the operator's judgment is left as "needs review". |
+| Assessor's record | `webposture assess init` | 15 | The assessor checks the item and records the outcome and the grounds in the assessment worksheet. webposture prints the record in the report. The worksheet also takes the assessor's conclusion on the server-side items left as "needs review". |
+
+The results of the three ways appear together under "Results by KISA guide item" in the HTML report, with a table of the verdicts over the 47 items.
+
+webposture does not run active tests that send crafted input, such as SQL injection or XSS payloads. The 15 web application items that need such tests are carried out by an authorised tester, and the outcome is recorded in the assessment worksheet.
+
+## Order of work
+
+```bash
+# 1. Outside check: run against a domain whose ownership is verified.
+webposture scan www.example.com --exposure --format json -o result.json
+
+# 2. Server-side inspection: log in to the web server and run it there.
+sudo webposture inspect -o inspection.json
+
+# 3. Make the worksheet: it lists the items the outside check did not judge directly.
+webposture assess init --result result.json --inspection inspection.json
+
+# 4. Fill in the worksheet, then write the report.
+webposture report result.json --inspection inspection.json --assessment assessment.yaml
+```
+
+Steps 2 and 3 can each be left out. The items that way covers then stay unjudged in the report. The worksheet of step 3 also lists the 19 server-side items, each with the result of the inspection noted for reference, so that the assessor can settle the ones that need review.
+
+## Server-side inspection
+
+`webposture inspect` reads the configuration of Nginx, Apache HTTP Server and Tomcat on the server it runs on and judges the 19 server-side items of the guide.
+
+- It reads configuration files, looks up the mode and owner of files and reads the account of the running server processes from `/proc`. To learn the version it runs `nginx -v` and `apache2 -v` (or `httpd -v`) and, for Tomcat, reads `lib/catalina.jar`. To learn the account Tomcat starts under it reads the systemd unit files.
+- It sends no network request and changes no file on the server.
+- It does not scan a domain, so ownership verification is not used. Running it requires permission to read the configuration files of that server. webposture does not check that the inspected server is the one that serves the domain of the report, and the report says so.
+- It has to run under an account that can read the configuration. A configuration that could not be read is judged "could not check". When only part of it was read (an included directory that cannot be listed, an include whose path holds a variable without a value, an Apache macro, a Tomcat file that cannot be parsed), the items that part could change are held back from pass or "not applicable" to "could not check", and the result names what was not read. A file or directory this account is not allowed to look at is treated the same way for the item that needs it. A fail found in the part that was read stays a fail.
+- Passwords are not recorded in the result. For a Tomcat administrator password only whether it meets the complexity rule is recorded, and for a database connection only the name and type of the resource or realm. In a configuration line recorded as grounds, the following are masked: credentials in a URL, the query string of a URL, the value given to a name with `secret`, `password`, `token`, `key` or the like in it (after `=`, after a command line flag, or after a name in capitals), the value a rewrite rule puts into the environment, and the arguments of a program a log is piped to. Other values in the recorded lines are stored as written, so read the result before passing it on.
+- The sentences of the result are stored in the language of the run (`--lang`). To put it into a report, run it in the language of the scan result.
+
+### Files read
+
+| Server | Where it is looked for | Files read |
+| --- | --- | --- |
+| Nginx | `/etc/nginx/nginx.conf`, `/usr/local/nginx/conf/nginx.conf` and similar. `--nginx` names it. | `nginx.conf` and the files brought in with `include` |
+| Apache | `/etc/apache2/apache2.conf`, `/etc/httpd/conf/httpd.conf` and similar. `--apache` names it. | The main configuration file, the files brought in with `Include` and `IncludeOptional`, and `envvars` in the same directory |
+| Tomcat | `CATALINA_BASE`, `CATALINA_HOME`, `/opt/tomcat` and similar. `--tomcat` names it. | `conf/server.xml`, `conf/web.xml`, `conf/context.xml`, the user file the configuration names (`conf/tomcat-users.xml` by default), the Context files of each host (also under a `xmlBase`), the `WEB-INF/web.xml` and `META-INF/context.xml` of each unpacked application (also of one a Context names with `docBase`), `lib/catalina.jar` for the version, and the systemd unit files of Tomcat with their drop-ins |
+
+With `--no-detect` only the servers whose path is given are inspected. The result is saved as JSON in `inspection.json` (or the file given with `-o`), and the screen shows the result of each item and the grounds for the items that need action. The exit code is 0 even when items fail. It is 3 when no server configuration was found, or when a path given with `--nginx`, `--apache` or `--tomcat` holds no configuration file.
+
+### Verdict values
+
+| Value | JSON code | Meaning |
+| --- | --- | --- |
+| Pass | `pass` | The configuration meets the guide's criterion. It is a pass within the scope checked. |
+| Fail | `fail` | The configuration does not meet the guide's criterion. The configuration lines or file modes it rests on are recorded. |
+| Needs review | `review` | The configuration was read, but something only the operator can judge remains, such as whether a setting is needed. The settings needed for that judgment are recorded as grounds. |
+| Not applicable | `not_applicable` | The guide does not name that server as a target of the item, or the feature the item is about is not used. |
+| Could not check | `unknown` | The configuration, or a part of it the item depends on, could not be read, or a file needed for the verdict was not found. |
+
+With more than one server, the result of an item is the worst of the per-server results (fail, needs review, could not check, pass, not applicable, in that order).
+
+### Criterion for each item
+
+A server the guide does not name as a target of the item is marked "not a target". Of the guide's targets, IIS, JEUS and WebtoB are not inspected.
+
+| Item | Guide importance | Nginx | Apache | Tomcat |
+| --- | --- | --- | --- | --- |
+| WEB-01 Change the default administrator account name | High | Not a target | Not a target | Fail when an account with an administrator role (`manager-*`, `admin-*`), given directly or through a group, has a default name such as `tomcat` or `admin`. Pass when there is no such account. The accounts are read from the user file the configuration names |
+| WEB-02 Restrict weak passwords | High | Not a target | Not a target | Fail when an administrator password is in plain text and falls short of the complexity rule. Where the realm that reads the user file stores digests, fail when the algorithm is weaker than SHA-256, or when a stored value is not in the form of a digest |
+| WEB-03 Password file permissions | High | Not a target | Not a target | Fail when the mode of the user file the configuration names (`conf/tomcat-users.xml` by default) is wider than 600 |
+| WEB-05 Restrict execution of unspecified CGI/ISAPI | High | Needs review when there is a `fastcgi_pass`, `scgi_pass` or `uwsgi_pass` | With a CGI module loaded: fail when `ExecCGI` is allowed for the whole server, a whole virtual host or a directory that holds the `DocumentRoot` (also through a wildcard), on `ScriptAlias /`, or on a `ScriptAliasMatch` that takes every path. Needs review when it is allowed in a section whose reach the configuration does not settle (`<Files>`, `<If>`, pattern sections). Pass when it is limited to named directories | Needs review when the CGI servlet is mapped, also when `conf/web.xml` declares it and an application maps it |
+| WEB-06 Restrict access to parent directories | High | Fail when a `location` path does not end with `/` while its `alias` does. Otherwise needs review | Needs review (`AllowOverride` and the authentication settings are given as grounds) | Fail when there is an `allowLinking="true"` |
+| WEB-08 Limit file upload and download size | Low | Fail on `client_max_body_size 0`. Pass when it is not set, because the default of 1m applies | Fail when any `LimitRequestBody` is 0. Needs review when no limit applies to the whole server (at the top level, or in every virtual host), or when `AllowOverride All` lets `.htaccess` files change it | Fail when `maxPostSize` is negative. Needs review when it is 0 or not a number. Pass when it is not set, because the default of 2 MiB applies |
+| WEB-09 Restrict web service process privileges | High | Fail on `user root` (or `0`) or when a worker process runs as root | Fail on `User root` (or `#0`) or when every process runs as root | Fail when the running process is root, or the systemd unit, with its drop-ins, has no `User=` or names root. Needs review when neither is found |
+| WEB-10 Restrict unnecessary proxy settings | High | Needs review when there is a `proxy_pass` | Fail on `ProxyRequests On`. Needs review when there is a `ProxyPass`, a `RewriteRule` with the `P` flag or a `SetHandler "proxy:..."`, or when `AllowOverride` (`All`, `FileInfo`) lets `.htaccess` files add one | Needs review when a Connector has `proxyName` or `proxyPort` |
+| WEB-11 Web service path settings | Medium | Fail when `root` is an installation default (the `html` directory of the installation included) or a system directory. Needs review when a server has no `root` and may serve files from the default path. Pass when no server serves files itself | Fail when `DocumentRoot`, read from `ServerRoot` when it is relative, is an installation default or a system directory. Needs review when there is no `DocumentRoot` | Fail when the documentation and example applications (`docs`, `examples`) are still there. Needs review when `appBase` is the default and the root application (`path=""` in `server.xml`, or `ROOT.xml`) has no `docBase` of its own |
+| WEB-12 Prohibit the use of links | Medium | Fail when a server has `disable_symlinks` neither `on` nor `if_not_owner` | Fail when an `Options` turns `FollowSymLinks` on, or `Options` is not set anew for every site (at the top level or in a top-level `<Directory />`). Needs review when `AllowOverride` or `AllowOverrideList` lets `.htaccess` files change `Options` | Fail when there is an `allowLinking="true"` |
+| WEB-13 Restrict exposure of configuration files | High | Not a target | Not a target | Fail when a configuration file that holds a database connection (a data source `Resource`, or a `Realm` that connects to a database) has a mode wider than 600 |
+| WEB-14 Access control for files in the web service path | High | Fail when a configuration file, the configuration directory or a `root` path grants permissions to other users. Could not check when a `root` is a relative path, holds a variable or does not exist | Fail when a configuration file, the configuration directory or the `DocumentRoot` grants permissions to other users. Could not check when a `DocumentRoot` directory is not found | Fail when the `conf` directory, a file in it or the `appBase` grants permissions to other users |
+| WEB-15 Remove unnecessary script mappings | High | Not a target | Not a target | Fail when `conf/web.xml` maps `invoker`. Needs review when it maps a servlet other than `default` and `jsp` |
+| WEB-17 Remove virtual directories | Medium | Needs review when there is an `alias` | Needs review when there is an `Alias` or `ScriptAlias` | Needs review when a Context names a `docBase` or maps a path with `PreResources`, `PostResources` or `JarResources` |
+| WEB-19 Restrict Server Side Includes (SSI) | Medium | Fail when there is an `ssi on` | Fail when `Options` contains `Includes` and `mod_include` is loaded. With `mod_include` loaded, needs review when `AllowOverride` or `AllowOverrideList` lets `.htaccess` files change `Options` | Fail when the SSI servlet or filter is mapped, also when `conf/web.xml` declares it and an application maps it |
+| WEB-23 Configure LDAP algorithms appropriately | Medium | Not a target | Not a target | Fail when the digest algorithm of a `JNDIRealm` is weaker than SHA-256. Needs review when the `JNDIRealm` names no algorithm. Not applicable when no `JNDIRealm` is used |
+| WEB-24 Use a separate upload path with permissions | Medium | Needs review (`location` blocks that look like upload paths are given as grounds) | Needs review (directory sections that look like upload paths are given as grounds) | Needs review (the storage location of `multipart-config` is given as grounds) |
+| WEB-25 Apply security patches and vendor recommendations regularly | High | Needs review (the installed version is given as grounds) | Needs review (the installed version is given as grounds) | Needs review (the version in `catalina.jar` is given as grounds) |
+| WEB-26 Log directory and file permissions | Medium | Fail when the files or directories of `access_log` and `error_log` grant permissions to other users | Fail when the files or directories of `ErrorLog` (the default `logs/error_log` when it is not set) and `CustomLog` grant permissions to other users | Fail when the `logs` directory, the directory of an `AccessLogValve` or a file in them grants permissions to other users |
+
+The password complexity rule is the guide's: eight characters or more with at least three of upper case, lower case, digits and special characters, or ten characters or more with at least two. A password that contains the account name, has four or more repeated or sequential characters in a row, or is a well-known default is treated as falling short.
+
+### Limits of the verdicts
+
+- "Needs review" is neither a pass nor a fail. WEB-24 (upload path) and WEB-25 (patches) cannot be judged from configuration files alone and always need review. WEB-06 on Nginx and Apache needs review unless a fail is found, because the operator decides which directories to restrict. Once the outcome is recorded in the assessment worksheet, these items appear in the report as judged by the assessor.
+- Applied as written, the guide's examples fail most default installations. For example, the configuration files of a distribution package have mode 644, which fails WEB-14, and the default of `disable_symlinks` in Nginx is off, which fails WEB-12. The verdicts follow the guide's criteria and examples; an item an organization treats as an exception under its own rules is recorded in the assessment worksheet with the grounds.
+- Conditional sections of Apache such as `<IfModule>` and `<IfDefine>` are not evaluated; what they contain is read as if it applied. The inheritance of `Options` is not computed section by section: the verdict turns on whether any directive turns `FollowSymLinks` or `Includes` on. `.htaccess` files are not read; where `AllowOverride` or `AllowOverrideList` lets them change the setting an item is about, a pass on WEB-05, WEB-08, WEB-10, WEB-12 and WEB-19 becomes "needs review". The body of a `<Macro>` is not read, and a configuration that uses one with `Use` has its passes held back to "could not check".
+- Apache modules that are compiled in do not show in `LoadModule`. In a configuration without any `LoadModule`, the CGI and SSI modules are taken to be possibly present.
+- WEB-26 is judged "could not check" when no log file or directory was found, and when a log is written where the configuration does not say: a relative path, a path with a variable or an `access_log` or `error_log` that is not set (Nginx), a log piped to a program or a default error log that is not found (Apache), or more log files than are looked at (Tomcat, 5,000). A fail found among the files that were looked at stays a fail.
+- A variable without a value holds passes back. In Apache, `${VAR}` in `User` and in the log directives is handled by the item concerned; in any other directive every pass becomes "could not check". In Tomcat, `${catalina.base}` and `${catalina.home}` are filled in; a path with any other property is treated as not read.
+- A Tomcat XML file that defines entities is not read; a document type declaration that only names a DTD is accepted. Neither is a file in an encoding the parser does not support, such as EUC-KR. When `conf/server.xml` is such a file, every Tomcat item is "could not check"; when another file is, only the items that file decides are. An application that is still a packed WAR file is not read and is treated the same way.
+- Database credentials, upload paths and authentication settings an application keeps in files of its own are not read.
+- File permissions are judged by POSIX mode bits only. ACLs and SELinux settings are not taken into account, and on Windows the permission items are judged "could not check".
+- IIS, JEUS and WebtoB are not supported. Their items are recorded in the assessment worksheet.
+
+## Assessment worksheet
+
+`webposture assess init` writes the items the outside check does not judge directly as a YAML file: 34 without `--result`. Each item carries the guide's criterion and what to look at, and the assessor fills in `status` and `evidence`.
+
+```yaml
+kind: webposture-assessment
+schema_version: '0.1'
+target: www.example.com
+assessor: Kim Boan
+assessed_on: '2027-01-05'
+items:
+- code: SI
+  name: SQL injection
+  importance: High
+  criterion: (the gist of the guide's criterion)
+  how: (what to look at)
+  status: pass
+  evidence: Tested the login, search and board inputs. Every query uses bind variables (code review).
+```
+
+- `status` takes one of pass, fail and not applicable (in Korean: 양호, 취약, 해당 없음). An item left empty stays unjudged in the report. `assessed_on` has to be a real date written as YYYY-MM-DD.
+- `evidence` goes into the report as written. Do not put passwords, tokens or other secrets in it.
+- With `--result`, the items that scan judged directly are left out of the worksheet. With `--inspection`, each item notes the result of the server-side inspection for reference; the items the inspection judged stay in the worksheet, and a record made there takes the place of the inspection's result in the report.
+- An existing file is not overwritten. Give `--force` to overwrite it.
+
+### Items covered by the assessor's record only
+
+Of the guide's web application items, the following 15 need tests that send crafted input or are carried out with a logged-in account. All of them have importance High.
+
+| Code | Item | Confirmed by |
+| --- | --- | --- |
+| CI | Code injection | Active test (manipulated input) |
+| SI | SQL injection | Active test (manipulated input) |
+| XS | Cross-site scripting | Active test (manipulated input) |
+| SF | Server-side request forgery (SSRF) | Active test (manipulated input) |
+| FD | File download | Active test (manipulated input) |
+| CF | Cross-site request forgery (CSRF) | Active test (needs an account) |
+| BF | Weak password policy | Active test (needs an account) |
+| IA | Insufficient authentication | Active test (needs an account) |
+| IN | Insufficient authorization | Active test (needs an account) |
+| PR | Weak password recovery | Active test (needs an account) |
+| PV | Missing process validation | Active test (needs an account) |
+| FU | Malicious file upload | Active test (needs an account) |
+| IS | Insufficient session management | Active test (needs an account) |
+| CC | Cookie tampering | Active test (needs an account) |
+| AU | Automated attacks | Active test (needs an account) |
+
+## Putting it into the report
+
+`webposture report result.json --inspection inspection.json --assessment assessment.yaml` adds the following to "Results by KISA guide item" in the HTML report. Each option can be given alone, and both are for the HTML format only.
+
+- A table of the items judged by the server-side inspection and the assessor. For each item: the criterion, the grounds (the result for each server with the settings it rests on, and the grounds the assessor recorded) and the result. An item the inspection could not check is shown in this table and also stays in the list of items the report does not cover.
+- The verdicts over the 47 web items of the guide: the number of pass, fail, needs review, could not check and not applicable for each way of judging (outside check, server-side inspection, assessor's record, no verdict).
+- The name of the server the inspection ran on and when, and the assessor and the date.
+
+Where results overlap, they are handled as follows.
+
+- An item an outside check judges directly keeps the result of the outside check. The assessor's record for that item is not used, and the report lists the items for which it was not used.
+- Where an item has both a result from the server-side inspection and a record by the assessor, the assessor's record is the result and the inspection is shown with it.
+- The assessor's record is printed as recorded. webposture does not verify it, and the report says so.
+
+## What was verified
+
+- For Nginx and Apache, `tests/lab/test_inspect.py` passes the configurations the inspection reads through the server's own configuration check (`nginx -t`, `apache2 -t`) on Nginx 1.24.0 and Apache 2.4.58 (Ubuntu 24.04) and compares 8 of the 13 verdicts of each server: WEB-05, 06, 08, 10, 11, 12, 17 and 19 for Nginx and WEB-05, 08, 09, 10, 11, 12, 17 and 19 for Apache. It also observes on a running server the behaviour four verdicts rest on: symbolic links are followed by default (Nginx, Apache), an `alias` whose trailing slash does not match reads the parent directory (Nginx), a request body of 2 MiB is refused by default and accepted with `client_max_body_size 0` (Nginx), and SSI runs only when it is turned on (Nginx, Apache). The other verdicts, and the rules for configurations that were only partly read, are covered by unit tests on test configurations.
+- The default configuration of the Ubuntu packages (`/etc/nginx`, `/etc/apache2`) was read without an error. The layout of the RHEL family (`/etc/httpd`) and of a source installation was checked with test configurations only.
+- The verdicts for Tomcat are covered by unit tests on test configurations. The default configuration files of the Tomcat 10.1 source repository (`conf/server.xml`, `conf/web.xml`, `conf/tomcat-users.xml`, `conf/context.xml`) were run through the inspection by hand; that run is not part of the test suite. Nothing was confirmed on a running Tomcat.
+- That the default of Apache's `LimitRequestBody` changed from 0 to 1 GiB in 2.4.54 was confirmed in Red Hat's article and in the fix itself (CVE-2022-29404); the default was not measured on a running server.
+- It has not yet been run on the server of a service in operation.
+
+## References
+
+- KISA, "Detailed guide to technical vulnerability analysis and assessment for critical information infrastructure" (2026), chapter 3 Web service and chapter 10 Web application
+- Nginx documentation: [Core functionality](https://nginx.org/en/docs/ngx_core_module.html) (`user`), [ngx_http_core_module](https://nginx.org/en/docs/http/ngx_http_core_module.html) (`client_max_body_size`, `disable_symlinks`, `alias`, `root`)
+- Apache HTTP Server documentation: [core](https://httpd.apache.org/docs/2.4/mod/core.html) (`Options`, `LimitRequestBody`, `AllowOverride`)
+- Apache Tomcat 10.1 documentation: [The HTTP Connector](https://tomcat.apache.org/tomcat-10.1-doc/config/http.html) (`maxPostSize`), [The Resources Component](https://tomcat.apache.org/tomcat-10.1-doc/config/resources.html) (`allowLinking`)
+- Red Hat, [A new default for the LimitRequestBody directive in httpd configuration](https://access.redhat.com/node/6975397)

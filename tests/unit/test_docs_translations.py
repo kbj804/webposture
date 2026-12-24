@@ -20,6 +20,7 @@ PAIRED = [
     "docs/checks/tls",
     "docs/RELEASING",
     "docs/html-report",
+    "docs/kisa-guide",
     "docs/mcp",
     "docs/sample-report",
     "docs/use-cases",

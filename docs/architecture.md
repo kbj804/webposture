@@ -23,6 +23,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 ## Design rules
 
 - There is one gate. Probes accept only a `VerifiedTarget`, and only `ownership.guard.require_verified()` can create one. Each call to that function checks the TXT record again and confirms that the host points to public IP addresses. Probes are run only through `probes.run_probe()`.
+- The server-side inspection (`serverside/`) stands outside this gate. It reads only the configuration files, file modes, process accounts, systemd unit files and Tomcat's `lib/catalina.jar` of the machine it runs on, and runs `nginx -v` and `apache2 -v` (or `httpd -v`) to learn the version. It opens no network connection and uses no probe, so there is no domain being scanned. The package holds no network client, and a test confirms it.
 - Observation and decision are separate. Probes collect values, and checks decide pass or fail. The decision logic can be tested without a network.
 - Every sentence exists in Korean and English. A sentence in the code is written as `tr("한국어", "English")`, and data files carry the English text under a key with an `_en` suffix. See [Languages](#languages).
 - Standards are kept as data. The KISA and ISMS-P mappings and the migration timeline are in the YAML files under `standards/`. When a standard is revised, only the data changes.
@@ -41,6 +42,8 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/probes/` | TLS ClientHello, certificate, HTTP, DNS, zone transfer and exposure probes, request limit |
 | `src/webposture/checks/` | The decision for each check |
 | `src/webposture/scoring/` | Post-quantum readiness score |
+| `src/webposture/serverside/` | Server-side inspection (`webposture inspect`): reading Nginx, Apache and Tomcat configuration and judging the server-side items of the KISA guide |
+| `src/webposture/assessment.py` | Assessment worksheet (`webposture assess init`): writing and reading |
 | `src/webposture/standards/` | Checks and their mapping to standards, as data |
 | `src/webposture/report/` | Report templates and rendering: Markdown (`templates/ko`, `templates/en`), HTML (`templates/report.html.j2`, `html.py`), and reading a saved result (`load.py`) |
 | `skills/webposture/` | Claude skill |
@@ -132,6 +135,14 @@ Server configuration examples exist only for checks that can be fixed in server 
 - The file is self-contained. It has no script, no inline style attribute and no external resource, and its Content-Security-Policy allows only the style sheet inside it, by hash (`style_hash`). The cells a reviewer fills in are `contenteditable`, which needs no script.
 - The template is rendered with autoescaping on. Summaries, notes and remediation texts mark values with backticks, and the `rich` filter escapes the whole text before it turns those spans into `<code>`, so no markup from the scanned server can reach the page. Control characters and bidi marks are shown as `\uXXXX` (`clean`).
 - `report/load.py` reads a saved JSON result for `webposture report` and `--baseline`. It maps the Korean labels that results before 0.2.0 carry to the codes used since. A baseline for another host, or one that is not earlier, is refused (`ComparisonError`), and the `scan` command reads the baseline before it sends any request.
+
+## Server-side inspection and the assessment worksheet
+
+- `serverside/nginx.py`, `apache.py` and `tomcat.py` each consist of a part that reads the configuration and one function per item. An item function returns a `Verdict` (status, summary, grounds) and takes only files and a list of processes as input, so it is tested with configurations in a temporary directory.
+- `serverside/run.py` finds the servers, runs the inspection and saves and reads the result (`Inspection`) as JSON. A server the guide does not name as a target of an item is recorded as "not applicable", and a server whose configuration could not be read as "could not check". When only part of a configuration was read, each server module reports what was missed, and `hold_back` in `serverside/model.py` turns the passes that part could change into "could not check". The guide's target servers are listed in `GUIDE_TARGETS` in `serverside/model.py`.
+- There are five verdict values: the four of a check plus "needs review" (`review`), used for an item whose configuration was read but which still turns on a judgment only the operator can make.
+- `assessment.py` writes the worksheet (YAML) from the guide items no automated check judges directly and reads only the entries that were filled in. Verdict words are accepted in both languages.
+- `kisa_extra` in `report/html.py` merges the three results. An item an outside check judges directly keeps that result; for the others the assessor's record comes first, then the server-side inspection. The JSON format of `Report` does not change: the two results are passed as files of their own (`inspection.json`, `assessment.yaml`).
 
 ## MCP server
 

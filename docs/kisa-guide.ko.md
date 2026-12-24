@@ -1,0 +1,186 @@
+[English](kisa-guide.md) | 한국어
+
+# KISA 가이드 항목 다루기
+
+KISA 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」(2026)의 웹 관련 항목은 47개입니다(웹 서비스 26개, Web Application 21개). webposture는 이 47개 항목을 세 가지 방법으로 다룹니다. 이 문서는 항목마다 어떤 방법으로 무엇을 확인하는지, 그리고 확인하지 못하는 것이 무엇인지를 기술합니다.
+
+## 세 가지 방법
+
+| 방법 | 명령 | 항목 수 | 판정 주체 |
+| --- | --- | --- | --- |
+| 외부 점검 | `webposture scan --exposure` | 13 | webposture가 사이트의 응답으로 판정합니다. |
+| 서버 설정 점검 | `webposture inspect` | 19 | webposture가 서버의 설정 파일, 파일 권한, 실행 계정으로 판정합니다. 운영자의 판단이 필요한 부분은 "확인 필요"로 남깁니다. |
+| 담당자 확인 | `webposture assess init` | 15 | 담당자가 확인하고 확인 기록지에 결과와 근거를 기록합니다. webposture는 기록을 리포트에 싣습니다. 서버 설정 점검에서 "확인 필요"로 남은 항목에 대한 담당자의 결론도 확인 기록지에 기록합니다. |
+
+세 방법의 결과는 HTML 리포트의 "KISA 가이드 항목별 결과"에 함께 실리며, 47개 항목의 판정 현황이 표로 제시됩니다.
+
+webposture는 조작한 입력을 보내는 능동 시험(SQL 인젝션, XSS 페이로드 전송 등)을 수행하지 않습니다. 그 시험이 필요한 Web Application 항목 15개는 권한을 받은 진단자가 수행하고, 그 결과를 확인 기록지에 기록합니다.
+
+## 실행 순서
+
+```bash
+# 1. 외부 점검: 소유를 인증한 도메인을 대상으로 실행합니다.
+webposture scan www.example.com --exposure --format json -o result.json
+
+# 2. 서버 설정 점검: 웹 서버에 로그인하여 실행합니다.
+sudo webposture inspect -o inspection.json
+
+# 3. 확인 기록지 생성: 외부 점검이 직접 판정하지 못한 항목이 실립니다.
+webposture assess init --result result.json --inspection inspection.json
+
+# 4. 기록지를 채운 뒤 리포트를 생성합니다.
+webposture report result.json --inspection inspection.json --assessment assessment.yaml
+```
+
+2단계와 3단계는 각각 생략할 수 있습니다. 생략한 방법이 다루는 항목은 리포트에 판정하지 않은 항목으로 남습니다. 3단계의 확인 기록지에는 서버 설정 점검 대상 19개 항목도 실리며, 담당자가 확인 필요 항목을 확정할 수 있도록 항목마다 서버 설정 점검의 결과가 참고용으로 기재됩니다.
+
+## 서버 설정 점검
+
+`webposture inspect`는 실행한 서버에 있는 Nginx, Apache HTTP Server, Tomcat의 설정을 읽어 가이드의 서버 설정 항목 19개를 판정합니다.
+
+- 설정 파일을 읽고 파일의 권한과 소유자를 조회하며, `/proc`에서 실행 중인 서버 프로세스의 계정을 확인합니다. 버전을 확인하기 위하여 `nginx -v`, `apache2 -v`(또는 `httpd -v`)를 실행하고, Tomcat은 `lib/catalina.jar`를 읽습니다. Tomcat의 기동 계정을 확인하기 위하여 systemd 유닛 파일을 읽습니다.
+- 네트워크 요청을 보내지 않으며 서버의 어떤 파일도 변경하지 않습니다.
+- 도메인을 점검하는 명령이 아니므로 소유 인증을 사용하지 않습니다. 이 명령을 실행하려면 그 서버의 설정 파일을 읽을 권한이 있어야 합니다. 점검한 서버가 리포트의 도메인을 서비스하는 서버인지는 webposture가 확인하지 않으며, 리포트에 그 사실을 표기합니다.
+- 설정 파일을 읽을 수 있는 계정으로 실행해야 합니다. 읽지 못한 설정은 "점검 불가"로 판정합니다. 일부만 읽은 경우(목록을 볼 수 없는 포함 디렉터리, 값이 없는 변수가 들어 있는 포함 경로, Apache의 매크로, 해석할 수 없는 Tomcat 파일)에는 그 부분이 바꿀 수 있는 항목의 양호 판정과 해당 없음 판정을 "점검 불가"로 보류하고, 읽지 못한 부분을 결과에 기재합니다. 실행 계정에 조회 권한이 없는 파일이나 디렉터리도 그것이 필요한 항목에서 같은 방식으로 처리합니다. 읽은 부분에서 발견한 취약 판정은 그대로 유지합니다.
+- 비밀번호는 결과에 기록하지 않습니다. Tomcat 관리자 비밀번호는 복잡도 기준의 충족 여부만 기록하고, DB 연결은 리소스나 Realm의 이름과 종류만 기록합니다. 근거로 기록하는 설정 줄에서는 다음을 가립니다. URL의 계정 정보, URL의 쿼리 문자열, 이름에 `secret`, `password`, `token`, `key` 등이 들어 있는 항목에 주어진 값(`=` 뒤, 명령줄 옵션 뒤, 대문자 이름 뒤), 재작성 규칙이 환경 변수에 넣는 값, 로그를 넘겨받는 프로그램의 인수입니다. 그 밖의 값은 설정에 적힌 대로 기록되므로, 결과 파일을 전달하기 전에 내용을 확인하십시오.
+- 결과의 문장은 실행할 때의 언어(`--lang`)로 저장됩니다. 리포트에 함께 실으려면 점검 결과와 같은 언어로 실행합니다.
+
+### 읽는 파일
+
+| 서버 | 찾는 위치 | 읽는 파일 |
+| --- | --- | --- |
+| Nginx | `/etc/nginx/nginx.conf`, `/usr/local/nginx/conf/nginx.conf` 등. `--nginx`로 지정할 수 있습니다. | `nginx.conf`와 `include`로 포함된 파일 |
+| Apache | `/etc/apache2/apache2.conf`, `/etc/httpd/conf/httpd.conf` 등. `--apache`로 지정할 수 있습니다. | 주 설정 파일, `Include`와 `IncludeOptional`로 포함된 파일, 같은 디렉터리의 `envvars` |
+| Tomcat | `CATALINA_BASE`, `CATALINA_HOME`, `/opt/tomcat` 등. `--tomcat`으로 지정할 수 있습니다. | `conf/server.xml`, `conf/web.xml`, `conf/context.xml`, 설정이 가리키는 계정 파일(기본값 `conf/tomcat-users.xml`), 호스트별 Context 파일(`xmlBase`로 지정한 위치 포함), 풀려 있는 각 애플리케이션(Context가 `docBase`로 가리키는 것 포함)의 `WEB-INF/web.xml`과 `META-INF/context.xml`, 버전 확인을 위한 `lib/catalina.jar`, Tomcat의 systemd 유닛 파일과 드롭인 파일 |
+
+`--no-detect`를 지정하면 경로를 지정한 서버만 점검합니다. 결과는 `inspection.json`(또는 `-o`로 지정한 파일)에 JSON으로 저장되고, 화면에는 항목별 결과와 조치가 필요한 항목의 근거가 출력됩니다. 취약으로 판정된 항목이 있어도 종료 코드는 0입니다. 점검할 서버 설정을 찾지 못한 경우와 `--nginx`, `--apache`, `--tomcat`으로 지정한 경로에 설정 파일이 없는 경우에는 3입니다.
+
+### 판정 값
+
+| 값 | JSON 코드 | 의미 |
+| --- | --- | --- |
+| 양호 | `pass` | 설정이 가이드의 판단 기준을 충족합니다. 점검한 범위에서의 양호입니다. |
+| 취약 | `fail` | 설정이 가이드의 판단 기준을 충족하지 않습니다. 근거가 된 설정 줄이나 파일 권한이 함께 기록됩니다. |
+| 확인 필요 | `review` | 설정은 읽었으나 필요 여부처럼 운영자만 판단할 수 있는 부분이 남았습니다. 판단에 필요한 설정이 근거로 기록됩니다. |
+| 해당 없음 | `not_applicable` | 가이드가 그 서버를 항목의 대상으로 두지 않거나, 항목이 다루는 기능을 사용하지 않습니다. |
+| 점검 불가 | `unknown` | 설정 또는 그 항목이 의존하는 일부를 읽지 못했거나, 판정에 필요한 파일을 찾지 못했습니다. |
+
+서버가 여러 개이면 항목의 결과는 서버별 결과 가운데 가장 나쁜 값입니다(취약, 확인 필요, 점검 불가, 양호, 해당 없음 순).
+
+### 항목별 판정 기준
+
+가이드가 항목의 대상으로 두지 않는 서버는 "대상 아님"으로 표기했습니다. 가이드의 대상 가운데 IIS, JEUS, WebtoB는 점검하지 않습니다.
+
+| 항목 | 가이드 중요도 | Nginx | Apache | Tomcat |
+| --- | --- | --- | --- | --- |
+| WEB-01 Default 관리자 계정명 변경 | 상 | 대상 아님 | 대상 아님 | 관리자 역할(`manager-*`, `admin-*`)을 직접 또는 그룹으로 받은 계정의 이름이 `tomcat`, `admin` 같은 기본값이면 취약. 그런 계정이 없으면 양호. 계정은 설정이 가리키는 계정 파일에서 읽음 |
+| WEB-02 취약한 비밀번호 사용 제한 | 상 | 대상 아님 | 대상 아님 | 관리자 비밀번호가 평문이고 복잡도 기준에 못 미치면 취약. 계정 파일을 읽는 Realm이 다이제스트로 저장하는 경우 알고리즘이 SHA-256보다 약하거나, 저장된 값이 다이제스트 형식이 아니면 취약 |
+| WEB-03 비밀번호 파일 권한 관리 | 상 | 대상 아님 | 대상 아님 | 설정이 가리키는 계정 파일(기본값 `conf/tomcat-users.xml`)의 권한이 600보다 넓으면 취약 |
+| WEB-05 지정하지 않은 CGI/ISAPI 실행 제한 | 상 | `fastcgi_pass`, `scgi_pass`, `uwsgi_pass`가 있으면 확인 필요 | CGI 모듈을 로드한 경우: `ExecCGI`가 서버 전체, 가상 호스트 전체, `DocumentRoot`를 포함하는 디렉터리(와일드카드 포함)에 허용되어 있거나, `ScriptAlias /` 또는 모든 경로에 해당하는 `ScriptAliasMatch`가 있으면 취약. 적용 범위를 설정만으로 정할 수 없는 구역(`<Files>`, `<If>`, 패턴 구역)에 허용되어 있으면 확인 필요. 지정한 디렉터리로 한정되어 있으면 양호 | CGI 서블릿이 매핑되어 있으면 확인 필요. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 |
+| WEB-06 웹 서비스 상위 디렉터리 접근 제한 설정 | 상 | `location` 경로는 `/`로 끝나지 않는데 `alias`는 `/`로 끝나면 취약. 그 밖에는 확인 필요 | 확인 필요(`AllowOverride`와 인증 설정을 근거로 제시) | `allowLinking="true"`가 있으면 취약 |
+| WEB-08 웹 서비스 파일 업로드 및 다운로드 용량 제한 | 하 | `client_max_body_size 0`이면 취약. 지정하지 않으면 기본값 1m이 적용되어 양호 | `LimitRequestBody`가 0인 설정이 하나라도 있으면 취약. 서버 전체에 적용되는 제한(최상위 또는 모든 가상 호스트)이 없거나, `AllowOverride All`이 `.htaccess` 파일에서 이를 바꾸도록 허용하면 확인 필요 | `maxPostSize`가 음수이면 취약. 0이거나 숫자가 아니면 확인 필요. 지정하지 않으면 기본값 2MiB가 적용되어 양호 |
+| WEB-09 웹 서비스 프로세스 권한 제한 | 상 | `user root`(또는 `0`)이거나 worker 프로세스가 root이면 취약 | `User root`(또는 `#0`)이거나 모든 프로세스가 root이면 취약 | 실행 중인 프로세스가 root이거나, systemd 유닛(드롭인 파일 포함)에 `User=`가 없거나 root이면 취약. 둘 다 찾지 못하면 확인 필요 |
+| WEB-10 불필요한 프록시 설정 제한 | 상 | `proxy_pass`가 있으면 확인 필요 | `ProxyRequests On`이면 취약. `ProxyPass`, `P` 플래그가 있는 `RewriteRule`, `SetHandler "proxy:..."`가 있거나, `AllowOverride`(`All`, `FileInfo`)가 `.htaccess` 파일에서 이를 추가하도록 허용하면 확인 필요 | Connector에 `proxyName`, `proxyPort`가 있으면 확인 필요 |
+| WEB-11 웹 서비스 경로 설정 | 중 | `root`가 설치 시 기본 경로(설치 위치의 `html` 디렉터리 포함)나 시스템 디렉터리이면 취약. `root`가 없어 기본 경로의 파일을 제공할 수 있는 server가 있으면 확인 필요. 파일을 직접 제공하는 server가 없으면 양호 | `DocumentRoot`(상대 경로는 `ServerRoot` 기준)가 설치 시 기본 경로나 시스템 디렉터리이면 취약. `DocumentRoot`가 없으면 확인 필요 | 문서·예제 애플리케이션(`docs`, `examples`)이 남아 있으면 취약. `appBase`가 기본값이고 루트 애플리케이션(`server.xml`의 `path=""` 또는 `ROOT.xml`)에 별도의 `docBase`가 없으면 확인 필요 |
+| WEB-12 웹 서비스 링크 사용 금지 | 중 | `disable_symlinks`가 `on`이나 `if_not_owner`가 아닌 server가 있으면 취약 | `Options`가 `FollowSymLinks`를 켜거나, 모든 사이트에 적용되도록(최상위 또는 최상위의 `<Directory />`에서) `Options`를 다시 정하지 않으면 취약. `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | `allowLinking="true"`가 있으면 취약 |
+| WEB-13 웹 서비스 설정 파일 노출 제한 | 상 | 대상 아님 | 대상 아님 | DB 연결(데이터 소스 `Resource` 또는 DB에 직접 연결하는 `Realm`)이 있는 설정 파일의 권한이 600보다 넓으면 취약 |
+| WEB-14 웹 서비스 경로 내 파일의 접근 통제 | 상 | 설정 파일, 설정 디렉터리, `root` 경로에 일반 사용자(other) 권한이 있으면 취약. `root`가 상대 경로이거나 변수가 들어 있거나 없는 디렉터리이면 점검 불가 | 설정 파일, 설정 디렉터리, `DocumentRoot`에 일반 사용자 권한이 있으면 취약. `DocumentRoot` 디렉터리를 찾지 못하면 점검 불가 | `conf` 디렉터리와 그 안의 파일, `appBase`에 일반 사용자 권한이 있으면 취약 |
+| WEB-15 웹 서비스의 불필요한 스크립트 매핑 제거 | 상 | 대상 아님 | 대상 아님 | `conf/web.xml`에 `invoker` 매핑이 있으면 취약. `default`, `jsp` 외의 매핑이 있으면 확인 필요 |
+| WEB-17 웹 서비스 가상 디렉토리 삭제 | 중 | `alias`가 있으면 확인 필요 | `Alias`, `ScriptAlias`가 있으면 확인 필요 | `docBase`를 지정하거나 `PreResources`, `PostResources`, `JarResources`로 경로를 연결한 Context가 있으면 확인 필요 |
+| WEB-19 웹 서비스 SSI(Server Side Includes) 사용 제한 | 중 | `ssi on`이 있으면 취약 | `Options`에 `Includes`가 있고 `mod_include`를 로드하면 취약. `mod_include`를 로드한 상태에서 `AllowOverride`나 `AllowOverrideList`가 `.htaccess` 파일에서 `Options`를 바꾸도록 허용하면 확인 필요 | SSI 서블릿이나 필터가 매핑되어 있으면 취약. `conf/web.xml`에 선언하고 애플리케이션에서 매핑한 경우 포함 |
+| WEB-23 LDAP 알고리즘 적절하게 구성 | 중 | 대상 아님 | 대상 아님 | `JNDIRealm`의 다이제스트 알고리즘이 SHA-256보다 약하면 취약. `JNDIRealm`에 알고리즘 설정이 없으면 확인 필요. `JNDIRealm`을 쓰지 않으면 해당 없음 |
+| WEB-24 별도의 업로드 경로 사용 및 권한 설정 | 중 | 확인 필요(업로드로 보이는 `location`을 근거로 제시) | 확인 필요(업로드로 보이는 디렉터리 설정을 근거로 제시) | 확인 필요(`multipart-config`의 저장 위치를 근거로 제시) |
+| WEB-25 주기적 보안 패치 및 벤더 권고사항 적용 | 상 | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(설치 버전을 근거로 제시) | 확인 필요(`catalina.jar`의 버전을 근거로 제시) |
+| WEB-26 로그 디렉터리 및 파일 권한 설정 | 중 | `access_log`, `error_log`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `ErrorLog`(지정하지 않으면 기본 위치 `logs/error_log`), `CustomLog`의 파일과 디렉터리에 일반 사용자 권한이 있으면 취약 | `logs` 디렉터리, `AccessLogValve`의 디렉터리와 그 안의 파일에 일반 사용자 권한이 있으면 취약 |
+
+비밀번호 복잡도 기준은 가이드의 기준을 따릅니다. 8자 이상이면서 영문 대문자, 소문자, 숫자, 특수문자 가운데 3종류 이상이거나, 10자 이상이면서 2종류 이상이어야 합니다. 계정명이 들어 있거나, 같은 문자나 연속된 문자가 4자 이상 이어지거나, 널리 알려진 기본 비밀번호이면 기준에 못 미치는 것으로 봅니다.
+
+### 판정의 한계
+
+- "확인 필요"는 양호도 취약도 아닙니다. WEB-24(업로드 경로)와 WEB-25(패치 적용)는 설정 파일만으로 판정할 수 없어 항상 확인 필요입니다. Nginx와 Apache의 WEB-06은 접근을 제한할 디렉터리를 운영자가 정해야 하므로, 취약이 발견되지 않으면 확인 필요입니다. 이 항목들은 확인 기록지에 결과를 기록하면 리포트에 담당자 확인으로 실립니다.
+- 가이드의 사례를 그대로 적용하면 대부분의 기본 설치가 취약으로 판정됩니다. 예를 들어 배포판 패키지의 설정 파일은 권한이 644이므로 WEB-14가 취약이고, Nginx의 `disable_symlinks`는 기본값이 off이므로 WEB-12가 취약입니다. 판정은 가이드의 판단 기준과 조치 사례를 따른 것이며, 조직의 기준에 따라 예외로 처리할 항목은 확인 기록지에 근거와 함께 기록합니다.
+- Apache의 `<IfModule>`, `<IfDefine>` 같은 조건 구역은 조건을 평가하지 않고 그 안의 설정을 적용되는 것으로 읽습니다. `Options`의 상속은 구역별로 계산하지 않고, `FollowSymLinks`나 `Includes`를 켜는 지시어가 하나라도 있는지로 판정합니다. `.htaccess` 파일은 읽지 않으며, `AllowOverride`나 `AllowOverrideList`가 `.htaccess`에서 항목이 다루는 설정을 바꾸도록 허용하면 WEB-05, WEB-08, WEB-10, WEB-12, WEB-19의 양호 판정은 "확인 필요"가 됩니다. `<Macro>`의 본문은 읽지 않으며, `Use`로 매크로를 사용하는 설정에서는 양호 판정을 "점검 불가"로 보류합니다.
+- 정적으로 컴파일된 Apache 모듈은 `LoadModule`에 나타나지 않습니다. `LoadModule`이 하나도 없는 설정에서는 CGI와 SSI 모듈이 있을 수 있는 것으로 봅니다.
+- WEB-26은 로그 파일이나 디렉터리를 찾지 못한 경우, 그리고 설정만으로 위치를 알 수 없는 로그가 있는 경우에 점검 불가로 판정합니다. 상대 경로, 변수가 들어 있는 경로, 지정하지 않은 `access_log`나 `error_log`(Nginx), 프로그램으로 넘기는 로그와 찾지 못한 기본 에러 로그(Apache), 확인하는 한도(5,000개)를 넘는 로그 파일(Tomcat)이 이에 해당합니다. 확인한 파일에서 발견한 취약 판정은 그대로 유지합니다.
+- 값이 없는 변수가 있으면 양호 판정을 보류합니다. Apache에서 `User`와 로그 지시어의 `${VAR}`는 해당 항목이 처리하고, 그 밖의 지시어에 있으면 모든 양호 판정이 "점검 불가"가 됩니다. Tomcat에서는 `${catalina.base}`와 `${catalina.home}`을 채워 읽고, 그 밖의 속성이 들어 있는 경로는 읽지 못한 것으로 처리합니다.
+- Tomcat의 XML 파일에 엔티티 정의가 있으면 읽지 않습니다. DTD의 이름만 적은 문서 형식 선언은 허용합니다. EUC-KR처럼 파서가 지원하지 않는 인코딩의 파일도 읽지 못합니다. `conf/server.xml`이 그런 파일이면 Tomcat 항목 전체가 점검 불가이고, 그 밖의 파일이면 그 파일이 결정하는 항목만 점검 불가입니다. 풀리지 않은 WAR 파일로 남아 있는 애플리케이션은 읽지 않으며 같은 방식으로 처리합니다.
+- 애플리케이션이 자체 설정 파일에 두는 DB 접속 정보, 업로드 경로, 인증 설정은 읽지 않습니다.
+- 파일 권한은 POSIX 권한 비트로만 판정합니다. ACL과 SELinux 설정은 반영하지 않으며, Windows에서는 권한 항목을 점검 불가로 판정합니다.
+- IIS, JEUS, WebtoB는 지원하지 않습니다. 이 서버의 항목은 확인 기록지로 기록합니다.
+
+## 확인 기록지
+
+`webposture assess init`은 외부 점검이 직접 판정하지 못하는 항목을 YAML 파일로 생성합니다. `--result`가 없으면 34개입니다. 항목마다 가이드의 판단 기준과 확인 방법이 기재되어 있으며, 담당자가 `status`와 `evidence`를 채웁니다.
+
+```yaml
+kind: webposture-assessment
+schema_version: '0.1'
+target: www.example.com
+assessor: 김보안
+assessed_on: '2027-01-05'
+items:
+- code: SI
+  name: SQL 인젝션
+  importance: 상
+  criterion: (가이드의 판단 기준 요지)
+  how: (확인 방법)
+  status: 양호
+  evidence: 로그인, 검색, 게시판 입력값을 시험함. 모든 질의가 바인드 변수를 사용함(코드 검토).
+```
+
+- `status`에는 양호, 취약, 해당 없음 가운데 하나를 기재합니다(영어로는 pass, fail, not applicable). 비워 둔 항목은 리포트에 판정하지 않은 항목으로 남습니다. `assessed_on`은 YYYY-MM-DD 형식의 실제 날짜여야 합니다.
+- `evidence`는 리포트에 그대로 실립니다. 비밀번호나 인증 토큰 같은 비밀 값을 기재하지 않습니다.
+- `--result`를 지정하면 그 점검이 직접 판정한 항목을 기록지에서 제외합니다. `--inspection`을 지정하면 항목마다 서버 설정 점검의 결과가 참고용으로 기재됩니다. 서버 설정 점검이 판정한 항목도 기록지에 남으며, 기록지에 기록한 결과는 리포트에서 서버 설정 점검의 결과를 대신합니다.
+- 이미 있는 파일은 덮어쓰지 않습니다. 덮어쓰려면 `--force`를 지정합니다.
+
+### 담당자 확인으로만 다루는 항목
+
+가이드의 Web Application 항목 가운데 다음 15개는 조작한 입력을 보내거나 로그인한 계정으로 수행하는 시험이 필요합니다. 중요도는 모두 상입니다.
+
+| 코드 | 항목 | 확인 방식 |
+| --- | --- | --- |
+| CI | 코드 인젝션 | 능동 시험(입력값 조작) |
+| SI | SQL 인젝션 | 능동 시험(입력값 조작) |
+| XS | 크로스사이트 스크립트 | 능동 시험(입력값 조작) |
+| SF | 서버사이드 요청 위조(SSRF) | 능동 시험(입력값 조작) |
+| FD | 파일 다운로드 | 능동 시험(입력값 조작) |
+| CF | 크로스사이트 요청 위조(CSRF) | 능동 시험(계정 필요) |
+| BF | 약한 비밀번호 정책 | 능동 시험(계정 필요) |
+| IA | 불충분한 인증 절차 | 능동 시험(계정 필요) |
+| IN | 불충분한 권한 검증 | 능동 시험(계정 필요) |
+| PR | 취약한 비밀번호 복구 절차 | 능동 시험(계정 필요) |
+| PV | 프로세스 검증 누락 | 능동 시험(계정 필요) |
+| FU | 악성 파일 업로드 | 능동 시험(계정 필요) |
+| IS | 불충분한 세션 관리 | 능동 시험(계정 필요) |
+| CC | 쿠키 변조 | 능동 시험(계정 필요) |
+| AU | 자동화 공격 | 능동 시험(계정 필요) |
+
+## 리포트에 반영
+
+`webposture report result.json --inspection inspection.json --assessment assessment.yaml`은 HTML 리포트의 "KISA 가이드 항목별 결과"에 다음 내용을 추가합니다. 두 옵션은 각각 단독으로 지정할 수 있으며 HTML 형식에서만 사용합니다.
+
+- 서버 설정 점검과 담당자 확인으로 판정한 항목의 표. 항목마다 판단 기준, 판정 근거(서버별 결과와 근거가 된 설정, 담당자가 기록한 근거), 결과를 제시합니다. 서버 설정 점검이 점검 불가로 판정한 항목은 이 표에 실리고, 리포트가 다루지 않는 항목의 목록에도 그대로 남습니다.
+- 가이드 웹 항목 47개의 판정 현황. 판정 방법(외부 점검, 서버 설정 점검, 담당자 확인, 판정 없음)별로 양호, 취약, 확인 필요, 점검 불가, 해당 없음의 수를 제시합니다.
+- 서버 설정 점검을 실행한 서버의 이름과 시각, 확인자와 확인일.
+
+결과가 겹치는 경우의 처리는 다음과 같습니다.
+
+- 외부 점검이 직접 판정한 항목은 외부 점검의 결과를 따릅니다. 그 항목에 대한 담당자의 기록은 결과에 반영하지 않으며, 반영하지 않은 항목을 리포트에 표기합니다.
+- 한 항목에 서버 설정 점검의 결과와 담당자의 기록이 모두 있으면 담당자의 기록을 결과로 삼고 서버 설정 점검의 결과를 함께 제시합니다.
+- 담당자의 기록은 기록된 그대로 실립니다. webposture는 그 내용을 검증하지 않으며 리포트에 그 사실을 표기합니다.
+
+## 검증한 범위
+
+- Nginx와 Apache는 `tests/lab/test_inspect.py`가 Nginx 1.24.0과 Apache 2.4.58(Ubuntu 24.04)에서 점검이 읽는 설정을 서버의 설정 검사(`nginx -t`, `apache2 -t`)에 통과시킨 뒤, 서버마다 13개 판정 가운데 8개를 대조합니다. Nginx는 WEB-05, 06, 08, 10, 11, 12, 17, 19이고 Apache는 WEB-05, 08, 09, 10, 11, 12, 17, 19입니다. 판정 네 가지가 근거로 삼는 동작은 실행 중인 서버에서 관측합니다. 심볼릭 링크를 기본으로 따라가는 것(Nginx, Apache), `alias`의 끝 슬래시 불일치로 상위 디렉터리가 읽히는 것(Nginx), 2MiB의 요청 본문을 기본 설정에서는 거부하고 `client_max_body_size 0`에서는 받는 것(Nginx), SSI가 켠 경우에만 동작하는 것(Nginx, Apache)입니다. 그 밖의 판정과 일부만 읽은 설정에 대한 규칙은 테스트용 설정을 사용한 단위 테스트로 확인했습니다.
+- Ubuntu 패키지의 기본 설정(`/etc/nginx`, `/etc/apache2`)을 오류 없이 읽는 것을 확인했습니다. RHEL 계열의 배치(`/etc/httpd`)와 소스 설치의 배치는 테스트용 설정으로만 확인했습니다.
+- Tomcat의 판정은 테스트용 설정을 사용한 단위 테스트로 확인했습니다. Tomcat 10.1 소스 저장소의 기본 설정 파일(`conf/server.xml`, `conf/web.xml`, `conf/tomcat-users.xml`, `conf/context.xml`)은 점검을 직접 실행하여 확인했으며, 이 실행은 테스트 묶음에 포함되어 있지 않습니다. 실행 중인 Tomcat에서는 확인하지 못했습니다.
+- Apache의 `LimitRequestBody` 기본값이 2.4.54에서 0에서 1GiB로 바뀐 것은 Red Hat의 안내 문서와 해당 수정(CVE-2022-29404)으로 확인했으며, 실행 중인 서버에서 기본값을 측정하지는 않았습니다.
+- 운영 중인 서비스의 서버에서 실행한 사례는 아직 없습니다.
+
+## 참고 자료
+
+- KISA, 「주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」(2026), 3장 웹 서비스, 10장 Web Application
+- Nginx 문서: [Core functionality](https://nginx.org/en/docs/ngx_core_module.html)(`user`), [ngx_http_core_module](https://nginx.org/en/docs/http/ngx_http_core_module.html)(`client_max_body_size`, `disable_symlinks`, `alias`, `root`)
+- Apache HTTP Server 문서: [core](https://httpd.apache.org/docs/2.4/mod/core.html)(`Options`, `LimitRequestBody`, `AllowOverride`)
+- Apache Tomcat 10.1 문서: [The HTTP Connector](https://tomcat.apache.org/tomcat-10.1-doc/config/http.html)(`maxPostSize`), [The Resources Component](https://tomcat.apache.org/tomcat-10.1-doc/config/resources.html)(`allowLinking`)
+- Red Hat, [A new default for the LimitRequestBody directive in httpd configuration](https://access.redhat.com/node/6975397)
