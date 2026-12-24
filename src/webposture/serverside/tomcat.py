@@ -1019,12 +1019,17 @@ def _proxy(found: Installation) -> Verdict:
 
 
 def _present(found: Installation, names: tuple[str, ...]) -> list[str]:
-    return [
-        str(app_base / name)
-        for app_base in found.app_bases()
-        for name in names
-        if (app_base / name).is_dir()
-    ]
+    # A sample or admin application counts whether it is unpacked (a directory) or still a
+    # packed WAR waiting to be deployed; Tomcat serves both, so a packed docs.war or
+    # examples.war must not read as "not there".
+    found_paths = []
+    for app_base in found.app_bases():
+        for name in names:
+            if (app_base / name).is_dir():
+                found_paths.append(str(app_base / name))
+            elif (app_base / f"{name}.war").is_file():
+                found_paths.append(str(app_base / f"{name}.war"))
+    return found_paths
 
 
 def _server_contexts(found: Installation) -> list[tuple[str, ElementTree.Element]]:

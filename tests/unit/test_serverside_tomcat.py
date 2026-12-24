@@ -324,6 +324,17 @@ def test_sample_applications_fail_the_path_item(tmp_path: Path) -> None:
     assert found["WEB-17"].status is REVIEW
 
 
+def test_a_packed_sample_war_still_fails_the_path_item(tmp_path: Path) -> None:
+    # A sample application that is still a packed WAR (not yet unpacked) is served all the
+    # same, so it must not read as "not there". In the default webapps layout a packed
+    # docs.war would otherwise only reach REVIEW; detecting it makes the item FAIL.
+    base = build(tmp_path)
+    (base / "webapps" / "docs.war").write_bytes(b"PK\x03\x04")
+    found = inspect(base)
+    assert found["WEB-11"].status is FAIL
+    assert any(line.endswith("docs.war") for line in found["WEB-11"].evidence)
+
+
 def test_database_resources_need_a_closed_file(tmp_path: Path) -> None:
     resource = (
         '<Resource name="jdbc/Shop" auth="Container" type="javax.sql.DataSource" username="shop" '
