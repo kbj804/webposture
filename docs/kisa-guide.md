@@ -2,7 +2,7 @@ English | [한국어](kisa-guide.ko.md)
 
 # Covering the KISA guide
 
-KISA's "Detailed guide to technical vulnerability analysis and assessment for critical information infrastructure" (2026) has 47 web items: 26 for the web service and 21 for the web application. webposture covers these 47 items in three ways. This document states, for each item, which way is used and what is checked, and what is not checked.
+KISA's "Detailed guide to technical vulnerability analysis and assessment for critical information infrastructure" (2026) has 47 web items: 26 for the web service and 21 for the web application. webposture covers these 47 items in four ways. This document states, for each item, which way is used and what is checked, and what is not checked.
 
 ## Four ways
 
