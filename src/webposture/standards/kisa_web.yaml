@@ -439,6 +439,8 @@ details:
     page: 679
     criterion: 입력값을 검증하여 허용되지 않은 값은 걸러 내고 허용된 값만 처리하면 양호입니다.
     criterion_en: "Good when input is validated so that values that are not allowed are filtered out and only allowed values are processed."
+    scope: --active를 지정한 경우, 사이트가 노출하는 입력에 수를 계산하는 무해한 식을 넣어 그 결과가 응답에 나타나는지 확인합니다. 명령은 실행하지 않으며 운영체제 명령, LDAP, XML 외부 엔티티는 보내지 않습니다. 이들은 소스코드 점검과 시험 환경의 취약점 진단으로 확인해야 합니다.
+    scope_en: "When --active is given, a harmless expression that computes a number is put into the inputs the site exposes to see whether its result appears in the answer. No command is run, and operating system commands, LDAP and XML external entities are not sent; those have to be confirmed by source code review and vulnerability testing in a test environment."
     method: active
     how: 입력값에 운영체제 명령, LDAP, SSI, XPath, XML 외부 엔티티, 템플릿 구문을 넣어 실행되는지 확인하는 취약점 진단과 소스코드 점검으로 확인합니다. 서버에서 명령이 실행될 수 있으므로 권한을 받은 진단자가 시험 환경에서 수행합니다.
     how_en: "Confirmed by vulnerability testing that puts operating system commands and LDAP, SSI, XPath, XML external entity and template syntax into input to see whether it runs, and by source code review. Commands may run on the server, so an authorised tester does this in a test environment."
@@ -446,6 +448,8 @@ details:
     page: 693
     criterion: SQL 구문이 들어간 입력을 검증하여 비정상적인 쿼리가 실행되지 않으면 양호입니다.
     criterion_en: "Good when input that contains SQL is validated so that no abnormal query runs."
+    scope: --active를 지정한 경우, 사이트가 노출하는 입력에 작은따옴표를 넣어 데이터베이스 오류가 응답에 나타나는지 확인합니다. 파괴적인 구문은 보내지 않으며, 입력값 검증과 매개변수 바인딩은 소스코드 점검으로 확인해야 합니다. 양호는 시험한 범위에서 오류가 나타나지 않았다는 뜻입니다.
+    scope_en: "When --active is given, a single quote is put into the inputs the site exposes to see whether a database error appears in the answer. No destructive statement is sent, and input validation and parameter binding have to be confirmed by source code review. A pass means no error appeared within what was tested."
     method: active
     how: 입력값에 참과 거짓이 되는 SQL 구문을 넣어 응답의 차이를 확인하는 취약점 진단과, 쿼리가 매개변수 바인딩으로 작성되어 있는지 보는 소스코드 점검으로 확인합니다.
     how_en: "Confirmed by vulnerability testing that puts SQL conditions that are true and false into input and compares the responses, and by source code review of whether queries are written with parameter binding."
@@ -498,6 +502,8 @@ details:
     page: 719
     criterion: 외부 입력값을 화이트리스트 방식으로 검증하여 허용된 URL이나 IP 범위 안에서만 처리하면 양호입니다.
     criterion_en: "Good when external input is validated against a whitelist and processed only within the allowed URLs or IP ranges."
+    scope: --active를 지정해도 이 항목은 자동으로 확인하지 않습니다. 확인하려면 서버가 다른 주소에 닿게 해야 하는데 점검은 그렇게 하지 않기 때문입니다. URL을 받는 것으로 보이는 파라미터만 단서로 제시하고, 보내는 값은 내부 주소에 닿지 않는 예약된 예시 호스트뿐입니다. 판정은 점검 불가입니다.
+    scope_en: "This item is not confirmed automatically even with --active, because confirming it means making the server reach another address, which the probe will not do. It only points out a parameter that looks like it takes a URL, and the value it sends is a reserved example host that reaches no internal address. The verdict is could not check."
     method: active
     how: URL을 입력받아 서버가 대신 요청하는 기능을 찾아, 내부 주소처럼 허용되지 않은 주소를 넣었을 때 요청이 차단되는지 취약점 진단에서 확인합니다.
     how_en: "Confirmed in vulnerability testing: find the functions where the server makes a request to a URL it is given, and see whether an address that is not allowed, such as an internal one, is blocked."
@@ -547,6 +553,8 @@ details:
     page: 753
     criterion: 입력값을 검증하여 허용된 경로와 파일만 내려받을 수 있고, 경로 조작으로 임의의 파일을 내려받을 수 없으면 양호입니다.
     criterion_en: "Good when input is validated so that only allowed paths and files can be downloaded and no arbitrary file can be downloaded by manipulating the path."
+    scope: --active를 지정한 경우, 사이트가 노출하는 입력에 상위 경로(../) 표기를 넣어 웹 루트 밖 파일의 시작이 응답에 나타나는지 확인합니다. 파일 내용은 저장하지 않으며, 양호는 시험한 범위에서 그런 파일이 나타나지 않았다는 뜻입니다.
+    scope_en: "When --active is given, a parent-path (../) sequence is put into the inputs the site exposes to see whether the start of a file outside the web root appears in the answer. The file's contents are not stored, and a pass means no such file appeared within what was tested."
     method: active
     how: 파일 다운로드 요청의 파일 경로 값을 상위 경로(../)로 바꾸었을 때 요청이 거부되는지 취약점 진단에서 확인합니다.
     how_en: "Confirmed in vulnerability testing: whether a download request is refused when the file path in it is changed to a parent path (../)."

@@ -142,7 +142,7 @@ def test_scan_builds_a_report(store: DomainStore) -> None:
     assert len(report.findings) == 25
     # The exposure checks were not asked for, and the report says so.
     assert [item.id for item in report.skipped] == list(load_checks())[25:]
-    assert len(report.skipped) == 9
+    assert len(report.skipped) == 14
     assert (report.pqc_score, report.pqc_grade) == (100, "A")
     assert report.pqc_breakdown["hybrid_supported"] == 40
     assert report.tls_groups["X25519MLKEM768"] is True
@@ -306,7 +306,7 @@ def test_markdown_report_for_a_weak_site(store: DomainStore) -> None:
     assert "- 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)" in text
     assert "| 취약 | 11 (상 1, 중 5, 하 5) |" in text
     assert "| 양호 | 14 |" in text
-    assert "| 미점검 | 9 |" in text
+    assert "| 미점검 | 14 |" in text
     assert "| TLS-09 | TLS 활성화 | 양호 | 상 |" in text
     assert "| EXP-04 | 관리자 페이지 노출 | 요청한 경우에만 실행하는 점검입니다." in text
     assert "- 양자내성 준비도: 100점 (A 등급)" in text

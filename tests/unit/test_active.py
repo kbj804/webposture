@@ -1,0 +1,376 @@
+"""The active probe and checks SI, XS, FD, SF, CI, driven by an in-memory transport.
+
+Every request is answered by a MockTransport, so nothing leaves the test. The probe only
+ever puts a benign marker into an input the home page exposes; these tests check that a
+sign of unsafe handling becomes a finding, that a clean answer passes, that the probe never
+keeps a reflected value, and that it stays within its limits.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+import httpx
+from conftest import (
+    PUBLIC_ADDRESS,
+    StaticProbe,
+    good_cert,
+    good_dns,
+    good_hello,
+    verified_target,
+)
+
+from webposture.checks import active as checks
+from webposture.models import Status
+from webposture.ownership.store import DomainStore
+from webposture.probes import run_probe
+from webposture.probes.active import (
+    ActiveObservation,
+    ActiveProbe,
+    find_inputs,
+)
+from webposture.probes.limits import RequestBudget
+from webposture.report.html import render_html
+from webposture.report.render import render_json, render_markdown
+from webposture.scan import ProbeSet, run_scan
+
+HOME = (
+    b"<html><body>"
+    b'<a href="/search?q=hello">search</a>'
+    b'<form action="/"><input name="file"><input name="url"></form>'
+    b"</body></html>"
+)
+
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _param(request: httpx.Request, name: str) -> str | None:
+    values = httpx.QueryParams(request.url.query.decode("ascii"))
+    return values.get(name)
+
+
+def active_probe(handler: Handler) -> ActiveProbe:
+    return ActiveProbe(
+        budget=RequestBudget(sleep=lambda _s: None),
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def observe(store: DomainStore, handler: Handler) -> ActiveObservation:
+    observation = run_probe(active_probe(handler), verified_target(store))
+    return ActiveObservation.from_observation(observation)
+
+
+def home_only(request: httpx.Request) -> httpx.Response:
+    if request.url.path == "/" and not request.url.query:
+        return httpx.Response(200, content=HOME)
+    return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+
+# --- finding the inputs ------------------------------------------------------------------
+
+
+def test_find_inputs_reads_only_the_verified_host() -> None:
+    body = (
+        b'<a href="/a?x=1">a</a>'
+        b'<a href="https://evil.test/b?y=2">b</a>'  # another host: left out
+        b'<a href="https://example.com/c?z=3">c</a>'
+        b'<form action="/post"><input name="q"></form>'
+        b'<a href="/d">no query</a>'
+    )
+    points = find_inputs("example.com", body)
+    pairs = {(p.path, p.parameter) for p in points}
+    assert ("/a", "x") in pairs
+    assert ("/c", "z") in pairs
+    assert ("/", "q") in pairs
+    assert all(p.path != "/b" for p in points)  # the off-host link is gone
+
+
+def test_find_inputs_never_leaves_the_host_through_a_crafted_link() -> None:
+    """A link in the page is page content: it must never redirect a request off the host.
+
+    Besides an off-host absolute link, three shapes could corrupt the request authority if
+    the raw link path were trusted: a protocol-relative "//other/", a userinfo
+    "user@other/" with no scheme, and a path with no leading slash. Each must either be
+    dropped or resolved to a path that stays on the verified host.
+    """
+    body = (
+        b'<a href="//evil.example/p?a=1">protocol-relative</a>'
+        b'<a href="@evil.example/p?b=2">userinfo, no scheme</a>'
+        b'<a href="https://evil.example/p?c=3">absolute off-host</a>'
+        b'<a href="https://example.com:8443/p?d=4">off-port</a>'
+        b'<a href="relative?e=5">no leading slash</a>'
+    )
+    points = find_inputs("example.com", body)
+    # Every surviving path is host-local (starts with "/"), so building "scheme://host" + path
+    # cannot graft on another authority. A "user@other/" with no scheme resolves to a path on
+    # the verified host, which is harmless; a link that truly names another host or port is
+    # dropped.
+    assert all(point.path.startswith("/") for point in points)
+    params = {point.parameter for point in points}
+    assert "a" not in params  # //evil.example/ (protocol-relative) is another host
+    assert "c" not in params  # https://evil.example/ is another host
+    assert "d" not in params  # example.com:8443 is another port
+    assert "e" in params  # a relative link with no leading slash stays on the host
+
+
+def test_every_active_request_stays_on_the_verified_host(store: DomainStore) -> None:
+    """Even with hostile links on the home page, every request goes to the verified host."""
+    hostile = (
+        b"<html><body>"
+        b'<a href="@evil.example/x?q=1">a</a>'
+        b'<a href="//evil.example/y?r=2">b</a>'
+        b'<a href="https://evil.example/z?s=3">c</a>'
+        b'<a href="/ok?t=4">d</a>'
+        b"</body></html>"
+    )
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=hostile)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    run_probe(active_probe(handler), verified_target(store))
+    assert seen, "the probe made at least the home request"
+    for request in seen:
+        # The connection host is always the verified address, never a host from a page link.
+        assert request.url.host == PUBLIC_ADDRESS, request.url
+        assert request.url.host != "evil.example"
+        assert request.headers["host"] == "example.com"
+        # "evil.example" may appear only as a harmless path segment, never as the authority.
+        assert "evil.example" not in (request.url.netloc.decode("ascii"))
+
+
+def test_no_inputs_is_not_a_pass(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"<html><body>no inputs here</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.ran is True
+    assert observed.parameters_found == 0
+    for finding in (
+        checks.check_sql_injection(observed),
+        checks.check_cross_site_scripting(observed),
+        checks.check_file_download(observed),
+    ):
+        assert finding.status is Status.UNKNOWN
+
+
+# --- the signs ---------------------------------------------------------------------------
+
+
+def test_a_database_error_is_a_sql_injection_indicator(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        if _param(request, "q") == "'":
+            return httpx.Response(
+                200, content=b"Warning: mysqli: You have an error in your SQL syntax near"
+            )
+        return httpx.Response(200, content=b"ok")
+
+    observed = observe(store, handler)
+    finding = checks.check_sql_injection(observed)
+    assert finding.status is Status.FAIL
+    assert "q" in finding.summary
+    # A clean site passes.
+    assert checks.check_sql_injection(observe(store, home_only)).status is Status.PASS
+
+
+def test_reflected_input_is_a_cross_site_scripting_indicator(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        echoed = _param(request, "q") or _param(request, "file") or _param(request, "url") or ""
+        return httpx.Response(200, content=f"<p>you searched {echoed}</p>".encode())
+
+    observed = observe(store, handler)
+    assert checks.check_cross_site_scripting(observed).status is Status.FAIL
+
+    # Encoded output passes: the brackets do not come back intact.
+    def encoded(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        value = _param(request, "q") or _param(request, "file") or _param(request, "url") or ""
+        safe = value.replace("<", "&lt;").replace(">", "&gt;")
+        return httpx.Response(200, content=f"<p>{safe}</p>".encode())
+
+    assert checks.check_cross_site_scripting(observe(store, encoded)).status is Status.PASS
+
+
+def test_a_file_outside_the_root_is_a_file_download_indicator(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        if "etc/passwd" in (_param(request, "file") or ""):
+            return httpx.Response(200, content=b"root:x:0:0:root:/root:/bin/bash\n")
+        return httpx.Response(200, content=b"ok")
+
+    assert checks.check_file_download(observe(store, handler)).status is Status.FAIL
+    assert checks.check_file_download(observe(store, home_only)).status is Status.PASS
+
+
+def test_a_url_shaped_parameter_is_a_review_lead_not_a_fail(store: DomainStore) -> None:
+    # The probe cannot confirm SSRF without reaching other hosts, so a url-shaped
+    # parameter is reported as "could not check", with a note to confirm by hand.
+    finding = checks.check_server_side_request(observe(store, home_only))
+    assert finding.status is Status.UNKNOWN
+    assert "url" in finding.summary.lower()
+
+
+def test_an_evaluated_expression_is_a_code_injection_indicator(store: DomainStore) -> None:
+    pattern = re.compile(r"(wp[0-9a-f]+)\$\{73\*79\}")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        value = _param(request, "q") or _param(request, "file") or _param(request, "url") or ""
+        evaluated = pattern.sub(r"\g<1>5767", value)  # the server computes 73*79
+        return httpx.Response(200, content=f"<p>{evaluated}</p>".encode())
+
+    assert checks.check_code_injection(observe(store, handler)).status is Status.FAIL
+    assert checks.check_code_injection(observe(store, home_only)).status is Status.PASS
+
+
+def test_the_ssrf_marker_only_ever_names_a_reserved_host(store: DomainStore) -> None:
+    """The SF probe must never make the server reach a real or internal address.
+
+    Its only outbound hint is a reserved ``.example`` host placed in a parameter value, and
+    the request itself still goes to the verified host. No value it sends names a real or a
+    private address.
+    """
+    home = b'<html><body><a href="/fetch?url=http://start">u</a></body></html>'
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    run_probe(active_probe(handler), verified_target(store))
+    # The url parameter receives every check's marker (a quote, an inert tag, a traversal, an
+    # expression and the SSRF canary), so gather all the values sent to it.
+    sent = [_param(request, "url") for request in seen if _param(request, "url") is not None]
+    assert "https://ssrf-canary.example/" in sent  # the SF marker was exercised
+    for value in sent:
+        # No value names a real or private address; any url-shaped value is the reserved host.
+        assert "127.0.0.1" not in value and "localhost" not in value
+        assert "169.254" not in value and "192.168" not in value
+        assert "http://10." not in value and "@" not in value
+        if "://" in value:
+            host = value.split("://", 1)[1].split("/", 1)[0]
+            assert host.endswith(".example"), value
+
+
+def test_no_request_carries_a_cookie_or_authorization(store: DomainStore) -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    run_probe(active_probe(handler), verified_target(store))
+    assert seen
+    for request in seen:
+        assert "cookie" not in request.headers
+        assert "authorization" not in request.headers
+        assert request.method == "GET"
+
+
+# --- safety of the probe itself ----------------------------------------------------------
+
+
+def test_the_probe_sends_only_get_and_never_a_body(store: DomainStore) -> None:
+    seen: list[tuple[str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.content))
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        return httpx.Response(200, content=b"ok")
+
+    observe(store, handler)
+    assert seen and all(method == "GET" and body == b"" for method, body in seen)
+
+
+def test_a_reflected_secret_is_not_stored(store: DomainStore) -> None:
+    # Even when the page reflects the value, the probe keeps only the sign, never the bytes.
+    secret = "s3cr3t-reflected-value"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        value = _param(request, "q") or _param(request, "file") or _param(request, "url") or ""
+        return httpx.Response(200, content=f"{secret} {value}".encode())
+
+    observation = run_probe(active_probe(handler), verified_target(store))
+    assert secret not in str(observation.data)
+
+
+def test_the_probe_stops_when_the_server_answers_429(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        return httpx.Response(429, content=b"slow down")
+
+    observed = observe(store, handler)
+    assert observed.stopped_early is True
+    # Nothing is reported as a pass once the server started refusing.
+    for finding in (
+        checks.check_sql_injection(observed),
+        checks.check_cross_site_scripting(observed),
+    ):
+        assert finding.status is not Status.PASS
+
+
+# --- the whole scan ----------------------------------------------------------------------
+
+
+def _probe_set(handler: Handler) -> ProbeSet:
+    budget = RequestBudget(sleep=lambda _s: None)
+    from webposture.probes.http import HttpProbe
+
+    return ProbeSet(
+        http=HttpProbe(budget=budget, transport=httpx.MockTransport(handler)),
+        tls_hello=StaticProbe("tls_hello", good_hello()),
+        tls_cert=StaticProbe("tls_cert", good_cert()),
+        dns=StaticProbe("dns", good_dns()),
+        active=active_probe(handler),
+    )
+
+
+def test_without_active_the_five_items_are_listed_as_not_run(store: DomainStore) -> None:
+    report = (
+        run_scan(_probe_set(home_only), probes=None)
+        if False
+        else run_scan(verified_target(store), probes=_probe_set(home_only))
+    )
+    ids = {finding.id for finding in report.findings}
+    skipped = {item.id for item in report.skipped}
+    assert {"SI", "XS", "FD", "SF", "CI"} <= skipped
+    assert not {"SI", "XS", "FD", "SF", "CI"} & ids
+
+
+def test_with_active_the_five_items_are_judged(store: DomainStore) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=HOME)
+        if _param(request, "q") == "'":
+            return httpx.Response(200, content=b"ORA-00933: SQL command not properly ended")
+        return httpx.Response(200, content=b"<p>ok</p>")
+
+    report = run_scan(verified_target(store), probes=_probe_set(handler), active_checks=True)
+    by_id = {finding.id: finding for finding in report.findings}
+    assert by_id["SI"].status is Status.FAIL
+    assert by_id["XS"].status is Status.PASS
+    # The reports never carry the markers or a reflected value.
+    for text in (render_json(report), render_markdown(report), render_html(report)):
+        assert "etc/passwd" not in text
+        assert "ORA-00933" not in text

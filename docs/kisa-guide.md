@@ -4,23 +4,24 @@ English | [한국어](kisa-guide.ko.md)
 
 KISA's "Detailed guide to technical vulnerability analysis and assessment for critical information infrastructure" (2026) has 47 web items: 26 for the web service and 21 for the web application. webposture covers these 47 items in three ways. This document states, for each item, which way is used and what is checked, and what is not checked.
 
-## Three ways
+## Four ways
 
 | Way | Command | Items | Who judges |
 | --- | --- | --- | --- |
 | Outside check | `webposture scan --exposure` | 13 | webposture, from the responses of the site. |
+| Active check | `webposture scan --active` | up to 5 | webposture, by sending a benign marker to a domain whose ownership was verified and looking for a signal in the answer. Off by default. SF (SSRF) is left as "could not check". |
 | Server-side inspection | `webposture inspect` | 19 | webposture, from the configuration files, file modes and process accounts of the server. What turns on the operator's judgment is left as "needs review". |
-| Assessor's record | `webposture assess init` | 15 | The assessor checks the item and records the outcome and the grounds in the assessment worksheet. webposture prints the record in the report. The worksheet also takes the assessor's conclusion on the server-side items left as "needs review". |
+| Assessor's record | `webposture assess init` | 10 | The assessor checks the item and records the outcome and the grounds in the assessment worksheet. webposture prints the record in the report. The worksheet also takes the assessor's conclusion on the server-side items left as "needs review". |
 
-The results of the three ways appear together under "Results by KISA guide item" in the HTML report, with a table of the verdicts over the 47 items.
+The results of the four ways appear together under "Results by KISA guide item" in the HTML report, with a table of the verdicts over the 47 items.
 
-webposture does not run active tests that send crafted input, such as SQL injection or XSS payloads. The 15 web application items that need such tests are carried out by an authorised tester, and the outcome is recorded in the assessment worksheet.
+The active check sends crafted input that is kept benign: a single quote, an inert marker, a parent-path sequence or a harmless expression, by GET, into the inputs the home page exposes, and looks for a signal in the answer. It runs only when asked for (`--active`) and only against a domain whose ownership was verified; it sends no destructive or state-changing request, makes no login attempt and stores no response body. Of the 15 web application items that need an active test, five (SI, XS, FD, SF, CI) are covered this way, within the limits the check states, and the other 10 need a logged-in account and an authorised tester, whose outcome is recorded in the assessment worksheet.
 
 ## Order of work
 
 ```bash
-# 1. Outside check: run against a domain whose ownership is verified.
-webposture scan www.example.com --exposure --format json -o result.json
+# 1. Outside check (add --active to also run the active checks against the verified domain).
+webposture scan www.example.com --exposure --active --format json -o result.json
 
 # 2. Server-side inspection: log in to the web server and run it there.
 sudo webposture inspect -o inspection.json
@@ -135,15 +136,15 @@ items:
 
 ### Items covered by the assessor's record only
 
-Of the guide's web application items, the following 15 need tests that send crafted input or are carried out with a logged-in account. All of them have importance High.
+Of the guide's web application items, the following 15 need tests that send crafted input or are carried out with a logged-in account. All of them have importance High. Five (CI, SI, XS, SF, FD) are judged by `webposture scan --active` against a verified domain (SF stays "could not check"); when that check is run, they drop from the worksheet. The other 10 need a logged-in account and are recorded by the assessor.
 
 | Code | Item | Confirmed by |
 | --- | --- | --- |
-| CI | Code injection | Active test (manipulated input) |
-| SI | SQL injection | Active test (manipulated input) |
-| XS | Cross-site scripting | Active test (manipulated input) |
-| SF | Server-side request forgery (SSRF) | Active test (manipulated input) |
-| FD | File download | Active test (manipulated input) |
+| CI | Code injection | Active test (manipulated input); `scan --active` |
+| SI | SQL injection | Active test (manipulated input); `scan --active` |
+| XS | Cross-site scripting | Active test (manipulated input); `scan --active` |
+| SF | Server-side request forgery (SSRF) | Active test (manipulated input); `scan --active` |
+| FD | File download | Active test (manipulated input); `scan --active` |
 | CF | Cross-site request forgery (CSRF) | Active test (needs an account) |
 | BF | Weak password policy | Active test (needs an account) |
 | IA | Insufficient authentication | Active test (needs an account) |
@@ -160,7 +161,7 @@ Of the guide's web application items, the following 15 need tests that send craf
 `webposture report result.json --inspection inspection.json --assessment assessment.yaml` adds the following to "Results by KISA guide item" in the HTML report. Each option can be given alone, and both are for the HTML format only.
 
 - A table of the items judged by the server-side inspection and the assessor. For each item: the criterion, the grounds (the result for each server with the settings it rests on, and the grounds the assessor recorded) and the result. An item the inspection could not check is shown in this table and also stays in the list of items the report does not cover.
-- The verdicts over the 47 web items of the guide: the number of pass, fail, needs review, could not check and not applicable for each way of judging (outside check, server-side inspection, assessor's record, no verdict).
+- The verdicts over the 47 web items of the guide: the number of pass, fail, needs review, could not check and not applicable for each way of judging (outside check, active check, server-side inspection, assessor's record, no verdict).
 - The name of the server the inspection ran on and when, and the assessor and the date.
 
 Where results overlap, they are handled as follows.
@@ -175,6 +176,7 @@ Where results overlap, they are handled as follows.
 - The default configuration of the Ubuntu packages (`/etc/nginx`, `/etc/apache2`) was read without an error. The layout of the RHEL family (`/etc/httpd`) and of a source installation was checked with test configurations only.
 - The verdicts for Tomcat are covered by unit tests on test configurations. The default configuration files of the Tomcat 10.1 source repository (`conf/server.xml`, `conf/web.xml`, `conf/tomcat-users.xml`, `conf/context.xml`) were run through the inspection by hand; that run is not part of the test suite. Nothing was confirmed on a running Tomcat.
 - That the default of Apache's `LimitRequestBody` changed from 0 to 1 GiB in 2.4.54 was confirmed in Red Hat's article and in the fix itself (CVE-2022-29404); the default was not measured on a running server.
+- The active checks (`scan --active`) are covered by unit tests with an in-memory transport: that only the inputs the home page exposes are tested, that requests go only to the verified host with GET and no stored body, that a database error, a reflection, a path traversal and a computed expression are judged a fail, that a reflected secret is not stored, and that a 429 stop is not read as a pass. They have not yet been run against a service in operation.
 - It has not yet been run on the server of a service in operation.
 
 ## References

@@ -22,7 +22,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from webposture.i18n import LANGUAGES, tr, use_language
-from webposture.models import Report
+from webposture.models import Report, Status
 from webposture.serverside.model import Inspection, ItemStatus, item_status_label
 from webposture.serverside.run import item_statuses
 
@@ -99,7 +99,13 @@ def worksheet_codes(report: Report | None) -> list[str]:
     codes = _web_codes(data)
     if report is None:
         return [code for code in codes if data["details"].get(code, {}).get("method") != "outside"]
-    judged = {code for finding in report.findings for code in finding.kisa_web}
+    # An item judged "could not check" is not judged: it stays on the worksheet.
+    judged = {
+        code
+        for finding in report.findings
+        if finding.status is not Status.UNKNOWN
+        for code in finding.kisa_web
+    }
     return [code for code in codes if code not in judged]
 
 

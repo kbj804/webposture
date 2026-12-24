@@ -32,8 +32,10 @@ from webposture.checks import load_checks
 from webposture.i18n import Language, get_language, localize, tr
 from webposture.models import Finding, Report, Severity, Status, severity_label, status_label
 from webposture.report.render import (
+    ACTIVE_CHECK_IDS,
     Fix,
     _names,
+    active_ran,
     dns_ran,
     exposure_ran,
     fail_breakdown,
@@ -334,6 +336,24 @@ def exposure_only_codes(report: Report) -> list[str]:
         code
         for check_id, spec in load_checks().items()
         if check_id.startswith("EXP-")
+        for code in spec.kisa_web
+    }
+    return [code for code in _guide_order() if code in wanted - touched]
+
+
+def active_only_codes(report: Report) -> list[str]:
+    """Guide items the report leaves out only because the active checks were not run."""
+    if active_ran(report):
+        return []
+    touched = {
+        code
+        for finding in report.findings
+        for code in (*finding.kisa_web, *finding.kisa_web_related)
+    }
+    wanted = {
+        code
+        for check_id, spec in load_checks().items()
+        if check_id in ACTIVE_CHECK_IDS
         for code in spec.kisa_web
     }
     return [code for code in _guide_order() if code in wanted - touched]
@@ -1019,6 +1039,7 @@ def render_html(
         "dns_ran": dns_ran(report),
         "families": check_families(report),
         "exposure_only_codes": exposure_only_codes(report),
+        "active_only_codes": active_only_codes(report),
         "sections": sections,
         "number": {anchor: index for index, (anchor, _) in enumerate(sections, start=1)},
         "title_of": dict(sections),

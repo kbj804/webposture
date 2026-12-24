@@ -236,6 +236,9 @@
 {% if exposure_only_codes %}
 <p>{{ tr("다만 %s 항목은 노출 점검을 요청하여 실행하면(scan --exposure) 정해진 경로와 요청의 범위에서 확인합니다. 이 점검에서는 노출 점검을 실행하지 않았습니다.", "The items %s are an exception: when the exposure checks are asked for (scan --exposure), they are checked within a fixed list of paths and requests. The exposure checks were not run in this scan.") | format(exposure_only_codes | join(", ")) }}</p>
 {% endif %}
+{% if active_only_codes %}
+<p>{{ tr("또한 %s 항목은 능동 점검을 요청하여 실행하면(scan --active) 인증한 호스트에 무해한 표시값을 보내 확인합니다. 이 점검에서는 능동 점검을 실행하지 않았습니다. 능동 점검은 소유를 인증한 도메인에만 실행하며 파괴적인 요청은 보내지 않습니다.", "The items %s are also an exception: when the active checks are asked for (scan --active), they are checked by sending a benign marker to the verified host. The active checks were not run in this scan. The active checks run only against a domain whose ownership was verified, and send no destructive request.") | format(active_only_codes | join(", ")) }}</p>
+{% endif %}
 {% for area in kisa_coverage %}
 <h4>{{ tr("%(chapter)d장 %(name)s: %(total)d개 항목 가운데 %(left)d개를 다루지 않음", "Chapter %(chapter)d, %(name)s: %(left)d of %(total)d items not covered") | format(chapter=area.chapter, name=area.name, total=area.total, left=area.uncovered | length) }}</h4>
 {% if area.uncovered %}

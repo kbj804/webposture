@@ -224,6 +224,14 @@ def exposure_ran(report: Report) -> bool:
     return any(finding.id.startswith("EXP-") for finding in report.findings)
 
 
+ACTIVE_CHECK_IDS = frozenset({"SI", "XS", "FD", "SF", "CI"})
+
+
+def active_ran(report: Report) -> bool:
+    """True when the report holds verdicts of the active checks (``scan --active``)."""
+    return any(finding.id in ACTIVE_CHECK_IDS for finding in report.findings)
+
+
 def last_exposure_check(report: Report) -> str:
     """The highest exposure check in the report: ``EXP-04`` in a result of 0.4.0."""
     return max(

@@ -12,6 +12,7 @@ PAIRED = [
     "SECURITY",
     "docs/architecture",
     "docs/checks/README",
+    "docs/checks/active",
     "docs/checks/cookies",
     "docs/checks/dns",
     "docs/checks/exposure",

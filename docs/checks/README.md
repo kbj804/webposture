@@ -2,7 +2,7 @@ English | [한국어](README.ko.md)
 
 # Check guide
 
-This guide explains the 34 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
+This guide explains the 39 checks of webposture so that readers without specialist security knowledge can follow them. For each check it sets out what the setting is, why it is needed, what can happen if it is left as it is, and what to confirm before fixing it. It is material for writing up scan results as a report and for explaining to decision-makers why a fix is needed.
 
 Server configuration examples for the fixes are not part of this guide. They are provided by the scan report and by the `webposture explain <check ID>` command.
 
@@ -16,6 +16,7 @@ Server configuration examples for the fixes are not part of this guide. They are
 | [Post-quantum](pqc.md) | PQC-01, PQC-02 | Key exchange prepared for quantum computers |
 | [DNS](dns.md) | DNS-01 to DNS-04 | Naming the certification authorities that may issue certificates (CAA), signing DNS answers (DNSSEC) and restricting zone transfers. DNS-01 to DNS-03 are looked up in the public DNS and send no request to the server. DNS-04 runs only when asked for and sends a request to the name servers of the domain |
 | [Exposure](exposure.md) | EXP-01 to EXP-08 | Files and pages that should not be visible from outside, error pages that show details of the server, and WebDAV and the TRACE method. Run only when asked for |
+| [Active](active.md) | SI, XS, FD, SF, CI | Input-handling flaws judged by sending a benign marker: SQL injection, cross-site scripting, file download, server-side request forgery and code injection. Run only when asked for, against a verified host |
 
 ## How each check is explained
 
@@ -47,7 +48,7 @@ Every check is explained in the same order. The order follows the layout the KIS
 | Fail | The pass criterion is not met |
 | Could not check | No basis for a judgment was obtained, because the server did not answer, for example. It is not treated as a failure |
 | Not applicable | There is nothing to check, for example when the first page sets no cookie, or when the domain is not signed with DNSSEC and so has no signing algorithm to look at |
-| Not run | The check was not run. The exposure checks (EXP-01 to EXP-08) and the zone transfer check (DNS-04) run only when asked for, and the report of a scan that did not ask for them lists them as not run. It does not mean pass |
+| Not run | The check was not run. The exposure checks (EXP-01 to EXP-08) and the zone transfer check (DNS-04) run only when asked for (`--exposure`), and the active checks (SI, XS, FD, SF, CI) run only with `--active`; the report of a scan that did not ask for them lists them as not run. It does not mean pass |
 
 Severity (high, medium, low) is a value set by webposture. It can differ from the importance the KISA guide gives its items. The mapping between checks and KISA and ISMS-P items is webposture's interpretation, and an item marked "related" means that the check does not test that item's criterion directly but looks at a setting that reduces the same risk.
 
@@ -110,6 +111,11 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 | [EXP-06](exposure.md#exp-06-information-in-error-pages) | Information in error pages | Medium | Shows no server version, file path or stack trace on the error page |
 | [EXP-07](exposure.md#exp-07-webdav-enabled) | WebDAV enabled | Medium | Does not announce WebDAV, which lets files on the server be changed over HTTP |
 | [EXP-08](exposure.md#exp-08-unneeded-http-methods) | Unneeded HTTP methods | Low | Does not send a TRACE request back |
+| [SI](active.md#si-sql-injection) | SQL injection | High | A single quote does not make the database return an error |
+| [XS](active.md#xs-cross-site-scripting) | Cross-site scripting | High | A value sent does not come back in the page unencoded |
+| [FD](active.md#fd-file-download) | File download | High | A file outside the web root cannot be downloaded with a traversal sequence |
+| [SF](active.md#sf-server-side-request-forgery-ssrf) | Server-side request forgery (SSRF) | High | User input does not make the server send a request to another address |
+| [CI](active.md#ci-code-injection) | Code injection | High | An expression sent does not come back computed by the server |
 
 ## Basis and limits
 

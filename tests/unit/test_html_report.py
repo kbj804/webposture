@@ -257,11 +257,14 @@ def test_guide_data_is_complete() -> None:
         if code in codes:
             assert detail["method"] in data["methods"], code
             assert detail["how"], code
-    # A check judges an item from outside exactly when the item is sorted as "outside".
+    # A check judges an item either from outside or by an active test. Those are exactly the
+    # items sorted as "outside" or "active"; the two methods are kept apart below.
     judged = {code for spec in load_checks().values() for code in spec.kisa_web}
     outside = {code for code in codes if data["details"][code]["method"] == "outside"}
-    assert outside == judged & set(codes)
+    active = {code for code in codes if data["details"][code]["method"] == "active"}
+    assert outside | active == judged & set(codes)
     assert len(outside) == 13
+    assert len(active) == 5
     sorted_as = [data["details"][code]["method"] for code in codes]
     assert {name: sorted_as.count(name) for name in data["methods"]} == {
         "outside": 13,

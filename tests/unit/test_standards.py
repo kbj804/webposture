@@ -7,6 +7,7 @@ from webposture.checks import get_check, load_checks
 from webposture.probes.tls_hello import HYBRID_GROUPS
 from webposture.report.remediation import load_remediations
 from webposture.scan import (
+    ACTIVE_CHECKS,
     DNS_CHECKS,
     EXPOSURE_CHECKS,
     HTTP_CHECKS,
@@ -20,11 +21,11 @@ def _data(name: str) -> dict:  # type: ignore[type-arg]
     return yaml.safe_load(resources.files("webposture.standards").joinpath(name).read_text("utf-8"))
 
 
-def test_there_are_34_checks_in_six_families() -> None:
+def test_there_are_39_checks_in_seven_families() -> None:
     checks = load_checks()
-    assert len(checks) == 34
-    families = [check_id.split("-")[0] for check_id in checks]
-    assert {family: families.count(family) for family in set(families)} == {
+    assert len(checks) == 39
+    prefixed = [check_id.split("-")[0] for check_id in checks if "-" in check_id]
+    assert {family: prefixed.count(family) for family in set(prefixed)} == {
         "TLS": 9,
         "HDR": 8,
         "CKY": 3,
@@ -32,6 +33,9 @@ def test_there_are_34_checks_in_six_families() -> None:
         "DNS": 4,
         "EXP": 8,
     }
+    # The active checks are the KISA web-application items, named by their two-letter code.
+    active = [check_id for check_id in checks if "-" not in check_id]
+    assert sorted(active) == ["CI", "FD", "SF", "SI", "XS"]
 
 
 def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
@@ -42,13 +46,17 @@ def test_every_check_is_run_by_exactly_one_part_of_the_scan() -> None:
         *DNS_CHECKS,
         ZONE_TRANSFER_CHECK,
         *EXPOSURE_CHECKS,
+        *ACTIVE_CHECKS,
     ]
     assert sorted(run_by) == sorted(load_checks())
-    # The exposure checks are the ones a scan only runs when asked, and they come last.
+    # The active checks are the ones a scan only runs with --active, and they come last.
+    assert len(ACTIVE_CHECKS) == 5
+    assert list(load_checks())[-5:] == list(ACTIVE_CHECKS)
+    # Before them come the exposure checks, asked for with --exposure.
     assert len(EXPOSURE_CHECKS) == 8
-    assert list(load_checks())[-8:] == list(EXPOSURE_CHECKS)
-    # Before them comes the zone transfer check, which is asked for with the same option.
-    assert list(load_checks())[-12:-8] == [*DNS_CHECKS, ZONE_TRANSFER_CHECK]
+    assert list(load_checks())[-13:-5] == list(EXPOSURE_CHECKS)
+    # Before those comes the zone transfer check, asked for with the same option.
+    assert list(load_checks())[-17:-13] == [*DNS_CHECKS, ZONE_TRANSFER_CHECK]
     # "TLS enabled" rests on the HTTP probe and both TLS probes, so it has a place of its own.
     assert TLS_ENABLED_CHECK == "TLS-09"
 

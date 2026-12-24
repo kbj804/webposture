@@ -728,3 +728,18 @@ items:
           return 405;
       }
     note_en: "Choose the list of allowed methods to fit the site. The list in the nginx example has no OPTIONS, so a site that takes requests from other origins (CORS preflight requests) has to add OPTIONS to it. If a REST API uses PUT, DELETE or PATCH, keep those methods and check that authentication and authorization apply to its paths. The KISA guide notes that PUT and DELETE are not vulnerable methods in themselves. WebDAV, which creates and deletes files, is turned off as the fix for EXP-07 describes."
+  code_injection:
+    action: 입력값을 코드나 명령, 템플릿 식으로 평가하지 마십시오. eval이나 셸 실행 대신 정해진 기능을 호출하고, 템플릿 엔진에는 자동 이스케이프를 켜고 사용자 입력을 식으로 넣지 마십시오. 받은 값은 허용 목록으로 검증하십시오.
+    action_en: "Do not evaluate input as code, a command or a template expression. Call fixed functions instead of eval or a shell, turn on auto-escaping in the template engine, and never place user input where it is parsed as an expression. Validate input against an allowlist."
+  sql_injection:
+    action: 모든 질의에 바인드 변수(파라미터 바인딩)를 쓰고 입력값을 질의 문자열에 이어 붙이지 마십시오. ORM이나 준비된 구문을 쓰고, 꼭 필요한 경우에만 식별자를 허용 목록으로 검증하십시오.
+    action_en: "Use bind variables (parameter binding) for every query and never concatenate input into the query string. Use an ORM or prepared statements, and where an identifier must be dynamic, validate it against an allowlist."
+  cross_site_scripting:
+    action: 출력하는 위치(HTML 본문, 속성, 자바스크립트, URL)에 맞게 사용자 입력을 이스케이프하십시오. 프레임워크의 자동 이스케이프를 켜고, 꼭 필요한 HTML은 검증된 새니타이저로 거르고, Content-Security-Policy로 완화하십시오.
+    action_en: "Escape user input for the context it is written into (HTML body, attribute, JavaScript, URL). Turn on the framework's auto-escaping, pass any HTML that must be allowed through a vetted sanitizer, and add a Content-Security-Policy as a mitigation."
+  server_side_request:
+    action: 서버가 사용자 입력으로 외부 주소를 가져오지 않게 하십시오. 꼭 필요하면 대상 호스트를 허용 목록으로 제한하고, 사설 대역과 클라우드 메타데이터 주소(169.254.169.254 등)로의 요청을 막고, 리디렉션을 따라가지 않게 하십시오.
+    action_en: "Stop the server from fetching an address from user input. Where it is needed, limit the target host with an allowlist, block requests to private ranges and the cloud metadata address (169.254.169.254 and the like), and do not follow redirects."
+  file_download:
+    action: 내려받을 파일을 경로가 아니라 식별자로 고르게 하고, 경로를 받는다면 정규화한 뒤 지정한 디렉터리 안에 있는지 확인하십시오. 상위 경로 표기(../)와 절대 경로를 막고, 다운로드 디렉터리의 권한을 최소로 두십시오.
+    action_en: "Pick the file to download by an identifier, not a path; if a path is taken, normalize it and confirm it stays inside the intended directory. Reject parent-directory sequences (../) and absolute paths, and keep the download directory's permissions minimal."

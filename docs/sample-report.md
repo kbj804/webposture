@@ -20,7 +20,7 @@ English | [한국어](sample-report.ko.md)
 | Pass | 10 |
 | Could not check | 0 |
 | Not applicable | 2 |
-| Not run | 9 |
+| Not run | 14 |
 
 - Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection.
 
@@ -78,6 +78,11 @@ The checks below were not decided. This does not mean they passed.
 | EXP-06 | Information in error pages | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
 | EXP-07 | WebDAV enabled | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
 | EXP-08 | Unneeded HTTP methods | This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods. |
+| SI | SQL injection | This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request. |
+| XS | Cross-site scripting | This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request. |
+| FD | File download | This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request. |
+| SF | Server-side request forgery (SSRF) | This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request. |
+| CI | Code injection | This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request. |
 
 ## Post-quantum readiness
 

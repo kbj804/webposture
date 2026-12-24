@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 
 from webposture import __version__
 from webposture.checks import (
+    active,
     cookies,
     dns,
     exposure,
@@ -27,6 +28,7 @@ from webposture.i18n import get_language, tr
 from webposture.models import Finding, Observation, Report, SkippedCheck, Status
 from webposture.ownership.guard import VerifiedTarget
 from webposture.probes import Probe, run_probe
+from webposture.probes.active import ActiveObservation, ActiveProbe
 from webposture.probes.dns import DnsObservation, DnsProbe
 from webposture.probes.exposure import ExposureObservation, ExposureProbe
 from webposture.probes.http import HttpObservation, HttpProbe
@@ -85,6 +87,18 @@ EXPOSURE_CHECKS: dict[str, ExposureCheck] = {
 }
 """Checks that only run when the scan is asked for them (``--exposure``)."""
 
+ActiveCheck = Callable[[ActiveObservation], Finding]
+
+ACTIVE_CHECKS: dict[str, ActiveCheck] = {
+    "SI": active.check_sql_injection,
+    "XS": active.check_cross_site_scripting,
+    "FD": active.check_file_download,
+    "SF": active.check_server_side_request,
+    "CI": active.check_code_injection,
+}
+"""Checks that send a benign marker into an input. They only run with ``--active``, which
+also requires the ownership gate upstream, and never send a destructive payload."""
+
 
 _HEADER_DISPLAY = {
     "x-xss-protection": "X-XSS-Protection",
@@ -130,6 +144,9 @@ class ProbeSet:
     exposure: Probe | None = None
     """Only started when the scan is asked for the exposure checks."""
 
+    active: Probe | None = None
+    """Only started when the scan is asked for the active checks (``--active``)."""
+
 
 def default_probes() -> ProbeSet:
     """The real probes, sharing one request budget for the whole scan."""
@@ -141,6 +158,7 @@ def default_probes() -> ProbeSet:
         dns=DnsProbe(),
         zone_transfer=ZoneTransferProbe(budget=budget),
         exposure=ExposureProbe(budget=budget),
+        active=ActiveProbe(budget=budget),
     )
 
 
@@ -194,6 +212,39 @@ def evaluate_exposure(observed: ExposureObservation) -> list[Finding]:
         EXPOSURE_CHECKS[check_id](observed)
         for check_id in load_checks()
         if check_id in EXPOSURE_CHECKS
+    ]
+
+
+def evaluate_active(observed: ActiveObservation) -> list[Finding]:
+    """Run every active check, in the order of ``checks.yaml``."""
+    return [
+        ACTIVE_CHECKS[check_id](observed) for check_id in load_checks() if check_id in ACTIVE_CHECKS
+    ]
+
+
+def active_not_run(asked: bool) -> list[SkippedCheck]:
+    """The active checks as "not run", so their absence is not read as a pass."""
+    if asked:
+        reason = tr(
+            "이 실행에서는 능동 점검을 수행하지 않았습니다(시험할 입력을 찾지 못했거나 "
+            "실행이 중단됨).",
+            "This run performed no active check (no input to test was found, or it stopped).",
+        )
+    else:
+        reason = tr(
+            "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 "
+            "사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 "
+            "도메인에만 보내며, 파괴적인 요청은 보내지 않습니다.",
+            "This check runs only when it is asked for. With `--active`, `webposture scan` "
+            "puts a harmless marker into the inputs the site exposes to see how they are "
+            "handled. It is sent only to the verified host, and never as a destructive "
+            "request.",
+        )
+    checks = load_checks()
+    return [
+        SkippedCheck(id=check_id, title=checks[check_id].title, reason=reason)
+        for check_id in checks
+        if check_id in ACTIVE_CHECKS
     ]
 
 
@@ -351,6 +402,7 @@ def run_scan(
     now: datetime | None = None,
     on_probe: Callable[[str], None] | None = None,
     exposure_checks: bool = False,
+    active_checks: bool = False,
 ) -> Report:
     """Scan ``target`` and return the report.
 
@@ -437,6 +489,14 @@ def run_scan(
         requests.extend(exposed.requests)
     else:
         skipped.extend(exposure_not_run())
+    if active_checks and probe_set.active is not None:
+        active_result = observe(probe_set.active)
+        tried = ActiveObservation.from_observation(active_result)
+        by_id.update({finding.id: finding for finding in evaluate_active(tried)})
+        results.append(active_result)
+        requests.extend(tried.requests)
+    else:
+        skipped.extend(active_not_run(active_checks))
     findings = [by_id[check_id] for check_id in load_checks() if check_id in by_id]
 
     inputs = pqc_inputs(hello, cert, by_id["TLS-06"])

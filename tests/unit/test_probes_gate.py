@@ -65,6 +65,7 @@ def test_every_probe_takes_a_verified_target() -> None:
         "dns",
         "zone_transfer",
         "exposure",
+        "active",
     }
     for cls in probe_classes:
         hints = inspect.get_annotations(cls.run, eval_str=True)

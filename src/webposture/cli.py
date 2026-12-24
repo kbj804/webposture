@@ -627,6 +627,27 @@ def scan(
             ),
         ),
     ] = False,
+    active: Annotated[
+        bool,
+        typer.Option(
+            "--active",
+            help=tr(
+                "능동 점검(SI, XS, FD, SF, CI)을 함께 실행합니다. 인증한 도메인의 홈 페이지가 "
+                "노출하는 입력(쿼리 파라미터, 폼 필드)에 무해한 표시값을 넣어 처리 방식을 "
+                "확인합니다. SQL 인젝션은 작은따옴표, 크로스사이트 스크립트는 임의의 표시값, "
+                "파일 다운로드는 상위 경로 표기를 보냅니다. 파괴적인 구문이나 명령, 내부 주소로 "
+                "가는 요청은 보내지 않으며, 응답에서 징후만 읽고 그 내용은 저장하지 않습니다. "
+                "판정은 담당자가 확인할 징후입니다.",
+                "Also run the active checks (SI, XS, FD, SF, CI). A harmless marker is put "
+                "into the inputs (query parameters, form fields) the verified home page "
+                "exposes, to see how they are handled: a single quote for SQL injection, a "
+                "random marker for cross-site scripting, a traversal sequence for file "
+                "download. No destructive statement, command or request to an internal "
+                "address is sent; only the sign is read from the answer, and its contents "
+                "are not stored. A verdict is an indicator for the assessor to confirm.",
+            ),
+        ),
+    ] = False,
     lang: LangOption = None,
 ) -> None:
     try:
@@ -664,6 +685,7 @@ def scan(
             domain=target.domain,
             addresses=list(target.addresses),
             exposure=exposure,
+            active=active,
         )
     except audit.AuditLogError as exc:
         raise _fail(
@@ -671,7 +693,7 @@ def scan(
             ExitCode.SCAN_FAILED,
         ) from exc
     try:
-        report = run_scan(target, exposure_checks=exposure)
+        report = run_scan(target, exposure_checks=exposure, active_checks=active)
     except ScanFailedError as exc:
         raise _fail(str(exc), ExitCode.SCAN_FAILED) from exc
     try:

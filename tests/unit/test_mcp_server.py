@@ -347,6 +347,11 @@ def test_scan_returns_json_like_the_cli(verified: list[httpx.Request]) -> None:
         "EXP-06",
         "EXP-07",
         "EXP-08",
+        "SI",
+        "XS",
+        "FD",
+        "SF",
+        "CI",
     ]
     assert report["pqc_score"] == 100
     assert not HANGUL.search(text(result))

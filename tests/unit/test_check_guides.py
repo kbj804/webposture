@@ -19,6 +19,7 @@ DOCUMENTS = {
     "PQC": "pqc",
     "DNS": "dns",
     "EXP": "exposure",
+    "active": "active",
 }
 LANGUAGES = {
     "en": {
@@ -38,14 +39,17 @@ LANGUAGES = {
         "none": "없음",
     },
 }
-SECTION = re.compile(r"^## (?P<id>[A-Z]{3}-\d{2}) (?P<title>.+)$", re.MULTILINE)
-INDEX_ROW = re.compile(r"^\| \[(?P<id>[A-Z]{3}-\d{2})\]\((?P<target>[^)]+)\) \| (?P<rest>.+) \|$")
+SECTION = re.compile(r"^## (?P<id>[A-Z]{3}-\d{2}|[A-Z]{2}) (?P<title>.+)$", re.MULTILINE)
+INDEX_ROW = re.compile(
+    r"^\| \[(?P<id>[A-Z]{3}-\d{2}|[A-Z]{2})\]\((?P<target>[^)]+)\) \| (?P<rest>.+) \|$"
+)
 # The parts every explanation has, in order. The numbers of both languages must agree.
 PARTS = 6
 
 
 def _path(check_id: str, lang: str) -> Path:
-    return GUIDE / (DOCUMENTS[check_id.split("-")[0]] + LANGUAGES[lang]["suffix"])
+    prefix = check_id.split("-")[0] if "-" in check_id else "active"
+    return GUIDE / (DOCUMENTS[prefix] + LANGUAGES[lang]["suffix"])
 
 
 def _sections(path: Path) -> dict[str, tuple[str, str]]:

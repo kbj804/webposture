@@ -58,7 +58,7 @@ from webposture.probes.http import HttpProbe, read_prefix
 from webposture.probes.limits import RequestBudget
 from webposture.report.html import render_html
 from webposture.report.render import render_json, render_markdown
-from webposture.scan import EXPOSURE_CHECKS, ProbeSet, evaluate_exposure, run_scan
+from webposture.scan import ACTIVE_CHECKS, EXPOSURE_CHECKS, ProbeSet, evaluate_exposure, run_scan
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -1298,16 +1298,13 @@ def test_a_scan_without_the_option_sends_nothing_beyond_the_first_page(
     # The zone transfer check (DNS-04) is asked for with the same option.
     assert [item.id for item in report.skipped] == [
         "DNS-04",
-        "EXP-01",
-        "EXP-02",
-        "EXP-03",
-        "EXP-04",
-        "EXP-05",
-        "EXP-06",
-        "EXP-07",
-        "EXP-08",
+        *EXPOSURE_CHECKS,
+        *ACTIVE_CHECKS,
     ]
-    assert all("--exposure" in item.reason for item in report.skipped)
+    assert all(
+        ("--exposure" if item.id not in ACTIVE_CHECKS else "--active") in item.reason
+        for item in report.skipped
+    )
     checks_by_id = load_checks()
     assert [item.title for item in report.skipped] == [
         checks_by_id[item.id].title for item in report.skipped
@@ -1329,8 +1326,10 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
         "zone_transfer",
         "exposure",
     ]
-    assert [finding.id for finding in report.findings] == list(load_checks())
-    assert report.skipped == []
+    assert [finding.id for finding in report.findings] == [
+        check_id for check_id in load_checks() if check_id not in ACTIVE_CHECKS
+    ]
+    assert [item.id for item in report.skipped] == list(ACTIVE_CHECKS)
     by_id = {finding.id: finding for finding in report.findings}
     assert by_id["EXP-01"].status is Status.FAIL
     assert by_id["EXP-01"].kisa_web == ["WEB-04", "DI"]
@@ -1347,7 +1346,10 @@ def test_a_scan_with_the_option_runs_the_exposure_checks_last(store: DomainStore
     assert "autoindex off;" in markdown
     assert "EXP-01부터 EXP-04는 첫 페이지 밖의 정해진 경로만 확인합니다" in markdown
     assert "OPTIONS 요청 2개와 TRACE 요청 1개" in markdown
-    assert "미점검" not in markdown
+    # The exposure checks ran, so only the active checks are listed as not run.
+    not_run = markdown.split("### 미점검 항목")[1]
+    assert "| EXP-0" not in not_run
+    assert "| SI |" in not_run and "| CI |" in not_run
     page = render_html(report)
     assert "양자내성, DNS, 노출" in page
     assert "디렉터리 인덱싱" in page
@@ -1361,9 +1363,12 @@ def test_the_html_report_says_which_guide_items_the_option_would_add(store: Doma
         "WEB-04, WEB-07, WEB-18, WEB-22, DI, EP, AE, WM 항목은 노출 점검을 요청하여 실행하면"
         in page
     )
-    assert "미점검 9개" in page
+    assert "CI, SI, SF, FD 항목은 능동 점검을 요청하여 실행하면" in page
+    assert "미점검 14개" in page
     with_checks, _ = scan(store, site(), exposure=True)
+    # The exposure note is gone; the active note stays, since the active checks still did not run.
     assert "노출 점검을 요청하여 실행하면" not in render_html(with_checks)
+    assert "능동 점검을 요청하여 실행하면" in render_html(with_checks)
 
 
 def test_a_probe_set_without_the_probe_lists_the_checks_as_not_run(store: DomainStore) -> None:
@@ -1376,7 +1381,7 @@ def test_a_probe_set_without_the_probe_lists_the_checks_as_not_run(store: Domain
         dns=StaticProbe("dns", good_dns()),
     )
     report = run_scan(verified_target(store), probes=probes, exposure_checks=True)
-    assert [item.id for item in report.skipped] == ["DNS-04", *EXPOSURE_CHECKS]
+    assert [item.id for item in report.skipped] == ["DNS-04", *EXPOSURE_CHECKS, *ACTIVE_CHECKS]
 
 
 def test_the_reports_name_only_the_requests_that_were_sent(store: DomainStore) -> None:
@@ -1485,7 +1490,11 @@ def test_the_scan_command_leaves_the_exposure_checks_out_by_default(
     result, recorder = run_command(store, monkeypatch)
 
     assert set(recorder.paths) == {"/"}
-    assert [item["id"] for item in result["skipped"]] == ["DNS-04", *EXPOSURE_CHECKS]  # type: ignore[union-attr]
+    assert [item["id"] for item in result["skipped"]] == [  # type: ignore[union-attr]
+        "DNS-04",
+        *EXPOSURE_CHECKS,
+        *ACTIVE_CHECKS,
+    ]
     assert [entry["exposure"] for entry in scan_log()] == [False]
 
 
@@ -1495,7 +1504,7 @@ def test_the_scan_command_runs_the_exposure_checks_with_the_option(
     result, recorder = run_command(store, monkeypatch, "--exposure")
 
     assert "/.env" in recorder.paths
-    assert result["skipped"] == []
+    assert [item["id"] for item in result["skipped"]] == list(ACTIVE_CHECKS)  # type: ignore[union-attr]
     statuses = {item["id"]: item["status"] for item in result["findings"]}  # type: ignore[union-attr]
     assert statuses["EXP-02"] == "fail" and statuses["EXP-01"] == "pass"
     assert "hunter2" not in json.dumps(result)

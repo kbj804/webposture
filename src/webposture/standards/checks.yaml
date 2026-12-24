@@ -390,3 +390,51 @@ checks:
     kisa_web: [WM]
     isms_p: ["2.10.3"]
     remediation: http_methods
+  # 능동 점검(--active): 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 본다.
+  # 인증한 도메인에만 보내고 파괴적인 요청은 보내지 않으며, 판정은 확인이 필요한 징후다.
+  - id: SI
+    title: SQL 인젝션
+    title_en: "SQL injection"
+    pass_criteria: 작은따옴표를 넣어도 데이터베이스 오류가 응답에 나타나지 않습니다.
+    pass_criteria_en: "A single quote does not make a database error appear in the answer."
+    severity: high
+    kisa_web: [SI]
+    isms_p: ["2.10.3", "2.11.2"]
+    remediation: sql_injection
+  - id: XS
+    title: 크로스사이트 스크립트
+    title_en: "Cross-site scripting"
+    pass_criteria: 넣은 값이 인코딩 없이 그대로 응답에 다시 나타나지 않습니다.
+    pass_criteria_en: "The value sent does not come back in the answer unencoded."
+    severity: high
+    kisa_web: [XS]
+    isms_p: ["2.10.3", "2.11.2"]
+    kisa_web_related: [CC, CF]
+    remediation: cross_site_scripting
+  - id: FD
+    title: 파일 다운로드
+    title_en: "File download"
+    pass_criteria: 상위 경로 표기로 웹 루트 밖의 파일을 내려받을 수 없습니다.
+    pass_criteria_en: "A file outside the web root cannot be downloaded with a traversal sequence."
+    severity: high
+    kisa_web: [FD]
+    isms_p: ["2.10.3", "2.11.2"]
+    remediation: file_download
+  - id: SF
+    title: 서버사이드 요청 위조(SSRF)
+    title_en: "Server-side request forgery (SSRF)"
+    pass_criteria: 사용자 입력으로 서버가 다른 주소로 요청을 보내지 않습니다.
+    pass_criteria_en: "User input does not make the server send a request to another address."
+    severity: high
+    kisa_web: [SF]
+    isms_p: ["2.10.3", "2.11.2"]
+    remediation: server_side_request
+  - id: CI
+    title: 코드 인젝션
+    title_en: "Code injection"
+    pass_criteria: 넣은 식이 서버에서 계산되어 응답에 나타나지 않습니다.
+    pass_criteria_en: "An expression sent does not come back computed by the server."
+    severity: high
+    kisa_web: [CI]
+    isms_p: ["2.10.3", "2.11.2"]
+    remediation: code_injection
