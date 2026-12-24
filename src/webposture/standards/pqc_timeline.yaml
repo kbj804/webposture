@@ -4,7 +4,7 @@
 # basis는 이 줄을 무엇으로 확인했는지다. "원문"은 발표한 기관의 문서를 직접 읽었다는 뜻이고,
 # "보도"는 그 발표를 다룬 기사로만 확인했다는 뜻이다.
 # _en이 붙은 키는 영어 리포트에 쓰는 같은 내용이다. 문서 이름의 영어 표기는 webposture가 옮긴 것이다.
-as_of: 2026-12-23
+as_of: 2026-12-24
 milestones:
   - source: 국정원·과기정통부 범국가 양자내성암호 전환 마스터플랜
     source_en: "National Intelligence Service and Ministry of Science and ICT, national master plan for the transition to post-quantum cryptography"
@@ -46,5 +46,12 @@ milestones:
     published: "2026-12-03"
     summary: Chrome은 2027년 3월 15일부터 공인 인증서 체인에서 ECDSA P-256 키의 CA 인증서를 신뢰하지 않을 계획. 인증서의 양자내성 전환은 Merkle Tree Certificates(MTC)로 진행할 예정
     summary_en: "Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC)"
+    basis: 원문
+    basis_en: original
+  - source: Microsoft Trusted Root Program 공지 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates'
+    source_en: "Microsoft Trusted Root Program, announcement 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates'"
+    published: "2026-12-04"
+    summary: Microsoft는 ECDSA P-256 키의 루트 인증서의 신뢰를 Windows에서 2027년 2월 23일에, Microsoft Edge에서 2027년 3월 15일에 제거할 계획
+    summary_en: "Microsoft plans to remove trust in root certificates with ECDSA P-256 keys on Windows on February 23, 2027, and in Microsoft Edge on March 15, 2027"
     basis: 원문
     basis_en: original

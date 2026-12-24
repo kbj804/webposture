@@ -55,7 +55,7 @@ PQC-01 and PQC-02 cover key exchange, and the digital signatures of certificates
 - Chrome has stated that completing the post-quantum transition of the web requires post-quantum authentication through Merkle Tree Certificates (MTC). It has announced that it will support MTC and is working with certificate authorities to make them available early in 2027.
 - Google Trust Services has announced that it plans to offer an MTC test endpoint in January 2027. MTC is a way to apply post-quantum signatures such as ML-DSA to TLS certificates while reducing the size of the signatures carried in the handshake.
 - Mozilla has given the first quarter of 2027 as its target for MTC support in Firefox.
-- Ahead of that, Chrome and Firefox plan to stop trusting CA certificates with ECDSA P-256 keys from 15 March 2027. [TLS-08](tls.md#tls-08-ca-keys-in-the-certificate-chain) checks whether a site is affected. P-384 and RSA, the keys recommended in their place, are not post-quantum algorithms, so the verdict of TLS-08 is not part of the post-quantum readiness score.
+- Ahead of that, Chrome and Firefox plan to stop trusting CA certificates with ECDSA P-256 keys from 15 March 2027 and Microsoft Edge by the same date, and Microsoft plans to remove trust in root certificates with such keys on Windows earlier, on 23 February 2027. [TLS-08](tls.md#tls-08-ca-keys-in-the-certificate-chain) checks whether a site is affected. P-384 and RSA, the keys recommended in their place, are not post-quantum algorithms, so the verdict of TLS-08 is not part of the post-quantum readiness score.
 
 These are plans as announced, and the dates can change. The current version does not check MTC or certificates with post-quantum signatures.
 

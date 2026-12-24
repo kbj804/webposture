@@ -4,6 +4,26 @@
 
 Notable changes to this project. Each release has an English summary below the Korean text. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, CLI options and the JSON format may change in minor versions.
 
+## [Unreleased]
+
+아직 릴리스하지 않은 변경입니다. 점검 항목의 판정 기준과 JSON 형식은 0.5.0과 같으며, TLS-08과 HDR-05의 안내 문구를 보완했습니다.
+
+### 변경
+
+- TLS-08(인증서 체인의 CA 키): 체인의 루트 인증서가 ECDSA P-256 키이면 취약 요약에 Microsoft가 Windows에 대해 공지한 날짜(2027-02-23)를 함께 기재합니다. Microsoft Trusted Root Program은 2026년 12월 4일에 ECDSA P-256 키의 루트 인증서의 신뢰를 Windows에서 2027년 2월 23일에, Microsoft Edge에서 2027년 3월 15일에 제거하겠다고 공지했습니다. 이 공지가 명시한 대상은 루트 인증서이므로, 중간 인증서만 해당하는 체인의 요약은 이전과 같습니다. 판정은 바뀌지 않습니다.
+- TLS-08의 조치 방법(`webposture explain TLS-08`)에 루트 인증서가 해당하는 경우의 기한(2027-02-23)을 추가했고, 리포트의 양자내성암호 전환 일정에 Microsoft의 공지를 추가했습니다(기준일 2026-12-24).
+- HDR-05(서버 정보 노출)의 조치 방법 참고 사항에 다음 내용을 추가했습니다. 버전을 감추어도 그 버전의 취약점은 남으므로, 노출된 버전이 제품 보안 공지의 수정 버전보다 낮으면 업데이트를 함께 검토합니다. 운영체제 배포판의 패키지는 버전 번호를 그대로 둔 채 보안 수정만 반영하는 경우가 있으므로, 배포판의 보안 공지나 패키지 변경 내역에서 수정 여부를 확인합니다.
+
+### 문서
+
+- [점검 항목 해설: TLS](https://github.com/kbj804/webposture/blob/main/docs/checks/tls.ko.md#tls-08-인증서-체인의-ca-키)의 TLS-08에 Microsoft Trusted Root Program의 공지와 Microsoft Edge 팀의 공지(2027년 3월 15일까지 ECDSA P-256 키의 CA로 이어지는 사이트 인증서의 신뢰 중단)를 추가하고, 루트 인증서가 해당하는 경우의 보고서용 문장을 추가했습니다.
+- [점검 항목 해설: 헤더](https://github.com/kbj804/webposture/blob/main/docs/checks/headers.ko.md#hdr-05-서버-정보-노출)의 HDR-05의 "조치와 영향"에 노출된 버전이 오래된 경우의 안내를 추가했습니다. 예시로 nginx 보안 공지에 기재된, 1.30.9와 1.31.11(2026년 12월 9일 배포)에서 수정된 취약점 6건을 제시합니다. 배포판이 이 6건을 수정했는지는 확인하지 않았습니다.
+- 날짜와 버전은 Microsoft, nginx의 원문에서 확인했으며, 원문의 주소는 각 해설 문서의 참고 자료에 있습니다.
+
+### English summary
+
+Not released yet. The verdict rules and the JSON format are the same as in 0.5.0; the guidance of TLS-08 and HDR-05 was extended. TLS-08: when the root certificate of the chain has an ECDSA P-256 key, the fail summary now also gives the date Microsoft announced for Windows. On 4 December 2026 the Microsoft Trusted Root Program announced that it will remove trust in ECDSA P-256 root certificates on Windows on 23 February 2027 and in Microsoft Edge on 15 March 2027. That announcement names root certificates, so the summary of a chain in which only an intermediate certificate is affected is unchanged, and no verdict changes. The fix for TLS-08 states the earlier deadline for an affected root, and the migration timeline in the reports lists the announcement (as of 2026-12-24). HDR-05: the note of the fix now says that hiding the version leaves the vulnerabilities of that version in place, that an update should be considered when the exposed version is lower than the fixed version in the product's security advisories, and that distribution packages can carry security fixes without a new version number, so the distribution's advisories or the package changelog decide. Documents: the check guide for TLS-08 describes the two Microsoft announcements (the root program's, and the Edge team's plan to stop trusting site certificates that chain to a CA with an ECDSA P-256 key by 15 March 2027) and adds report wording for an affected root; the guide for HDR-05 has a new paragraph under "Fix and impact" on an old exposed version, with the six nginx vulnerabilities fixed in 1.30.9 and 1.31.11 (released 9 December 2026) as the example. Whether distributions have fixed those six was not checked. Dates and versions were confirmed in the announcements and advisories themselves, which the references of each guide link.
+
 ## [0.5.0] - 2026-12-24
 
 KISA 가이드의 웹 관련 47개 항목(웹 서비스 26개, Web Application 21개) 가운데 외부에서 판정하는 항목을 8개에서 13개로 늘리고, 나머지 항목의 확인 방법을 HTML 리포트에 싣습니다. 점검 항목은 29개에서 34개(기본 점검 25개, 요청한 경우에만 실행하는 점검 9개)가 됩니다. 기존 29개 항목의 판정 기준과 JSON 형식(`schema_version` 0.6)은 0.4.0과 같으며, 점검 기준 버전은 0.5가 됩니다. 기본 점검의 `findings`에 TLS-09가 추가되고, `--exposure`를 지정하지 않은 결과의 `skipped`에 네 항목이 추가됩니다.

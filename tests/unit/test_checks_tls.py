@@ -248,6 +248,23 @@ def test_p256_root_fails_too() -> None:
     assert "`Example Root E1` (루트, ECDSA P-256)" in finding.summary
 
 
+def test_p256_root_summary_gives_the_earlier_windows_date() -> None:
+    """Microsoft's announcement names root certificates, so only a root brings its date."""
+    with_root = tls.check_chain_ca_keys(good_cert(chain=[P384_INTERMEDIATE, P256_ROOT]), NOW)
+    assert "Windows에서 2027-02-23에 제거할 계획" in with_root.summary
+    # The remark on the expiry still refers to the date of the browsers.
+    assert with_root.summary.index("그 날짜 이후") < with_root.summary.index("2027-02-23")
+
+    intermediate_only = tls.check_chain_ca_keys(good_cert(chain=[P256_INTERMEDIATE, RSA_ROOT]), NOW)
+    assert "2027-02-23" not in intermediate_only.summary
+    assert "Windows" not in intermediate_only.summary
+
+
+def test_p256_root_summary_in_english(english: None) -> None:
+    finding = tls.check_chain_ca_keys(good_cert(chain=[P256_INTERMEDIATE, P256_ROOT]), NOW)
+    assert "on Windows on 2027-02-23." in finding.summary
+
+
 def test_p256_ca_remark_follows_the_expiry_of_the_certificate() -> None:
     chain = [P256_INTERMEDIATE, RSA_ROOT]
     soon = good_cert(chain=chain, not_after=NOW + timedelta(days=30))

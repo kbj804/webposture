@@ -130,13 +130,15 @@ items:
     action: >-
       인증서를 발급한 인증기관(CA)이나 호스팅·CDN 사업자에게 ECDSA P-256이 아닌 CA 키의 체인으로
       발급이 전환되는 시점을 확인하고, 2027-03-15 전에 그 체인에서 발급된 인증서로 교체하십시오.
+      체인의 루트 인증서가 ECDSA P-256 키이면 2027-02-23 전에 교체하십시오.
     note: >-
       서버 설정으로는 바꿀 수 없습니다. 체인은 인증서를 발급하는 CA가 정합니다.
       자동 갱신(ACME)을 사용하면 CA가 발급 체인을 전환한 뒤에 갱신된 인증서로 이 항목을 다시 확인하십시오.
       CA에 따라서는 서버 키의 종류(RSA, ECDSA)별로 다른 중간 인증서에서 발급하므로, 키 종류를 바꾸어 발급받으면 체인이 달라질 수 있습니다.
+      2027-02-23은 Microsoft가 Windows에서 ECDSA P-256 키의 루트 인증서의 신뢰를 제거할 계획이라고 공지한 날짜입니다(2026-12-04 공지, Microsoft Edge는 2027-03-15). 이 공지가 명시한 대상은 루트 인증서입니다.
       사설 인증기관의 체인은 브라우저 업체가 공지한 조치의 대상이 아닙니다.
-    action_en: "Ask the certificate authority (CA) that issued the certificate, or the hosting or CDN provider, when issuance moves to a chain whose CA keys are not ECDSA P-256, and replace the certificate with one issued from that chain before 2027-03-15."
-    note_en: "This cannot be changed in the server configuration. The chain is decided by the CA that issues the certificate. With automatic renewal (ACME), check this item again on a certificate renewed after the CA has moved to the new chain. Some CAs issue from different intermediate certificates depending on the type of the server key (RSA or ECDSA), so asking for the other key type can change the chain. Chains of a private certificate authority are outside the action announced by the browser vendors."
+    action_en: "Ask the certificate authority (CA) that issued the certificate, or the hosting or CDN provider, when issuance moves to a chain whose CA keys are not ECDSA P-256, and replace the certificate with one issued from that chain before 2027-03-15. If the root certificate of the chain has an ECDSA P-256 key, replace it before 2027-02-23."
+    note_en: "This cannot be changed in the server configuration. The chain is decided by the CA that issues the certificate. With automatic renewal (ACME), check this item again on a certificate renewed after the CA has moved to the new chain. Some CAs issue from different intermediate certificates depending on the type of the server key (RSA or ECDSA), so asking for the other key type can change the chain. 2027-02-23 is the date on which Microsoft has announced it plans to remove trust in root certificates with an ECDSA P-256 key on Windows (announced on 2026-12-04; 2027-03-15 for Microsoft Edge). That announcement names root certificates. Chains of a private certificate authority are outside the action announced by the browser vendors."
   tls_enable:
     action: 443번 포트에서 TLS로 서비스하도록 인증서를 설치하고 HTTPS를 켜십시오.
     nginx: |
@@ -275,6 +277,8 @@ items:
     note: >-
       nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠집니다.
       X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실합니다. 예를 들어 PHP는 expose_php = Off입니다.
+      버전을 감추어도 그 버전의 취약점은 남습니다. 노출된 버전이 제품의 보안 공지에 기재된 수정 버전보다 낮으면 업데이트를 함께 검토하십시오.
+      다만 운영체제 배포판의 패키지는 버전 번호를 그대로 둔 채 보안 수정만 반영하는 경우가 있으므로, 버전 번호만으로는 취약 여부를 판단할 수 없습니다. 배포판 패키지를 사용한다면 배포판의 보안 공지나 패키지 변경 내역에서 수정 여부를 확인하십시오.
     action_en: "Remove product versions from response headers such as Server and X-Powered-By."
     nginx_en: |
       server_tokens off;
@@ -293,7 +297,7 @@ items:
       reverse_proxy localhost:8080 {
           header_down -X-Powered-By
       }
-    note_en: "With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off."
+    note_en: "With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off. Hiding the version leaves the vulnerabilities of that version in place. If the exposed version is lower than the fixed version given in the product's security advisories, consider updating as well. Packages of an operating system distribution, however, can carry security fixes while keeping the version number, so the version number alone does not show whether a server is vulnerable. With a distribution package, check the distribution's security advisories or the package changelog for the fix."
   permissions_policy:
     action: >-
       Permissions-Policy 헤더로 사이트가 쓰지 않는 브라우저 기능을 끄십시오.

@@ -126,7 +126,7 @@ Support for each group below is checked with one TLS 1.3 ClientHello per group. 
 
 ### Migration timeline
 
-The timeline is as of 2026-12-23. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
+The timeline is as of 2026-12-24. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
 
 | Source | Published | Content | Confirmed |
 | --- | --- | --- | --- |
@@ -136,6 +136,7 @@ The timeline is as of 2026-12-23. In the "Confirmed" column, "original" means th
 | RFC 10024 (hybrid key exchange in TLS 1.3) | 2026-08 | Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 | original |
 | NIST IR 8547, final | 2026-10 | Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035 | original |
 | Google security blog, 'Keeping HTTPS Connections Safe in Chrome' | 2026-12-03 | Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC) | original |
+| Microsoft Trusted Root Program, announcement 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' | 2026-12-04 | Microsoft plans to remove trust in root certificates with ECDSA P-256 keys on Windows on February 23, 2027, and in Microsoft Edge on March 15, 2027 | original |
 
 ## Fixes
 
@@ -341,7 +342,7 @@ reverse_proxy localhost:8080 {
 }
 ```
 
-With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off.
+With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application's settings. In PHP, for example, that is expose_php = Off. Hiding the version leaves the vulnerabilities of that version in place. If the exposed version is lower than the fixed version given in the product's security advisories, consider updating as well. Packages of an operating system distribution, however, can carry security fixes while keeping the version number, so the version number alone does not show whether a server is vulnerable. With a distribution package, check the distribution's security advisories or the package changelog for the fix.
 
 ### [HDR-07] Permissions policy
 

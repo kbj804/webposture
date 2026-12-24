@@ -110,6 +110,8 @@ HDR-01부터 HDR-08까지의 여덟 항목은 서버가 응답에 함께 보내�
 
 **조치와 영향.** 서버 설정에서 버전 표시를 끄고, 애플리케이션이 추가하는 헤더는 애플리케이션 설정에서 끕니다. 가이드는 이 조치가 일반적인 경우 영향이 없다고 기재합니다.
 
+이 항목은 버전을 취약점 목록과 대조하지 않습니다. 버전이 노출되어 있으면 제품의 보안 공지에 기재된 수정 버전과 비교하고, 그보다 낮으면 업데이트를 함께 검토합니다. 예를 들어 nginx의 보안 공지에는 2026년 12월 9일에 배포된 1.30.9와 1.31.11에서 수정된 취약점 6건이 기재되어 있으므로, 그보다 낮은 nginx 버전은 공지가 제시한 취약 버전 범위에 들어갑니다. 실제로 영향을 받는지는 TLS 1.3, HTTP/3, mp4 모듈의 사용처럼 각 항목이 기재한 조건에도 달려 있습니다. 또한 버전 번호만으로 취약 여부를 판단할 수는 없습니다. Debian, Red Hat Enterprise Linux 같은 운영체제 배포판은 배포한 버전에 보안 수정만 반영하고 버전 번호는 그대로 두므로(백포트), 오래된 버전이 표시되는 서버에도 수정이 이미 적용되어 있을 수 있습니다. 배포판 패키지를 사용한다면 배포판의 보안 공지나 패키지 변경 내역에서 수정 여부를 확인합니다. 배포판이 이 6건을 수정했는지는 이 해설에서 확인하지 않았습니다.
+
 **보고서용 문장.**
 
 > 해당 서버는 응답 헤더에 서버 제품의 버전을 기재하고 있습니다. 버전이 노출되면 해당 버전의 알려진 취약점을 노리는 공격의 대상으로 선별되기 쉬우므로, KISA 가이드의 웹 서비스 헤더 정보 노출 제한 항목(WEB-16)에 따라 버전 표시를 꺼야 합니다. 이 조치는 서비스에 영향을 주지 않으며, 보안 패치를 대체하지는 않습니다.
@@ -188,3 +190,5 @@ HDR-01부터 HDR-08까지의 여덟 항목은 서버가 응답에 함께 보내�
 - [PortSwigger Web Security Academy: CORS](https://portswigger.net/web-security/cors): 임의 출처를 허용하는 CORS 설정의 위험
 - 브라우저의 리퍼러 기본 정책: [Chrome](https://developer.chrome.com/blog/referrer-policy-new-chrome-default), [Firefox 87](https://blog.mozilla.org/security/2021/03/22/firefox-87-trims-http-referrers-by-default-to-protect-user-privacy/)
 - [OWASP Top 10:2025](https://top10.owasp.org/2025/): 보안 헤더 누락은 A02(보안 설정 오류)에 해당합니다
+- [nginx 보안 공지](https://nginx.org/en/security_advisories.html)와 [nginx 1.30의 변경 내역](https://nginx.org/en/CHANGES-1.30): 1.30.9와 1.31.11에서 수정된 취약점 6건(2026년 12월 9일)
+- 버전 번호를 바꾸지 않고 배포판 패키지에 반영되는 수정: [Debian 보안 FAQ](https://www.debian.org/security/faq), [Red Hat, "What is backporting?"](https://www.redhat.com/en/topics/security/what-backporting)

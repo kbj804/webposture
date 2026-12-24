@@ -93,7 +93,7 @@ def test_get_check_is_case_insensitive() -> None:
 def test_timeline_has_a_reference_date() -> None:
     timeline = _data("pqc_timeline.yaml")
     assert timeline["as_of"]
-    assert len(timeline["milestones"]) == 6
+    assert len(timeline["milestones"]) == 7
     for milestone in timeline["milestones"]:
         # Every line says how it was checked, so a reader knows what to re-check.
         assert milestone["basis"] in {"원문", "보도"}

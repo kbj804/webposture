@@ -27,6 +27,8 @@ HSTS_PRELOAD_MIN_MAX_AGE = 31_536_000
 """One year in seconds, the minimum max-age hstspreload.org accepts."""
 
 P256_CA_DISTRUST = datetime(2027, 3, 15, tzinfo=UTC)
+# The date Microsoft announced for removing trust in ECDSA P-256 root certificates on Windows.
+P256_ROOT_WINDOWS = "2027-02-23"
 """From this moment Chrome and Firefox plan to stop trusting public certificate chains
 that contain a CA key on ECDSA P-256 (Chrome Root Program and Mozilla, December 2026)."""
 
@@ -622,6 +624,10 @@ def check_chain_ca_keys(cert: CertObservation, now: datetime) -> Finding:
     Chrome and Firefox announced that they plan to stop trusting public chains with such
     a CA key from 2027-03-15, whenever the certificate was issued. The key of the server
     certificate itself is not part of that rule and is not looked at here.
+
+    Microsoft announced (2026-12-04) that it plans to remove trust in root certificates
+    with such a key earlier on Windows, on 2027-02-23. That announcement names root
+    certificates only, so the summary gives the earlier date only when the root is affected.
     """
     check_id = "TLS-08"
     if cert.verified is None:
@@ -706,16 +712,24 @@ def check_chain_ca_keys(cert: CertObservation, now: datetime) -> Finding:
                 f" The current certificate expires before that date ({expires}). Check "
                 "that the renewed certificate comes from a chain with other CA keys.",
             )
+    windows = ""
+    if any(ca.root for ca in affected):
+        windows = tr(
+            " 루트 인증서가 ECDSA P-256 키입니다. Microsoft는 이러한 루트 인증서의 신뢰를 "
+            f"Windows에서 {P256_ROOT_WINDOWS}에 제거할 계획이라고 공지했습니다.",
+            " The root certificate has an ECDSA P-256 key. Microsoft has announced that it "
+            f"plans to remove trust in such root certificates on Windows on {P256_ROOT_WINDOWS}.",
+        )
     return make_finding(
         check_id,
         Status.FAIL,
         tr(
             f"체인에 ECDSA P-256 키를 사용하는 CA 인증서가 있습니다: {labels}. Chrome과 "
             "Firefox는 2027-03-15부터 이러한 CA 키가 포함된 공인 인증서 체인의 신뢰를 "
-            f"중단할 계획이라고 공지했습니다.{remark}",
+            f"중단할 계획이라고 공지했습니다.{remark}{windows}",
             f"The chain contains CA certificates with an ECDSA P-256 key: {labels}. Chrome "
             "and Firefox have announced that they plan to stop trusting public certificate "
-            f"chains that contain such a CA key from 2027-03-15.{remark}",
+            f"chains that contain such a CA key from 2027-03-15.{remark}{windows}",
         ),
         {**seen, "p256_ca": [ca.subject for ca in affected]},
     )

@@ -1270,7 +1270,7 @@ Header always unset X-Powered-By</code></pre>
 reverse_proxy localhost:8080 {
     header_down -X-Powered-By
 }</code></pre>
-        <p class="small">With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application&#39;s settings. In PHP, for example, that is expose_php = Off.</p>
+        <p class="small">With nginx and Apache the settings above remove the version, but the product name (nginx, Apache) remains. X-Powered-By is more reliably turned off in the application&#39;s settings. In PHP, for example, that is expose_php = Off. Hiding the version leaves the vulnerabilities of that version in place. If the exposed version is lower than the fixed version given in the product&#39;s security advisories, consider updating as well. Packages of an operating system distribution, however, can carry security fixes while keeping the version number, so the version number alone does not show whether a server is vulnerable. With a distribution package, check the distribution&#39;s security advisories or the package changelog for the fix.</p>
       </dd>
     </dl>
   </div>
@@ -1760,7 +1760,7 @@ tls {
 </table>
 <p class="small">One TLS 1.3 ClientHello is sent per group to see whether it is supported. PQC-01 and the score count only the three hybrid groups of RFC 10024. The other post-quantum groups are shown for reference. Code points are the decimal values of the IANA &#34;TLS Supported Groups&#34; registry.</p>
 <h3>Migration timeline</h3>
-<p class="small">The timeline as of 2026-12-23. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
+<p class="small">The timeline as of 2026-12-24. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
 <table>
   <thead><tr><th>Source</th><th class="nowrap">Published</th><th>Summary</th><th class="nowrap">Checked in</th></tr></thead>
   <tbody>
@@ -1770,6 +1770,7 @@ tls {
     <tr><td>RFC 10024 (hybrid key exchange in TLS 1.3)</td><td class="nowrap">2026-08</td><td>Standardizes the groups X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024</td><td class="nowrap">original</td></tr>
     <tr><td>NIST IR 8547, final</td><td class="nowrap">2026-10</td><td>Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035</td><td class="nowrap">original</td></tr>
     <tr><td>Google security blog, &#39;Keeping HTTPS Connections Safe in Chrome&#39;</td><td class="nowrap">2026-12-03</td><td>Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC)</td><td class="nowrap">original</td></tr>
+    <tr><td>Microsoft Trusted Root Program, announcement &#39;Microsoft to Remove Trust in ECDSA P-256 Root Certificates&#39;</td><td class="nowrap">2026-12-04</td><td>Microsoft plans to remove trust in root certificates with ECDSA P-256 keys on Windows on February 23, 2027, and in Microsoft Edge on March 15, 2027</td><td class="nowrap">original</td></tr>
   </tbody>
 </table>
 

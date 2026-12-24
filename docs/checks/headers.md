@@ -110,6 +110,8 @@ Checks that the server does not state the version of its product in its response
 
 **Fix and impact.** Turn off the version in the server configuration, and turn off headers added by the application in the application's settings. The guide states that this measure normally has no impact.
 
+This check does not compare the version with a list of vulnerabilities. When a version is exposed, compare it with the fixed versions in the product's security advisories, and consider updating if it is lower. As an example, the security advisories of nginx list six vulnerabilities that are fixed in 1.30.9 and 1.31.11, both released on 9 December 2026, so an nginx version below those falls within the vulnerable range the advisories give. Whether a server is actually affected also depends on the conditions each entry describes, such as the use of TLS 1.3, HTTP/3 or the mp4 module. The version number alone does not settle the question either. Operating system distributions such as Debian and Red Hat Enterprise Linux apply security fixes to the version they ship and keep its version number (backporting), so a server that shows an old version may already have the fix. With a distribution package, check the distribution's security advisories or the package changelog. Whether the distributions have fixed these six vulnerabilities was not checked for this guide.
+
 **Wording for a report.**
 
 > The server states the version of its server product in the response headers. An exposed version makes the server easy to pick out for attacks on the known vulnerabilities of that version, so the version should be turned off in line with the KISA guide's item on restricting server information in response headers (WEB-16). The measure does not affect the service, and it does not replace security patching.
@@ -188,3 +190,5 @@ A setting that has the browser separate this site's windows from the windows of 
 - [PortSwigger Web Security Academy: CORS](https://portswigger.net/web-security/cors): the risk of a CORS configuration that allows arbitrary origins
 - Default referrer policy of browsers: [Chrome](https://developer.chrome.com/blog/referrer-policy-new-chrome-default), [Firefox 87](https://blog.mozilla.org/security/2021/03/22/firefox-87-trims-http-referrers-by-default-to-protect-user-privacy/)
 - [OWASP Top 10:2025](https://top10.owasp.org/2025/): missing security headers fall under A02 (Security Misconfiguration)
+- [nginx security advisories](https://nginx.org/en/security_advisories.html) and the [change log of nginx 1.30](https://nginx.org/en/CHANGES-1.30): the six vulnerabilities fixed in 1.30.9 and 1.31.11 (9 December 2026)
+- Fixes carried in distribution packages without a new version number: [Debian security FAQ](https://www.debian.org/security/faq), [Red Hat, "What is backporting?"](https://www.redhat.com/en/topics/security/what-backporting)

@@ -126,7 +126,7 @@
 
 ### 전환 일정
 
-2026-12-23 기준으로 정리한 일정입니다. "확인" 열의 "원문"은 발표 기관의 문서를 직접 확인했음을, "보도"는 해당 발표를 다룬 기사로만 확인했음을 뜻합니다. 인용하기 전에 원문을 확인하십시오.
+2026-12-24 기준으로 정리한 일정입니다. "확인" 열의 "원문"은 발표 기관의 문서를 직접 확인했음을, "보도"는 해당 발표를 다룬 기사로만 확인했음을 뜻합니다. 인용하기 전에 원문을 확인하십시오.
 
 | 출처 | 발표 | 내용 | 확인 |
 | --- | --- | --- | --- |
@@ -136,6 +136,7 @@
 | RFC 10024 (TLS 1.3 하이브리드 키 교환) | 2026-08 | X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 그룹을 표준으로 정함 | 원문 |
 | NIST IR 8547 최종본 | 2026-10 | RSA, ECDSA, EdDSA, DH·ECDH·MQV 같은 양자에 취약한 공개키 암호는 2030년 이후 사용 자제(deprecated), 2035년 이후 금지(disallowed) | 원문 |
 | Google 보안 블로그 'Keeping HTTPS Connections Safe in Chrome' | 2026-12-03 | Chrome은 2027년 3월 15일부터 공인 인증서 체인에서 ECDSA P-256 키의 CA 인증서를 신뢰하지 않을 계획. 인증서의 양자내성 전환은 Merkle Tree Certificates(MTC)로 진행할 예정 | 원문 |
+| Microsoft Trusted Root Program 공지 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' | 2026-12-04 | Microsoft는 ECDSA P-256 키의 루트 인증서의 신뢰를 Windows에서 2027년 2월 23일에, Microsoft Edge에서 2027년 3월 15일에 제거할 계획 | 원문 |
 
 ## 조치 방법
 
@@ -341,7 +342,7 @@ reverse_proxy localhost:8080 {
 }
 ```
 
-nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠집니다. X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실합니다. 예를 들어 PHP는 expose_php = Off입니다.
+nginx와 Apache는 위처럼 해도 제품 이름(nginx, Apache)은 남고 버전만 빠집니다. X-Powered-By는 애플리케이션 설정에서 끄는 편이 확실합니다. 예를 들어 PHP는 expose_php = Off입니다. 버전을 감추어도 그 버전의 취약점은 남습니다. 노출된 버전이 제품의 보안 공지에 기재된 수정 버전보다 낮으면 업데이트를 함께 검토하십시오. 다만 운영체제 배포판의 패키지는 버전 번호를 그대로 둔 채 보안 수정만 반영하는 경우가 있으므로, 버전 번호만으로는 취약 여부를 판단할 수 없습니다. 배포판 패키지를 사용한다면 배포판의 보안 공지나 패키지 변경 내역에서 수정 여부를 확인하십시오.
 
 ### [HDR-07] 브라우저 기능 권한 정책
 

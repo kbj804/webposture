@@ -170,15 +170,19 @@ TLS-01부터 TLS-09까지의 아홉 항목은 방문자의 브라우저와 서�
 
 **필요한 이유.** Chrome Root Program은 2026년 12월에, 2027년 3월 15일 0시(UTC)부터 Chrome Root Store의 루트로 이어지는 체인에 ECDSA P-256 키의 CA 인증서(루트, 하위 CA, 교차 인증서)가 있으면 그 체인의 인증서를 신뢰하지 않겠다고 공지했습니다. 인증서의 발급일이나 만료일과 관계없이 적용되고, Chrome 164 이상에서 시행할 예정이며, 그 날짜 이후에는 해당 사이트의 방문자에게 전체 화면 경고가 표시됩니다. Mozilla도 Firefox에서 같은 날짜부터 P-256 키의 루트·중간 인증서를 신뢰하지 않겠다고 공지했습니다. Chrome은 양자내성암호 전환의 긴급성이 커졌다는 점을 이유로 제시했습니다. Chrome Root Program의 집계로는, 공지 시점에 Chrome이 신뢰하는 유효한 TLS 인증서의 약 25%가 이러한 CA에서 발급된 것이었습니다.
 
+Microsoft는 두 가지 날짜를 공지했으며, Windows에 적용되는 날짜가 더 이릅니다. Microsoft Edge 팀은 2026년 12월 4일에, ECDSA P-256 키의 CA로 이어지는 사이트 인증서를 2027년 3월 15일까지 Edge에서 신뢰하지 않을 계획이라고 공지했습니다. 같은 날 Microsoft Trusted Root Program은 ECDSA P-256 키의 루트 인증서의 신뢰를 Windows에서 2027년 2월 23일에, Microsoft Edge에서 2027년 3월 15일에 제거하겠다고 공지했습니다. 그 밖의 Microsoft 제품은 계획을 검토하고 있다고 기재했습니다. Trusted Root Program의 공지가 명시한 대상은 루트 인증서이며 중간 인증서는 언급하지 않습니다. 따라서 루트 인증서가 P-256 키인 체인은, 신뢰가 유지되는 다른 루트로 이어지는 경로가 없다면 Windows의 신뢰 목록으로 인증서를 검증하는 소프트웨어에서 브라우저보다 약 3주 먼저 영향을 받습니다. 공지는 그 소프트웨어가 무엇인지 열거하지 않습니다.
+
 **예시.** 90일 유효기간의 인증서를 자동으로 갱신하는 사이트가 2026년 12월 하순에 P-256 키의 중간 인증서에서 인증서를 발급받은 경우입니다. 이 인증서는 2027년 3월 15일에도 유효기간이 남아 있지만, 그날부터 Chrome과 Firefox의 방문자에게는 경고 화면이 표시됩니다. 서버 설정과 인증서에는 변화가 없으므로 운영자가 원인을 파악하기 어렵습니다.
 
-**점검 범위.** 인증서 검증에 성공한 TLS 연결에서, 서버 인증서부터 신뢰 목록의 루트까지 검증된 경로에 있는 CA 인증서(중간 인증서와 루트 인증서)의 키 종류를 확인합니다. 서버 인증서의 키는 공지된 조치의 대상이 아니므로 확인하지 않습니다. 신뢰 목록은 Mozilla의 루트 인증서 목록이므로 Chrome Root Store와 다를 수 있고, 브라우저가 구성하는 경로가 이 점검이 확인한 경로와 다를 수 있습니다. 인증서 검증에 실패하면(TLS-05 취약) 경로를 확인할 수 없으므로 "점검 불가"로 판정합니다. 2027년 3월 15일 이전이어서 브라우저의 접속에 문제가 없더라도 해당 키가 있으면 취약으로 판정합니다. 대상이 CDN 뒤에 있으면 CDN이 제시하는 인증서의 체인이 측정됩니다.
+**점검 범위.** 인증서 검증에 성공한 TLS 연결에서, 서버 인증서부터 신뢰 목록의 루트까지 검증된 경로에 있는 CA 인증서(중간 인증서와 루트 인증서)의 키 종류를 확인합니다. 서버 인증서의 키는 공지된 조치의 대상이 아니므로 확인하지 않습니다. 신뢰 목록은 Mozilla의 루트 인증서 목록이므로 Chrome Root Store나 Windows의 신뢰 목록과 다를 수 있고, 브라우저나 Windows가 구성하는 경로가 이 점검이 확인한 경로와 다를 수 있습니다. 인증서 검증에 실패하면(TLS-05 취약) 경로를 확인할 수 없으므로 "점검 불가"로 판정합니다. 2027년 3월 15일 이전이어서 브라우저의 접속에 문제가 없더라도 해당 키가 있으면 취약으로 판정합니다. 대상이 CDN 뒤에 있으면 CDN이 제시하는 인증서의 체인이 측정됩니다.
 
-**조치와 영향.** 서버 설정으로는 조치할 수 없습니다. 체인은 인증서를 발급하는 인증기관이 정하므로, 인증기관이나 호스팅·CDN 사업자에게 발급 체인이 전환되는 시점을 확인하고 그 날짜 전에 새 체인에서 발급된 인증서로 교체합니다. Chrome Root Program은 새 CA 키로 P-384 또는 3072비트 이상의 RSA를 권고합니다. 인증기관도 전환 계획을 공지하고 있으며, 예를 들어 Google Trust Services는 P-256 키의 중간 인증서를 2027년 3월 15일까지 모두 폐기하고 P-384 이상의 키로 새 중간 인증서를 배포하겠다고 공지했습니다. 자동 갱신을 사용하는 사이트는 인증기관이 전환을 마친 뒤의 갱신에서 체인이 바뀌므로, 갱신 후에 이 항목을 다시 점검합니다. 인증서 교체에 따른 서비스 영향은 일반적으로 없습니다. 다만 특정 중간 인증서를 고정(pinning)해 둔 클라이언트는 교체 후 연결에 실패할 수 있습니다.
+**조치와 영향.** 서버 설정으로는 조치할 수 없습니다. 체인은 인증서를 발급하는 인증기관이 정하므로, 인증기관이나 호스팅·CDN 사업자에게 발급 체인이 전환되는 시점을 확인하고 그 날짜 전에 새 체인에서 발급된 인증서로 교체합니다. 체인의 루트 인증서가 P-256 키이면 Microsoft가 Windows에 대해 공지한 2027년 2월 23일을 기준으로 삼아야 하며, 이 항목의 취약 요약에 그 날짜가 함께 기재됩니다. Chrome Root Program은 새 CA 키로 P-384 또는 3072비트 이상의 RSA를 권고합니다. 인증기관도 전환 계획을 공지하고 있으며, 예를 들어 Google Trust Services는 P-256 키의 중간 인증서를 2027년 3월 15일까지 모두 폐기하고 P-384 이상의 키로 새 중간 인증서를 배포하겠다고 공지했습니다. 자동 갱신을 사용하는 사이트는 인증기관이 전환을 마친 뒤의 갱신에서 체인이 바뀌므로, 갱신 후에 이 항목을 다시 점검합니다. 인증서 교체에 따른 서비스 영향은 일반적으로 없습니다. 다만 특정 중간 인증서를 고정(pinning)해 둔 클라이언트는 교체 후 연결에 실패할 수 있습니다.
 
 **보고서용 문장.**
 
 > 해당 서버의 인증서는 ECDSA P-256 키를 사용하는 인증기관 인증서를 거쳐 발급되었습니다. Chrome과 Firefox는 2027년 3월 15일부터 이러한 체인의 인증서를 신뢰하지 않겠다고 공지했으며, 그 이후에는 방문자에게 경고 화면이 표시됩니다. 인증기관 또는 호스팅 사업자와 협의하여 그 전에 다른 체인에서 발급된 인증서로 교체해야 합니다.
+
+체인의 루트 인증서도 해당 키를 사용하는 경우에는, Microsoft가 Windows에서 이러한 루트 인증서의 신뢰를 2027년 2월 23일에 제거하겠다고 공지했다는 점과 그 날짜 전에 교체를 마쳐야 한다는 점을 이 문장에 추가합니다.
 
 ## TLS-09 TLS 활성화
 
@@ -212,4 +216,4 @@ TLS-01부터 TLS-09까지의 아홉 항목은 방문자의 브라우저와 서�
 - [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797): HTTP Strict Transport Security, [HSTS preload 목록의 요건](https://hstspreload.org/)
 - [CA/Browser Forum Baseline Requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/): 인증서 키의 요건과 최대 유효기간 일정
 - 브라우저의 TLS 1.0, 1.1 지원 종료: [Firefox 78 릴리스 노트](https://www.firefox.com/en-US/firefox/78.0/releasenotes/), [Microsoft Edge 일정 공지](https://blogs.windows.com/msedgedev/2020/03/31/tls-1-0-tls-1-1-schedule-update-edge-ie11/), [Chrome 84 제거 항목](https://developer.chrome.com/blog/chrome-84-deps-rems/)
-- ECDSA P-256 CA 키의 신뢰 중단: [Google 보안 블로그의 공지](https://blog.google/security/keeping-https-connections-safe-in-chrome/)(2026년 12월 3일, 12월 11일 갱신), [Chrome Root Program의 공지](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)(2026년 12월 4일), [Mozilla의 공지](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c)(2026년 12월 10일), [Google Trust Services의 전환 계획](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults)(2026년 12월)
+- ECDSA P-256 CA 키의 신뢰 중단: [Google 보안 블로그의 공지](https://blog.google/security/keeping-https-connections-safe-in-chrome/)(2026년 12월 3일, 12월 11일 갱신), [Chrome Root Program의 공지](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)(2026년 12월 4일), [Mozilla의 공지](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c)(2026년 12월 10일), [Microsoft Trusted Root Program의 공지](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md)(2026년 12월 4일, "Microsoft to Remove Trust in ECDSA P-256 Root Certificates"), [Microsoft Edge 팀의 공지](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/)(2026년 12월 4일), [Google Trust Services의 전환 계획](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults)(2026년 12월)
