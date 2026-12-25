@@ -6,6 +6,8 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
 서버 설정 점검(`webposture inspect`)이 IIS를 다루고, 새 명령 `webposture audit`가 KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정합니다. 능동 점검의 입력 탐색은 홈 페이지 너머 내부 페이지까지 넓혔습니다. 점검 결과 JSON 형식은 0.6.0과 같습니다.
 
 ### 추가
@@ -313,6 +315,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.7.0]: https://github.com/kbj804/webposture/releases/tag/v0.7.0
 [0.6.0]: https://github.com/kbj804/webposture/releases/tag/v0.6.0
 [0.5.1]: https://github.com/kbj804/webposture/releases/tag/v0.5.1
 [0.5.0]: https://github.com/kbj804/webposture/releases/tag/v0.5.0
