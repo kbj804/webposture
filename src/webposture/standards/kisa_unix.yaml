@@ -2,8 +2,8 @@
 #
 # 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
 # 상세가이드」의 Unix 서버 장(U-01 ~ U-67, 전체 67개 항목; 계정 13, 파일·디렉터리 20,
-# 서비스 30, 패치 1, 로그 3). 이 파일에는 webposture가 현재 점검하는 계정 관리(U-01 ~ U-13),
-# 파일·디렉터리(U-14 ~ U-33), 서비스(U-34 ~ U-63) 항목이 들어 있고, 나머지 분야는 구현하면서 추가한다.
+# 서비스 30, 패치 1, 로그 3). 이 파일에는 webposture가 점검하는 Unix 서버 장 전체 항목
+# (계정 U-01 ~ U-13, 파일·디렉터리 U-14 ~ U-33, 서비스 U-34 ~ U-63, 패치 U-64, 로그 U-65 ~ U-67)이 들어 있다.
 #
 # 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
 # webposture가 우리말로 옮긴 것이고 원문 그대로가 아니다. name_en은 그 영어 표기다.
@@ -328,3 +328,23 @@ items:
     category: service
     name: "sudo 명령어 접근 관리"
     name_en: "sudoers file permissions"
+  U-64:
+    importance: high
+    category: patch
+    name: "주기적 보안 패치 적용"
+    name_en: "Periodic security patching"
+  U-65:
+    importance: medium
+    category: log
+    name: "NTP 및 시각 동기화 설정"
+    name_en: "NTP / time synchronisation"
+  U-66:
+    importance: medium
+    category: log
+    name: "정책에 따른 시스템 로깅 설정"
+    name_en: "System logging per policy"
+  U-67:
+    importance: medium
+    category: log
+    name: "로그 디렉터리 소유자 및 권한"
+    name_en: "Log directory owner and permissions"
