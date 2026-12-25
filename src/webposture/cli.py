@@ -1001,11 +1001,13 @@ def _print_audit(result: OsAudit) -> None:
     help=tr(
         "이 서버의 운영체제 설정을 읽어 KISA 가이드의 Unix 서버 항목을 판정합니다. 서버에서 "
         "실행하며, 네트워크 요청을 보내지 않고 아무것도 바꾸지 않습니다. 섀도 파일 등 비밀 "
-        "값은 읽지 않습니다. 현재 계정 관리 항목(U-01~U-13)을 Linux에서 점검합니다.",
+        "값은 읽지 않습니다. KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 점검합니다. 다른 "
+        "운영체제(Solaris·AIX·HP-UX)는 아직 판정하지 않습니다.",
         "Read this server's operating-system settings and judge the Unix server items of "
         "the KISA guide. Run it on the server; it sends no network request and changes "
         "nothing, and it does not read the shadow file or other secrets. It judges the "
-        "account-management items (U-01 to U-13) on Linux so far.",
+        "whole KISA Unix server chapter (U-01 to U-67) on Linux; the other operating "
+        "systems (Solaris, AIX, HP-UX) are not judged yet.",
     ),
 )
 def audit_command(
