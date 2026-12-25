@@ -1251,11 +1251,10 @@ def _print_win_audit(result: WinAudit) -> None:
     help=tr(
         "이 Windows 서버의 설정을 읽어 KISA 가이드의 Windows 서버 항목을 판정합니다. 읽기만 "
         "하고 아무것도 바꾸지 않으며, 비밀번호 해시 등 비밀 값은 결과에 남기지 않습니다. 지금은 "
-        "계정·서비스 관리(W-01~W-37)를 판정하며, 나머지 범주는 아직 판정하지 않습니다.",
+        "장 전체(W-01~W-64)를 판정합니다.",
         "Read this Windows server's settings and judge the KISA guide's Windows server items. "
         "It reads only and changes nothing, and keeps no secret value (such as a password "
-        "hash) in the result. Account and service management (W-01 to W-37) are judged today; "
-        "the other categories are not judged yet.",
+        "hash) in the result. The whole chapter (W-01 to W-64) is judged.",
     ),
 )
 def windows_audit_command(

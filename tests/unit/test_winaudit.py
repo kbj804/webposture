@@ -14,7 +14,7 @@ import pytest
 
 from webposture.i18n import Language, set_language
 from webposture.serverside.model import ItemStatus
-from webposture.winaudit import account, service
+from webposture.winaudit import account, log, patch, security, service
 from webposture.winaudit.collector import Collector, FakeCollector, LocalUser, ShareInfo
 from webposture.winaudit.model import AUDITED_CODES, TOTAL_GUIDE_ITEMS, WIN_ITEMS
 from webposture.winaudit.run import CHECKS, render_windows_audit, run_windows_audit
@@ -69,21 +69,16 @@ def test_every_item_is_judged_once() -> None:
     assert len(codes) == TOTAL_GUIDE_ITEMS == 64
 
 
-def test_unbuilt_categories_are_unknown() -> None:
-    audit = run_windows_audit(good())
-    by_code = {f.code: f for f in audit.findings}
-    # Account and service management (W-01 to W-37) are built; patch/log/security are not.
-    assert by_code["W-38"].status is ItemStatus.UNKNOWN
-    assert by_code["W-64"].status is ItemStatus.UNKNOWN
+def test_the_whole_chapter_is_built() -> None:
     built = [c for c in AUDITED_CODES if c in CHECKS]
-    assert built == [f"W-{n:02d}" for n in range(1, 38)]
+    assert built == list(AUDITED_CODES)
+    assert len(built) == 64
 
 
-def test_every_built_item_is_judged_on_a_clean_host() -> None:
+def test_no_item_is_unknown_on_a_clean_host() -> None:
+    # With the whole chapter built, every item gets a real verdict (no "not judged yet").
     audit = run_windows_audit(good())
-    built = {c for c in AUDITED_CODES if c in CHECKS}
-    judged = {f.code: f.status for f in audit.findings if f.code in built}
-    assert all(s is not ItemStatus.UNKNOWN for s in judged.values())
+    assert all(f.status is not ItemStatus.UNKNOWN for f in audit.findings)
 
 
 def test_account_items_are_all_judged_on_a_clean_host() -> None:
@@ -239,6 +234,81 @@ def test_idle_timeout() -> None:
     assert service.w36(ok).status is ItemStatus.PASS
     none_limit = FakeCollector(registry={FakeCollector.registry_key(service.TSP, "MaxIdleTime"): 0})
     assert service.w36(none_limit).status is ItemStatus.FAIL
+
+
+# --- patch, log and security -----------------------------------------------------------
+
+
+def test_time_sync_service() -> None:
+    running = FakeCollector(services={"W32Time": ("Running", "Auto")})
+    assert log.w41(running).status is ItemStatus.PASS
+    assert log.w41(FakeCollector()).status is ItemStatus.FAIL
+
+
+def test_remote_registry() -> None:
+    assert security.w44(FakeCollector()).status is ItemStatus.PASS
+    on = FakeCollector(services={"RemoteRegistry": ("Running", "Auto")})
+    assert security.w44(on).status is ItemStatus.FAIL
+
+
+def test_anonymous_enumeration() -> None:
+    blocked = FakeCollector(
+        registry={
+            FakeCollector.registry_key(security.LSA, "RestrictAnonymous"): 1,
+            FakeCollector.registry_key(security.LSA, "RestrictAnonymousSAM"): 1,
+        }
+    )
+    assert security.w51(blocked).status is ItemStatus.PASS
+    assert security.w51(FakeCollector()).status is ItemStatus.FAIL
+
+
+def test_lan_manager_level() -> None:
+    hi = FakeCollector(
+        registry={FakeCollector.registry_key(security.LSA, "LmCompatibilityLevel"): 5}
+    )
+    assert security.w59(hi).status is ItemStatus.PASS
+    lo = FakeCollector(
+        registry={FakeCollector.registry_key(security.LSA, "LmCompatibilityLevel"): 2}
+    )
+    assert security.w59(lo).status is ItemStatus.FAIL
+    assert security.w59(FakeCollector()).status is ItemStatus.REVIEW
+
+
+def test_auto_logon_absent_is_a_pass() -> None:
+    assert security.w52(FakeCollector()).status is ItemStatus.PASS
+    on = FakeCollector(
+        registry={FakeCollector.registry_key(security.WINLOGON, "AutoAdminLogon"): 1}
+    )
+    assert security.w52(on).status is ItemStatus.FAIL
+
+
+def test_clock_skew() -> None:
+    ok = FakeCollector(policy={"MaxClockSkew": "5"})
+    assert security.w63(ok).status is ItemStatus.PASS
+    bad = FakeCollector(policy={"MaxClockSkew": "30"})
+    assert security.w63(bad).status is ItemStatus.FAIL
+    assert security.w63(FakeCollector()).status is ItemStatus.REVIEW
+
+
+def test_firewall_profiles() -> None:
+    on = FakeCollector(
+        registry={
+            FakeCollector.registry_key(f"{security.FIREWALL}\\{p}", "EnableFirewall"): 1
+            for p in ("DomainProfile", "StandardProfile", "PublicProfile")
+        }
+    )
+    assert security.w64(on).status is ItemStatus.PASS
+    off = FakeCollector(
+        registry={
+            FakeCollector.registry_key(f"{security.FIREWALL}\\PublicProfile", "EnableFirewall"): 0
+        }
+    )
+    assert security.w64(off).status is ItemStatus.FAIL
+
+
+def test_patch_items_are_review() -> None:
+    assert patch.w38(FakeCollector()).status is ItemStatus.REVIEW
+    assert patch.w39(FakeCollector()).status is ItemStatus.REVIEW
 
 
 # --- rendering and language ------------------------------------------------------------

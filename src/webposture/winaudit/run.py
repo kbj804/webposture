@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from webposture import __version__
 from webposture.i18n import get_language, tr
 from webposture.serverside.model import ItemStatus
-from webposture.winaudit import account, service
+from webposture.winaudit import account, log, patch, security, service
 from webposture.winaudit.collector import Collector
 from webposture.winaudit.model import (
     AUDITED_CODES,
@@ -25,7 +25,13 @@ from webposture.winaudit.model import (
 
 Check = Callable[[Collector], WinFinding]
 
-CHECKS: dict[str, Check] = {**account.CHECKS, **service.CHECKS}
+CHECKS: dict[str, Check] = {
+    **account.CHECKS,
+    **service.CHECKS,
+    **patch.CHECKS,
+    **log.CHECKS,
+    **security.CHECKS,
+}
 
 
 def _guarded(code: str, check: Check, collector: Collector) -> WinFinding:
@@ -65,15 +71,12 @@ def run_windows_audit(collector: Collector) -> WinAudit:
             continue
         findings.append(_guarded(code, check, collector))
 
-    built = [c for c in AUDITED_CODES if c in CHECKS]
     notes = [
         tr(
-            f"KISA Windows 서버 장 {TOTAL_GUIDE_ITEMS}개 항목 중 "
-            f"{len(built)}개(계정·서비스 관리)를 판정했습니다. "
-            "나머지 범주(패치·로그·보안 관리)는 아직 만들지 않아 '점검 불가'로 둡니다.",
-            f"Of the {TOTAL_GUIDE_ITEMS} KISA Windows server items, {len(built)} were judged "
-            "(account and service management). The other categories (patch, log and security "
-            "management) are not built yet and are left 'could not check'.",
+            f"KISA Windows 서버 장 {TOTAL_GUIDE_ITEMS}개 항목을 모두 판정합니다. "
+            "업무 판단, 파일 권한, 도메인 구성에 달린 항목은 '확인 필요'로 둡니다.",
+            f"All {TOTAL_GUIDE_ITEMS} KISA Windows server items are judged. Items that turn on "
+            "business judgement, file permissions or domain configuration are left 'needs review'.",
         )
     ]
     order = list(AUDITED_CODES)
