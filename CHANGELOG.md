@@ -6,6 +6,8 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 이 호스트의 Windows 설정을 읽어 KISA 가이드의 Windows 서버 장 전체(W-01~W-64)를 판정하는 새 점검 `webposture windows-audit`를 추가했습니다. 읽기만 하며 비밀 값은 결과에 남기지 않습니다.
 
 ### 추가
@@ -347,6 +349,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.9.0]: https://github.com/kbj804/webposture/releases/tag/v0.9.0
 [0.8.0]: https://github.com/kbj804/webposture/releases/tag/v0.8.0
 [0.7.0]: https://github.com/kbj804/webposture/releases/tag/v0.7.0
 [0.6.0]: https://github.com/kbj804/webposture/releases/tag/v0.6.0
