@@ -1,0 +1,336 @@
+# KISA 가이드의 Windows 서버 항목: 코드, 중요도, 분류, 이름.
+#
+# 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
+# 상세가이드」의 Windows 서버 장(W-01 ~ W-64, 전체 64개 항목; 계정 관리 14, 서비스 관리 23,
+# 패치 관리 2, 로그 관리 4, 보안 관리 21).
+#
+# 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
+# webposture가 우리말로 간추려 적은 것이고 가이드 원문 그대로가 아니다. name_en은 그
+# 영어 표기다. 가이드 원문(판단 기준 등)은 공개 저장소에 넣지 않는다.
+#
+# category: account(계정 관리), service(서비스 관리), patch(패치 관리), log(로그 관리),
+#   security(보안 관리). importance: high(상), medium(중), low(하).
+#
+# W-47의 중요도는 목록 표(상)와 본문(하)이 다르다. 목록 표를 따른다.
+
+items:
+  W-01:
+    importance: high
+    category: account
+    name: "Administrator 계정 이름 변경"
+    name_en: "Rename the Administrator account"
+  W-02:
+    importance: high
+    category: account
+    name: "Guest 계정 비활성화"
+    name_en: "Disable the Guest account"
+  W-03:
+    importance: high
+    category: account
+    name: "불필요한 계정 정리"
+    name_en: "Remove unnecessary accounts"
+  W-04:
+    importance: high
+    category: account
+    name: "계정 잠금 임계값"
+    name_en: "Account lockout threshold"
+  W-05:
+    importance: high
+    category: account
+    name: "가역 암호화 저장 해제"
+    name_en: "Disable reversible password encryption"
+  W-06:
+    importance: high
+    category: account
+    name: "관리자 그룹 구성원 최소화"
+    name_en: "Minimise Administrators group membership"
+  W-07:
+    importance: medium
+    category: account
+    name: "익명 사용자에 Everyone 권한 미적용"
+    name_en: "Do not extend Everyone rights to anonymous users"
+  W-08:
+    importance: medium
+    category: account
+    name: "계정 잠금 기간"
+    name_en: "Account lockout duration"
+  W-09:
+    importance: high
+    category: account
+    name: "비밀번호 정책"
+    name_en: "Password policy"
+  W-10:
+    importance: medium
+    category: account
+    name: "마지막 로그온 사용자 이름 숨김"
+    name_en: "Hide the last logged-on user name"
+  W-11:
+    importance: medium
+    category: account
+    name: "로컬 로그온 권한 제한"
+    name_en: "Restrict the local logon right"
+  W-12:
+    importance: medium
+    category: account
+    name: "익명 SID·이름 변환 차단"
+    name_en: "Block anonymous SID/name translation"
+  W-13:
+    importance: medium
+    category: account
+    name: "빈 암호 계정의 로컬 전용 제한"
+    name_en: "Limit blank-password accounts to local logon"
+  W-14:
+    importance: medium
+    category: account
+    name: "원격 데스크톱 사용자 제한"
+    name_en: "Restrict Remote Desktop users"
+  W-15:
+    importance: high
+    category: service
+    name: "개인 키 사용 시 암호 요구"
+    name_en: "Require a password to use private keys"
+  W-16:
+    importance: high
+    category: service
+    name: "공유 권한 설정"
+    name_en: "Share permissions"
+  W-17:
+    importance: high
+    category: service
+    name: "기본 공유 제거"
+    name_en: "Remove default administrative shares"
+  W-18:
+    importance: high
+    category: service
+    name: "불필요한 서비스 중지"
+    name_en: "Stop unnecessary services"
+  W-19:
+    importance: high
+    category: service
+    name: "불필요한 IIS 중지"
+    name_en: "Stop IIS when it is not needed"
+  W-20:
+    importance: high
+    category: service
+    name: "NetBIOS와 TCP/IP 바인딩 해제"
+    name_en: "Unbind NetBIOS from TCP/IP"
+  W-21:
+    importance: high
+    category: service
+    name: "평문 FTP 사용 금지"
+    name_en: "Do not use plaintext FTP"
+  W-22:
+    importance: high
+    category: service
+    name: "FTP 디렉터리 권한"
+    name_en: "FTP directory permissions"
+  W-23:
+    importance: high
+    category: service
+    name: "공유 서비스 익명 접근 차단"
+    name_en: "Block anonymous access to file services"
+  W-24:
+    importance: high
+    category: service
+    name: "FTP 접근 제어"
+    name_en: "FTP access control"
+  W-25:
+    importance: high
+    category: service
+    name: "DNS 영역 전송 제한"
+    name_en: "Restrict DNS zone transfer"
+  W-26:
+    importance: high
+    category: service
+    name: "원격 데이터 서비스(RDS) 제거"
+    name_en: "Remove Remote Data Services"
+  W-27:
+    importance: high
+    category: service
+    name: "최신 OS 빌드 유지"
+    name_en: "Keep the OS build current"
+  W-28:
+    importance: medium
+    category: service
+    name: "터미널 서비스 암호화 수준"
+    name_en: "Terminal Services encryption level"
+  W-29:
+    importance: medium
+    category: service
+    name: "불필요한 SNMP 중지"
+    name_en: "Stop SNMP when it is not needed"
+  W-30:
+    importance: medium
+    category: service
+    name: "SNMP 커뮤니티 문자열"
+    name_en: "SNMP community string"
+  W-31:
+    importance: medium
+    category: service
+    name: "SNMP 접근 제어"
+    name_en: "SNMP access control"
+  W-32:
+    importance: medium
+    category: service
+    name: "DNS 동적 업데이트 제한"
+    name_en: "Restrict DNS dynamic updates"
+  W-33:
+    importance: low
+    category: service
+    name: "서비스 배너 숨김"
+    name_en: "Hide service banners"
+  W-34:
+    importance: medium
+    category: service
+    name: "Telnet 비활성화"
+    name_en: "Disable Telnet"
+  W-35:
+    importance: medium
+    category: service
+    name: "불필요한 DSN 정리"
+    name_en: "Remove unnecessary data sources"
+  W-36:
+    importance: medium
+    category: service
+    name: "원격 터미널 유휴 제한"
+    name_en: "Remote terminal idle timeout"
+  W-37:
+    importance: medium
+    category: service
+    name: "의심스러운 예약 작업 점검"
+    name_en: "Review suspicious scheduled tasks"
+  W-38:
+    importance: high
+    category: patch
+    name: "주기적 보안 패치"
+    name_en: "Regular security patching"
+  W-39:
+    importance: high
+    category: patch
+    name: "백신 엔진 업데이트"
+    name_en: "Keep the antivirus engine updated"
+  W-40:
+    importance: medium
+    category: log
+    name: "감사 정책 설정"
+    name_en: "Audit policy"
+  W-41:
+    importance: medium
+    category: log
+    name: "시각 동기화(NTP)"
+    name_en: "Time synchronisation"
+  W-42:
+    importance: low
+    category: log
+    name: "이벤트 로그 보존"
+    name_en: "Event log retention"
+  W-43:
+    importance: medium
+    category: log
+    name: "로그 파일 접근 통제"
+    name_en: "Restrict access to log files"
+  W-44:
+    importance: high
+    category: security
+    name: "원격 레지스트리 서비스 중지"
+    name_en: "Stop the Remote Registry service"
+  W-45:
+    importance: high
+    category: security
+    name: "백신 설치"
+    name_en: "Antivirus installed"
+  W-46:
+    importance: high
+    category: security
+    name: "SAM 파일 접근 통제"
+    name_en: "Restrict access to the SAM file"
+  W-47:
+    importance: high
+    category: security
+    name: "화면 보호기 잠금"
+    name_en: "Screen saver lock"
+  W-48:
+    importance: high
+    category: security
+    name: "로그온 없이 종료 금지"
+    name_en: "No shutdown without logon"
+  W-49:
+    importance: high
+    category: security
+    name: "원격 강제 종료 권한 제한"
+    name_en: "Restrict remote forced shutdown"
+  W-50:
+    importance: high
+    category: security
+    name: "감사 실패 시 종료 해제"
+    name_en: "Do not halt the system on audit failure"
+  W-51:
+    importance: high
+    category: security
+    name: "익명 SAM·공유 열거 차단"
+    name_en: "Block anonymous enumeration of SAM and shares"
+  W-52:
+    importance: high
+    category: security
+    name: "자동 로그온 해제"
+    name_en: "Disable automatic logon"
+  W-53:
+    importance: high
+    category: security
+    name: "이동식 미디어 포맷 권한 제한"
+    name_en: "Restrict who may format removable media"
+  W-54:
+    importance: medium
+    category: security
+    name: "네트워크 DoS 방어 레지스트리"
+    name_en: "Network DoS-hardening registry values"
+  W-55:
+    importance: medium
+    category: security
+    name: "프린터 드라이버 설치 제한"
+    name_en: "Restrict printer driver installation"
+  W-56:
+    importance: medium
+    category: security
+    name: "SMB 세션 유휴 중단"
+    name_en: "Disconnect idle SMB sessions"
+  W-57:
+    importance: low
+    category: security
+    name: "로그온 경고 메시지"
+    name_en: "Logon warning message"
+  W-58:
+    importance: medium
+    category: security
+    name: "사용자 프로필 디렉터리 권한"
+    name_en: "User profile directory permissions"
+  W-59:
+    importance: medium
+    category: security
+    name: "LAN Manager 인증 수준"
+    name_en: "LAN Manager authentication level"
+  W-60:
+    importance: medium
+    category: security
+    name: "보안 채널 암호화·서명"
+    name_en: "Secure channel signing and encryption"
+  W-61:
+    importance: medium
+    category: security
+    name: "파일 시스템 NTFS 사용"
+    name_en: "Use the NTFS file system"
+  W-62:
+    importance: medium
+    category: security
+    name: "시작 프로그램 점검"
+    name_en: "Review startup programs"
+  W-63:
+    importance: medium
+    category: security
+    name: "도메인 시간 동기화 허용 오차"
+    name_en: "Domain clock skew tolerance"
+  W-64:
+    importance: medium
+    category: security
+    name: "Windows 방화벽 사용"
+    name_en: "Enable the Windows Firewall"

@@ -53,3 +53,28 @@ jobs:
           wheel="$(realpath dist/*.whl)"
           uvx --from "$wheel" webposture mcp < /dev/null && exit 1 || test "$?" -eq 3
           uvx --from "webposture[mcp] @ file://$wheel" python -c "from webposture.mcp_server import build_server; build_server()"
+
+  windows:
+    # The Windows audit reads the live host, so it is exercised on a real Windows runner
+    # (no separate server needed). The unit tests use a fake collector and run everywhere.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Run the Windows audit unit tests
+        run: uv run pytest tests/unit/test_winaudit.py -q
+      - name: Smoke-run the Windows audit against the runner
+        # Reads the runner's real Windows settings (secedit, registry, PowerShell) and writes
+        # the JSON result. A read that fails leaves that item "could not check", so the run
+        # still completes; this checks the audit runs and judges all 64 items on Windows.
+        run: |
+          uv run webposture windows-audit -o windows-audit.json
+          if (-not (Test-Path windows-audit.json)) { throw "no result file was written" }
+          $audit = Get-Content windows-audit.json -Raw | ConvertFrom-Json
+          if ($audit.kind -ne "webposture-windows-audit") { throw "unexpected result kind" }
+          if ($audit.findings.Count -ne 64) { throw "expected 64 findings, got $($audit.findings.Count)" }

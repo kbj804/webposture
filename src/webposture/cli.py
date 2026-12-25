@@ -74,6 +74,9 @@ from webposture.serverside.run import (
     render_inspection,
     run_inspection,
 )
+from webposture.winaudit.collector import WindowsCollector
+from webposture.winaudit.model import WIN_ITEMS, WinAudit
+from webposture.winaudit.run import render_windows_audit, run_windows_audit
 
 
 def _language_from_arguments(arguments: list[str]) -> Language | None:
@@ -1218,6 +1221,81 @@ def db_audit_command(
             ExitCode.SCAN_FAILED,
         ) from exc
     _print_db_audit(result)
+    _say(tr(f"결과: {path}", f"Result: {path}"))
+
+
+def _print_win_audit(result: WinAudit) -> None:
+    """The Windows audit as a table, then the items to act on."""
+    table = Table(show_header=True, header_style="bold")
+    table.add_column(tr("항목", "Item"))
+    table.add_column(tr("이름", "Name"))
+    table.add_column(tr("결과", "Result"))
+    for found in result.findings:
+        item = WIN_ITEMS.get(found.code)
+        title = item.title if item else ""
+        table.add_row(found.code, title, item_status_label(found.status))
+    out.print(table)
+    for found in result.findings:
+        if found.status not in {ItemStatus.FAIL, ItemStatus.REVIEW, ItemStatus.UNKNOWN}:
+            continue
+        label = item_status_label(found.status)
+        _say(f"[{label}] {found.code}: {found.summary}")
+        for line in found.evidence:
+            _say(f"    {line}")
+    for note in result.notes:
+        _say(tr(f"참고: {note}", f"Note: {note}"))
+
+
+@app.command(
+    name="windows-audit",
+    help=tr(
+        "이 Windows 서버의 설정을 읽어 KISA 가이드의 Windows 서버 항목을 판정합니다. 읽기만 "
+        "하고 아무것도 바꾸지 않으며, 비밀번호 해시 등 비밀 값은 결과에 남기지 않습니다. 지금은 "
+        "계정 관리(W-01~W-14)를 판정하며, 나머지 범주는 아직 판정하지 않습니다.",
+        "Read this Windows server's settings and judge the KISA guide's Windows server items. "
+        "It reads only and changes nothing, and keeps no secret value (such as a password "
+        "hash) in the result. Account management (W-01 to W-14) is judged today; the other "
+        "categories are not judged yet.",
+    ),
+)
+def windows_audit_command(
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr("결과 JSON 파일(-는 표준 출력)", "Result JSON file (- for stdout)"),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    _use_language(lang)
+    if os.name != "nt":
+        raise _fail(
+            tr(
+                "Windows 점검은 Windows에서만 실행할 수 있습니다.",
+                "The Windows audit can run only on Windows.",
+            ),
+            ExitCode.SCAN_FAILED,
+        )
+    collector = WindowsCollector()
+    result = run_windows_audit(collector)
+    text = render_windows_audit(result)
+    if output == STDOUT:
+        typer.echo(text, nl=False)
+        return
+    path = Path(output) if output else Path("windows-audit.json")
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"결과를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the result to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    _print_win_audit(result)
     _say(tr(f"결과: {path}", f"Result: {path}"))
 
 

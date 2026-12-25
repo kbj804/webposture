@@ -134,6 +134,16 @@ The guide has a DBMS chapter of 26 items (D-01 to D-26) about the database serve
 - Most items need an account with DBA rights to read the server's catalogs. Give the password in the `WEBPOSTURE_DB_PASSWORD` environment variable or when prompted; it is never written to the result or a log. The result is saved as JSON in `db-audit.json` (or the file given with `-o`); the exit code is 0 even when items fail.
 - The verdicts were checked against a running PostgreSQL 16 and MySQL 8 and by unit tests with a fake read-only client; the audit has not been run against a production database.
 
+## Windows server audit
+
+The guide has a Windows server chapter of 64 items (W-01 to W-64) about the Windows host: its accounts, services, patch level, logging and security settings. `webposture windows-audit` reads this host's settings and judges the items webposture builds. This is an early, growing feature.
+
+- It runs on Windows only and judges account management (W-01 to W-14) so far. The other categories (service, patch, log and security management) are left "could not check" until they are built.
+- It reads only and changes nothing: the security policy from a `secedit` export, registry values directly, and the local accounts and group members through PowerShell. It never reads a password hash, an SNMP community string or any other secret into the result.
+- Items that rest on a person's judgement, such as which accounts are necessary or who should hold a logon right, are left "needs review" with the facts that were read. Concrete policy and registry settings (the Guest account, the lockout and password policies, the anonymous-access settings) are judged pass or fail.
+- The result is saved as JSON in `windows-audit.json` (or the file given with `-o`); the exit code is 0 even when items fail.
+- The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run against a real Windows runner in CI; it has not been run on a server in operation.
+
 ## Assessment worksheet
 
 `webposture assess init` writes the items the outside check does not judge directly as a YAML file: 34 without `--result`. Each item carries the guide's criterion and what to look at, and the assessor fills in `status` and `evidence`.

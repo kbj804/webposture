@@ -6,6 +6,21 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+이 호스트의 Windows 설정을 읽어 KISA 가이드의 Windows 서버 항목(W-01~W-64)을 판정하는 새 점검 `webposture windows-audit`를 추가했습니다. 계정 관리 14개 항목부터 만들었고, 읽기만 하며 비밀 값은 결과에 남기지 않습니다.
+
+### 추가
+- `webposture windows-audit`: Windows에서만 실행하며 보안 정책(`secedit`), 레지스트리, 로컬 계정·그룹(PowerShell)을 읽어 KISA Windows 서버 항목을 판정합니다. 지금은 계정 관리(W-01~W-14)를 판정하고, 나머지 범주(서비스·패치·로그·보안 관리)는 "점검 불가"로 둡니다. 읽기만 하고, 비밀번호 해시·SNMP 커뮤니티 문자열 등 비밀 값은 결과에 남기지 않습니다.
+
+### 문서
+- README와 KISA 안내 문서(영어·한국어)에 `windows-audit`의 범위와 한계를 적었습니다.
+
+### 검증
+- 판정 로직은 가짜 collector로 단위 테스트합니다(전체 단위 테스트 1,360개). CI는 실제 windows-latest 러너에서 점검을 한 번 돌려 전 항목이 판정되는지 확인합니다.
+
+### English summary
+
+Added `webposture windows-audit`, a local Windows audit for the KISA Windows server chapter (W-01 to W-64). It runs on Windows only and reads the security policy (`secedit`), the registry, and the local accounts and groups (PowerShell) to judge the items. Account management (W-01 to W-14) is built; the other categories (service, patch, log and security management) are left "could not check" for now. It reads only and keeps no secret value (password hash, SNMP community string) in the result. The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run on a real windows-latest runner in CI.
+
 ## [0.8.0] - 2026-12-25
 
 데이터베이스에 읽기 전용으로 접속해 KISA 가이드의 DBMS 장(D-01~D-26)을 판정하는 새 점검 `webposture db-audit`를 추가했습니다. PostgreSQL과 MySQL을 대상으로 하며, 비밀번호 해시·접속 문자열 등 비밀 값은 결과에 남기지 않습니다.
