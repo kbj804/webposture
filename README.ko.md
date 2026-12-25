@@ -154,6 +154,7 @@ webposture scan example.com --format html --baseline before.json   # 이전 JSON
 webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
 webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat, IIS 설정을 읽어 KISA 서버 설정 항목 판정
 webposture audit                       # 이 호스트의 OS 설정을 읽어 KISA Unix 서버 장 전체(U-01~U-67) 판정(Linux)
+webposture db-audit --product postgres --user <dba>   # DB에 읽기 전용으로 접속해 KISA DBMS 항목 판정(PostgreSQL·MySQL)
 webposture assess init                 # 담당자가 채울 확인 기록지(assessment.yaml) 생성
 webposture report result.json --inspection inspection.json --assessment assessment.yaml   # 세 결과를 한 리포트로
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
@@ -356,6 +357,7 @@ v0.7 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 - HTML 리포트는 구조와 이스케이프를 테스트로 확인하고 PDF 쪽으로 변환하여 확인했습니다. 브라우저별 화면은 직접 확인하지 못했습니다.
 - 서버 설정 점검(`inspect`)의 판정은 Nginx와 Apache 각각 13개 가운데 8개를 Nginx 1.24와 Apache 2.4.58의 실행 중인 서버에서 대조했고, 나머지 판정과 Tomcat·IIS의 판정은 테스트용 설정을 사용한 테스트로 확인했습니다. 실행 중인 Tomcat, 실행 중인 IIS, 운영 중인 서비스의 서버에서는 확인하지 못했습니다. JEUS와 WebtoB는 아직 점검하지 않습니다. 설정 형식은 알려져 있으나 판정을 대조할 실제 샘플(실제 `http.m`과 `domain.xml`)이 있어야 검증 가능한 점검을 만들 수 있어, 지금은 확인 기록지로 기록합니다. 설정의 일부를 읽지 못한 경우 그 부분이 바꿀 수 있는 양호 판정은 "점검 불가"로 표시하며, IIS에서는 사이트의 읽지 못한 `web.config`가 재정의할 수 있는 서버 전체 양호 판정도 같게 다룹니다. WEB-24, WEB-25처럼 설정 파일만으로 판정할 수 없는 항목은 "확인 필요"로 남습니다.
 - Unix 서버 점검(`webposture audit`)은 KISA Unix 장(U-01~U-67)을 Linux에서만 판정합니다. 다른 OS에서는 모든 항목이 "점검 불가"이며, Solaris·AIX·HP-UX는 아직 읽지 않습니다. 읽기만 하고 아무것도 바꾸지 않으며, 섀도 파일 내용이나 다른 비밀 값은 읽지 않습니다(SNMP 커뮤니티 문자열은 값을 남기지 않고 복잡도만 판정). 서비스 구동 여부는 실행 중인 프로세스가 아니라 설정(inetd·xinetd·systemd `.wants`)에서 읽으므로, 필요하면 서비스 관리자로 운영자가 확인합니다. 운영 정책이나 최신 버전 정보가 있어야 결론이 나는 항목(U-07·08·09, U-23, U-25, U-28, U-33, U-45, U-49, U-64, U-66)은 "확인 필요"로 두고, 있으나 읽지 못한 설정 파일은 양호 판정을 "점검 불가"로 보류합니다. 파일 시스템 전수 스캔(소유자 없는 파일, 누구나 쓸 수 있는 파일)은 상한이 있어 일부만 봤을 때 알립니다. 판정은 테스트용 `/etc`·홈 트리로 확인했고, 운영 중인 서버에서는 점검하지 않았습니다.
+- DBMS 점검(`webposture db-audit`)은 KISA DBMS 장(D-01~D-26)을 PostgreSQL과 MySQL만 판정합니다. 가이드가 다루는 다른 제품(Oracle·MS-SQL·Altibase·Tibero·Cubrid)은 실제 서버나 샘플이 있어야 검증할 수 있어 지금은 "해당 없음"으로 둡니다. 읽기 전용으로 접속해 아무것도 바꾸지 않으며, 비밀번호 해시·접속 문자열 등 비밀 값은 결과에 남기지 않습니다(D-08은 저장된 해시가 강한 알고리즘인지 여부만 읽고, 해시 자체는 읽지 않습니다). 연결로 점검하므로 파일 권한(D-14), DBMS를 실행하는 OS 계정(D-07), 운영·버전 정책에 달린 항목(D-02·D-04·D-06·D-11·D-20·D-21·D-25·D-26)은 읽은 내용을 근거로 "확인 필요"로 두고, D-01·D-03(MySQL)·D-08·D-10은 양호·취약으로 판정합니다. 대부분 항목은 서버 카탈로그를 읽기 위해 DBA 권한 계정이 필요합니다. 판정은 실제 PostgreSQL 16과 MySQL 8, 그리고 가짜 읽기 전용 클라이언트를 쓴 단위 테스트로 확인했습니다.
 - 능동 점검(`--active`)은 사이트가 드러내는 매개변수(홈 페이지와 거기서 링크된 같은 호스트 페이지 몇 개, 최대 4개 페이지·입력 12개)를 시험하므로, 로그인 이후나 더 깊은 곳에서만 닿는 입력은 시험하지 않으며, 양호는 시험한 범위에서 신호가 나타나지 않았다는 뜻입니다. SF(서버사이드 요청 위조)는 서버가 다른 주소에 닿게 하지 않으므로 자동으로 판정하지 않고 "점검 불가"로 둡니다. 판정 신호는 메모리 내 전송으로 단위 테스트에서 확인했으며, 운영 중인 서비스를 대상으로 능동 점검을 실행한 사례는 아직 없습니다. 반사된 비밀 값은 저장하지 않고 어떤 신호가 맞았는지만 기록합니다.
 - 확인 기록지에 담당자가 기록한 판정과 근거는 그대로 리포트에 실리며, webposture는 그 내용을 검증하지 않습니다. 조작한 입력을 보내는 능동 시험은 수행하지 않습니다.
 - HTML 리포트에 표기하는 KISA 가이드 항목의 판단 기준은 webposture가 옮겨 적은 요지이며 가이드의 문장 그대로가 아닙니다.
@@ -372,7 +374,8 @@ v0.7 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.4 | 여섯 가지 도구를 제공하는 MCP 서버(`webposture mcp`), HTML 리포트, 노출 점검(`--exposure`), DNS 점검(CAA, DNSSEC, 영역 전송), 인증서 체인의 CA 키 점검 | 공개 |
 | v0.5 | KISA 가이드 항목 가운데 외부에서 판정하는 점검 5개 추가(TLS 활성화, 에러 페이지, WebDAV, HTTP 메서드), 도구가 판정하지 않는 가이드 항목의 확인 방법을 HTML 리포트에 수록 | 공개 |
 | v0.6 | KISA 가이드의 서버 설정 항목 19개를 서버에서 판정하는 점검(`webposture inspect`), 입력 처리 결함 5개를 인증한 도메인에 판정하는 능동 점검(`webposture scan --active`), 담당자 확인 기록지(`webposture assess init`), 결과를 함께 싣는 HTML 리포트 | 공개 |
-| v0.7 | 서버 설정 점검에 IIS 추가, 능동 점검이 같은 호스트의 링크된 페이지 몇 개까지 확인, KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정하는 새 로컬 점검(`webposture audit`) | main에 반영, 배포 전 |
+| v0.7 | 서버 설정 점검에 IIS 추가, 능동 점검이 같은 호스트의 링크된 페이지 몇 개까지 확인, KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정하는 새 로컬 점검(`webposture audit`) | 공개 |
+| v0.8 | DB에 읽기 전용으로 접속해 KISA DBMS 장(D-01~D-26)을 판정하는 새 점검(`webposture db-audit`), PostgreSQL·MySQL 대상 | main에 반영, 배포 전 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

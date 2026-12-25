@@ -124,6 +124,16 @@ The guide has a Unix server chapter of 67 items (U-01 to U-67) about the operati
 - `--root` points the audit at a copied tree of settings instead of `/`, for an offline review. The result is saved as JSON in `os-audit.json` (or the file given with `-o`); the exit code is 0 even when items fail.
 - The verdict values are the same as the server-side inspection's. The items that turn on operational policy always need the operator's review rather than an automatic pass or fail, and the grounds are listed: U-07 unused accounts, U-08 admin-group membership, U-09 unused groups, U-23 SUID/SGID files, U-25 world-writable files, U-28 the IP and port restriction, U-33 hidden files, the mail and DNS version items U-45 and U-49, U-64 the patch policy, and U-66 the logging policy.
 
+## DBMS audit
+
+The guide has a DBMS chapter of 26 items (D-01 to D-26) about the database server: its accounts, access control, options and patch level. `webposture db-audit` connects to a database read-only and judges the items that target the connected product. This is an early, growing feature.
+
+- It judges PostgreSQL and MySQL so far. The guide also covers Oracle, MS-SQL, Altibase, Tibero and Cubrid; those need a real server or a sample to verify, and their items are left "not applicable" until then. An item the guide does not list for the connected product is also "not applicable".
+- It connects read-only and runs only `SELECT` and `SHOW` statements, so it never changes the database. It never reads a password hash, a connection string or any other secret into the result: for the hash-algorithm item (D-08) it reads only whether a stored hash uses a strong algorithm, never the hash.
+- Because it works over a connection, items that rest on file permissions (D-14), the operating-system account that runs the server (D-07) or operational and version policy (D-02, D-04, D-06, D-11, D-20, D-21, D-25, D-26) are left "needs review" with the facts that were read. The default-account-password, password-policy, hash-algorithm and remote-access items are judged pass or fail.
+- Most items need an account with DBA rights to read the server's catalogs. Give the password in the `WEBPOSTURE_DB_PASSWORD` environment variable or when prompted; it is never written to the result or a log. The result is saved as JSON in `db-audit.json` (or the file given with `-o`); the exit code is 0 even when items fail.
+- The verdicts were checked against a running PostgreSQL 16 and MySQL 8 and by unit tests with a fake read-only client; the audit has not been run against a production database.
+
 ## Assessment worksheet
 
 `webposture assess init` writes the items the outside check does not judge directly as a YAML file: 34 without `--result`. Each item carries the guide's criterion and what to look at, and the assessor fills in `status` and `evidence`.

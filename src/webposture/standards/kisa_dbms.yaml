@@ -1,0 +1,173 @@
+# KISA 가이드의 DBMS 항목: 코드, 중요도, 분류, 이름, 대상 제품.
+#
+# 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
+# 상세가이드」의 DBMS 장(D-01 ~ D-26, 전체 26개 항목; 계정 관리 9, 접근 관리 7,
+# 옵션 관리 8, 패치 관리 2). 가이드는 Oracle·MSSQL·MySQL·Altibase·Tibero·PostgreSQL·
+# Cubrid 7종을 다룬다. webposture는 직접 띄워 검증할 수 있는 PostgreSQL과 MySQL부터 점검한다.
+#
+# 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
+# webposture가 우리말로 옮긴 것이고 원문 그대로가 아니다. name_en은 그 영어 표기다.
+# products는 가이드가 그 항목의 대상으로 적은 제품이다. 가이드 원문(판단 기준 등)은
+# 공개 저장소에 넣지 않는다.
+#
+# category: account(계정 관리), access(접근 관리), option(옵션 관리), patch(패치 관리).
+# importance: high(상), medium(중), low(하).
+# products: oracle, mssql, mysql, altibase, tibero, postgresql, cubrid, windows.
+
+items:
+  D-01:
+    importance: high
+    category: account
+    name: "기본 계정의 비밀번호·정책 변경"
+    name_en: "Change default account passwords and policy"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql, cubrid]
+  D-02:
+    importance: high
+    category: account
+    name: "불필요한 계정 제거·잠금"
+    name_en: "Remove or lock unnecessary accounts"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql, cubrid]
+  D-03:
+    importance: high
+    category: account
+    name: "비밀번호 사용 기간·복잡도"
+    name_en: "Password lifetime and complexity"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql]
+  D-04:
+    importance: high
+    category: account
+    name: "관리자 권한 최소화"
+    name_en: "Minimise administrator privileges"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql, cubrid]
+  D-05:
+    importance: medium
+    category: account
+    name: "비밀번호 재사용 제한"
+    name_en: "Restrict password reuse"
+    products: [oracle, altibase, tibero]
+  D-06:
+    importance: medium
+    category: account
+    name: "사용자별 계정 사용"
+    name_en: "A separate account per user"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql]
+  D-07:
+    importance: medium
+    category: account
+    name: "root 권한 구동 제한"
+    name_en: "Do not run the DBMS as root"
+    products: [oracle, mysql, altibase, cubrid]
+  D-08:
+    importance: high
+    category: account
+    name: "안전한 암호화 알고리즘 사용"
+    name_en: "Use a safe password hash algorithm"
+    products: [oracle, mssql, mysql, tibero, postgresql]
+  D-09:
+    importance: medium
+    category: account
+    name: "로그인 실패 잠금"
+    name_en: "Lock accounts after failed logins"
+    products: [oracle, altibase, tibero]
+  D-10:
+    importance: high
+    category: access
+    name: "원격 접속 IP 제한"
+    name_en: "Restrict remote access by IP"
+    products: [windows, oracle, mysql, altibase, tibero, postgresql]
+  D-11:
+    importance: high
+    category: access
+    name: "시스템 테이블 접근 제한"
+    name_en: "Restrict access to system tables"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql]
+  D-12:
+    importance: high
+    category: access
+    name: "리스너 비밀번호 설정"
+    name_en: "Set a listener password"
+    products: [oracle]
+  D-13:
+    importance: medium
+    category: access
+    name: "불필요한 ODBC/OLE-DB 제거"
+    name_en: "Remove unused ODBC/OLE-DB sources"
+    products: [windows]
+  D-14:
+    importance: medium
+    category: access
+    name: "주요 파일 권한 설정"
+    name_en: "Permissions on key files"
+    products: [oracle, mysql, postgresql, cubrid]
+  D-15:
+    importance: low
+    category: access
+    name: "리스너 로그·trace 변경 제한"
+    name_en: "Restrict changes to listener log and trace"
+    products: [oracle]
+  D-16:
+    importance: low
+    category: access
+    name: "Windows 인증 모드 사용"
+    name_en: "Use Windows authentication mode"
+    products: [mssql]
+  D-17:
+    importance: low
+    category: option
+    name: "감사 테이블 접근 제한"
+    name_en: "Restrict access to the audit table"
+    products: [oracle, altibase, tibero]
+  D-18:
+    importance: high
+    category: option
+    name: "Role의 Public 부여 금지"
+    name_en: "No DBA role granted to Public"
+    products: [oracle, altibase, tibero, cubrid]
+  D-19:
+    importance: high
+    category: option
+    name: "OS 인증·Role 파라미터"
+    name_en: "OS authentication and role parameters"
+    products: [oracle]
+  D-20:
+    importance: low
+    category: option
+    name: "객체 소유자 제한"
+    name_en: "Restrict object owners"
+    products: [oracle, altibase, tibero, postgresql]
+  D-21:
+    importance: medium
+    category: option
+    name: "GRANT OPTION 제한"
+    name_en: "Restrict GRANT OPTION"
+    products: [oracle, mysql, altibase, tibero]
+  D-22:
+    importance: low
+    category: option
+    name: "자원 제한 기능 사용"
+    name_en: "Enable the resource-limit feature"
+    products: [oracle]
+  D-23:
+    importance: high
+    category: option
+    name: "xp_cmdshell 제한"
+    name_en: "Restrict xp_cmdshell"
+    products: [mssql]
+  D-24:
+    importance: high
+    category: option
+    name: "레지스트리 프로시저 권한 제한"
+    name_en: "Restrict registry extended procedures"
+    products: [mssql]
+  D-25:
+    importance: high
+    category: patch
+    name: "보안 패치 적용"
+    name_en: "Apply security patches"
+    products: [oracle, mssql, mysql, altibase, tibero, postgresql, cubrid]
+  D-26:
+    importance: high
+    category: patch
+    name: "감사 기록 설정"
+    name_en: "Configure audit logging"
+    products: [oracle, mssql, altibase, tibero, postgresql]

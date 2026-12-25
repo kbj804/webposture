@@ -11,6 +11,8 @@ language for it is read from ``sys.argv`` and the environment at that point.
 
 from __future__ import annotations
 
+import contextlib
+import os
 import sys
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -29,6 +31,9 @@ from webposture.assessment import (
     render_worksheet,
 )
 from webposture.checks import get_check, load_checks
+from webposture.dbaudit.client import MySQLClient, PostgresClient
+from webposture.dbaudit.model import BUILT_PRODUCTS, DB_ITEMS, DbAudit, Product, product_label
+from webposture.dbaudit.run import render_db_audit, run_db_audit
 from webposture.exit_codes import ExitCode
 from webposture.i18n import Language, parse_language, set_language, tr, use_language
 from webposture.models import Report, Target, severity_label
@@ -1050,6 +1055,169 @@ def audit_command(
             ExitCode.SCAN_FAILED,
         ) from exc
     _print_audit(result)
+    _say(tr(f"결과: {path}", f"Result: {path}"))
+
+
+def _print_db_audit(result: DbAudit) -> None:
+    """The DBMS audit as a table (items in scope for the product), then items to act on."""
+    table = Table(show_header=True, header_style="bold")
+    table.add_column(tr("항목", "Item"))
+    table.add_column(tr("이름", "Name"))
+    table.add_column(tr("결과", "Result"))
+    skipped = 0
+    for found in result.findings:
+        if found.status is ItemStatus.NOT_APPLICABLE:
+            skipped += 1
+            continue
+        item = DB_ITEMS.get(found.code)
+        title = item.title if item else ""
+        table.add_row(found.code, title, item_status_label(found.status))
+    out.print(table)
+    for found in result.findings:
+        if found.status not in {ItemStatus.FAIL, ItemStatus.REVIEW, ItemStatus.UNKNOWN}:
+            continue
+        label = item_status_label(found.status)
+        _say(f"[{label}] {found.code}: {found.summary}")
+        for line in found.evidence:
+            _say(f"    {line}")
+    if skipped:
+        _say(tr(f"이 제품 대상이 아닌 항목 {skipped}개는 제외했습니다.",
+                f"{skipped} items not in scope for this product were left out."))  # fmt: skip
+    for note in result.notes:
+        _say(tr(f"참고: {note}", f"Note: {note}"))
+
+
+def _db_product(value: str) -> Product:
+    key = value.strip().lower()
+    if key in {"postgres", "postgresql", "pg"}:
+        return Product.POSTGRESQL
+    if key in {"mysql", "mariadb"}:
+        return Product.MYSQL
+    choices = ", ".join(product_label(p) for p in BUILT_PRODUCTS)
+    raise _fail(
+        tr(
+            f"점검할 수 있는 DBMS는 {choices}입니다. --product로 postgres 또는 mysql을 주세요.",
+            f"The DBMS products judged today are {choices}. Pass --product postgres or mysql.",
+        ),
+        ExitCode.SCAN_FAILED,
+    )
+
+
+@app.command(
+    name="db-audit",
+    help=tr(
+        "데이터베이스에 읽기 전용으로 접속해 KISA 가이드의 DBMS 항목을 판정합니다. 비밀번호 "
+        "해시·접속 문자열 등 비밀 값은 결과에 남기지 않습니다. 지금은 PostgreSQL과 MySQL을 "
+        "점검하며, 다른 제품(Oracle·MS-SQL·Altibase·Tibero·Cubrid)은 아직 판정하지 않습니다. "
+        "비밀번호는 WEBPOSTURE_DB_PASSWORD 환경 변수로 주거나 물어볼 때 입력합니다.",
+        "Connect to a database read-only and judge the KISA guide's DBMS items. No secret "
+        "value (password hash, connection string) is kept in the result. PostgreSQL and MySQL "
+        "are judged today; the other products (Oracle, MS-SQL, Altibase, Tibero, Cubrid) are "
+        "not judged yet. Give the password in the WEBPOSTURE_DB_PASSWORD environment variable "
+        "or when prompted.",
+    ),
+)
+def db_audit_command(
+    product: Annotated[
+        str,
+        typer.Option(
+            "--product",
+            help=tr("점검할 DBMS: postgres 또는 mysql", "DBMS to audit: postgres or mysql"),
+        ),
+    ],
+    user: Annotated[
+        str,
+        typer.Option(
+            "--user",
+            "-u",
+            help=tr(
+                "접속 계정(읽기 전용으로 접속하며, 대부분 항목은 DBA 권한이 있어야 읽힙니다).",
+                "Login account (connected read-only; most items need DBA rights to read).",
+            ),
+        ),
+    ],
+    host: Annotated[
+        str, typer.Option("--host", help=tr("DB 호스트", "Database host"))
+    ] = "localhost",
+    port: Annotated[
+        int | None,
+        typer.Option(
+            "--port",
+            help=tr(
+                "포트(기본: PostgreSQL 5432, MySQL 3306)",
+                "Port (default: PostgreSQL 5432, MySQL 3306)",
+            ),
+        ),
+    ] = None,
+    dbname: Annotated[
+        str | None,
+        typer.Option(
+            "--dbname", help=tr("접속할 데이터베이스 이름", "Database name to connect to")
+        ),
+    ] = None,
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr("결과 JSON 파일(-는 표준 출력)", "Result JSON file (- for stdout)"),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    _use_language(lang)
+    prod = _db_product(product)
+    password = os.environ.get("WEBPOSTURE_DB_PASSWORD")
+    if password is None and sys.stdin.isatty():
+        password = (
+            typer.prompt(
+                tr("DB 비밀번호", "Database password"),
+                hide_input=True,
+                default="",
+                show_default=False,
+            )
+            or None
+        )
+    try:
+        client: MySQLClient | PostgresClient
+        if prod is Product.POSTGRESQL:
+            client = PostgresClient.connect(
+                host=host, port=port or 5432, dbname=dbname or "postgres", user=user,
+                password=password,
+            )  # fmt: skip
+        else:
+            client = MySQLClient.connect(
+                host=host, port=port or 3306, database=dbname, user=user, password=password
+            )
+    except Exception as exc:
+        raise _fail(
+            tr(
+                f"데이터베이스에 접속하지 못했습니다: {exc}",
+                f"Could not connect to the database: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    try:
+        result = run_db_audit(client)
+    finally:
+        with contextlib.suppress(Exception):
+            client.close()
+    text = render_db_audit(result)
+    if output == STDOUT:
+        typer.echo(text, nl=False)
+        return
+    path = Path(output) if output else Path("db-audit.json")
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"결과를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the result to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    _print_db_audit(result)
     _say(tr(f"결과: {path}", f"Result: {path}"))
 
 

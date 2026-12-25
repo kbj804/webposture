@@ -6,6 +6,21 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+데이터베이스에 읽기 전용으로 접속해 KISA 가이드의 DBMS 장(D-01~D-26)을 판정하는 새 점검 `webposture db-audit`를 추가했습니다. PostgreSQL과 MySQL을 대상으로 하며, 비밀번호 해시·접속 문자열 등 비밀 값은 결과에 남기지 않습니다.
+
+### 추가
+- `webposture db-audit`: DB에 읽기 전용(SELECT·SHOW만)으로 접속해 KISA DBMS 항목을 판정합니다. PostgreSQL·MySQL을 대상으로 하고, 대상이 아닌 제품(Oracle·MS-SQL·Altibase·Tibero·Cubrid)의 항목은 "해당 없음"으로 둡니다. 비밀번호는 `WEBPOSTURE_DB_PASSWORD` 환경 변수로 받아 결과·로그에 남기지 않고, 해시 알고리즘 항목은 저장된 해시가 강한 알고리즘인지 여부만 읽습니다. 드라이버는 추가 구성으로 설치합니다: `pip install 'webposture[dbaudit]'`.
+
+### 문서
+- README와 KISA 안내 문서(영어·한국어)에 `db-audit`의 범위와 한계(대상 제품, 읽기 전용, 비밀값 비노출, 확인 필요 항목)를 적었습니다.
+
+### 검증
+- 단위 테스트가 가짜 읽기 전용 클라이언트로 전 항목을 점검합니다(전체 단위 테스트 1,339개). 실제 PostgreSQL 16과 MySQL 8에서도 판정과 비밀값 비노출을 확인했습니다.
+
+### English summary
+
+Added `webposture db-audit`, a read-only DBMS audit for the KISA DBMS chapter (D-01 to D-26) that judges PostgreSQL and MySQL. It connects read-only (SELECT and SHOW only), never records a password hash, connection string or other secret, and for the hash-algorithm item reads only whether a stored hash uses a strong algorithm. Items not in scope for the connected product, and the other products the guide covers (Oracle, MS-SQL, Altibase, Tibero, Cubrid), are left "not applicable". The database drivers install with the `dbaudit` extra. Verdicts were checked against a running PostgreSQL 16 and MySQL 8 and by unit tests with a fake client; the English and Korean docs state the scope and limits.
+
 ## [0.7.0] - 2026-12-25
 
 서버 설정 점검(`webposture inspect`)이 IIS를 다루고, 새 명령 `webposture audit`가 KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정합니다. 능동 점검의 입력 탐색은 홈 페이지 너머 내부 페이지까지 넓혔습니다. 점검 결과 JSON 형식은 0.6.0과 같습니다.
