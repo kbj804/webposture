@@ -375,7 +375,7 @@ Not verified or not supported as of v0.7:
 | v0.5 | Five more checks for KISA guide items judged from outside (TLS enabled, error pages, WebDAV, HTTP methods), and for each guide item the tool does not judge, how to confirm it, in the HTML report | Released |
 | v0.6 | Judging the 19 server-side items of the KISA guide on the server (`webposture inspect`), five input-handling items against a verified domain (`webposture scan --active`), the assessment worksheet (`webposture assess init`), and an HTML report that carries them | Released |
 | v0.7 | IIS added to the server-side inspection, active checks that read a few linked same-host pages, and a new local OS audit (`webposture audit`) that judges the whole KISA Unix server chapter (U-01 to U-67) on Linux | Released |
-| v0.8 | A new DBMS audit (`webposture db-audit`) that judges the KISA DBMS chapter (D-01 to D-26) read-only over a connection, for PostgreSQL and MySQL | On main, not released yet |
+| v0.8 | A new DBMS audit (`webposture db-audit`) that judges the KISA DBMS chapter (D-01 to D-26) read-only over a connection, for PostgreSQL and MySQL | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

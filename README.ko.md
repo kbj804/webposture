@@ -375,7 +375,7 @@ v0.7 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.5 | KISA 가이드 항목 가운데 외부에서 판정하는 점검 5개 추가(TLS 활성화, 에러 페이지, WebDAV, HTTP 메서드), 도구가 판정하지 않는 가이드 항목의 확인 방법을 HTML 리포트에 수록 | 공개 |
 | v0.6 | KISA 가이드의 서버 설정 항목 19개를 서버에서 판정하는 점검(`webposture inspect`), 입력 처리 결함 5개를 인증한 도메인에 판정하는 능동 점검(`webposture scan --active`), 담당자 확인 기록지(`webposture assess init`), 결과를 함께 싣는 HTML 리포트 | 공개 |
 | v0.7 | 서버 설정 점검에 IIS 추가, 능동 점검이 같은 호스트의 링크된 페이지 몇 개까지 확인, KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정하는 새 로컬 점검(`webposture audit`) | 공개 |
-| v0.8 | DB에 읽기 전용으로 접속해 KISA DBMS 장(D-01~D-26)을 판정하는 새 점검(`webposture db-audit`), PostgreSQL·MySQL 대상 | main에 반영, 배포 전 |
+| v0.8 | DB에 읽기 전용으로 접속해 KISA DBMS 장(D-01~D-26)을 판정하는 새 점검(`webposture db-audit`), PostgreSQL·MySQL 대상 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 
