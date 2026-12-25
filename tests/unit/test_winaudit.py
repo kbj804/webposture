@@ -14,8 +14,8 @@ import pytest
 
 from webposture.i18n import Language, set_language
 from webposture.serverside.model import ItemStatus
-from webposture.winaudit import account
-from webposture.winaudit.collector import Collector, FakeCollector, LocalUser
+from webposture.winaudit import account, service
+from webposture.winaudit.collector import Collector, FakeCollector, LocalUser, ShareInfo
 from webposture.winaudit.model import AUDITED_CODES, TOTAL_GUIDE_ITEMS, WIN_ITEMS
 from webposture.winaudit.run import CHECKS, render_windows_audit, run_windows_audit
 
@@ -72,11 +72,18 @@ def test_every_item_is_judged_once() -> None:
 def test_unbuilt_categories_are_unknown() -> None:
     audit = run_windows_audit(good())
     by_code = {f.code: f for f in audit.findings}
-    # W-15 onward (service/patch/log/security) are not built yet.
-    assert by_code["W-15"].status is ItemStatus.UNKNOWN
+    # Account and service management (W-01 to W-37) are built; patch/log/security are not.
+    assert by_code["W-38"].status is ItemStatus.UNKNOWN
     assert by_code["W-64"].status is ItemStatus.UNKNOWN
     built = [c for c in AUDITED_CODES if c in CHECKS]
-    assert built == [f"W-{n:02d}" for n in range(1, 15)]
+    assert built == [f"W-{n:02d}" for n in range(1, 38)]
+
+
+def test_every_built_item_is_judged_on_a_clean_host() -> None:
+    audit = run_windows_audit(good())
+    built = {c for c in AUDITED_CODES if c in CHECKS}
+    judged = {f.code: f.status for f in audit.findings if f.code in built}
+    assert all(s is not ItemStatus.UNKNOWN for s in judged.values())
 
 
 def test_account_items_are_all_judged_on_a_clean_host() -> None:
@@ -150,6 +157,88 @@ def test_rename_administrator_is_review_with_the_name_not_a_secret(english: None
 def test_local_user_rid() -> None:
     assert ADMIN.rid == 500
     assert LocalUser(name="x", sid="not-a-sid", enabled=True).rid is None
+
+
+# --- service management ----------------------------------------------------------------
+
+
+def test_force_key_protection() -> None:
+    on = FakeCollector(
+        registry={FakeCollector.registry_key(service.CRYPTO, "ForceKeyProtection"): 2}
+    )
+    assert service.w15(on).status is ItemStatus.PASS
+    assert service.w15(FakeCollector()).status is ItemStatus.FAIL
+
+
+def test_share_everyone() -> None:
+    shares = (
+        ShareInfo(name="data", path="D:\\data", allows_everyone=True),
+        ShareInfo(name="IPC$", path="", allows_everyone=False),
+    )
+    assert service.w16(FakeCollector(shares=shares)).status is ItemStatus.FAIL
+    clean = (ShareInfo(name="data", path="D:\\data", allows_everyone=False),)
+    assert service.w16(FakeCollector(shares=clean)).status is ItemStatus.PASS
+
+
+def test_default_shares() -> None:
+    off = FakeCollector(registry={FakeCollector.registry_key(service.LANMAN, "AutoShareServer"): 0})
+    assert service.w17(off).status is ItemStatus.PASS
+    on = FakeCollector(
+        registry={FakeCollector.registry_key(service.LANMAN, "AutoShareServer"): 1},
+        shares=(ShareInfo(name="C$", path="C:\\", allows_everyone=False),),
+    )
+    assert service.w17(on).status is ItemStatus.FAIL
+
+
+def test_netbios_unbinding() -> None:
+    iface = f"{service.NETBT_IF}\\Tcpip_{{abc}}"
+    good_nb = FakeCollector(
+        subkeys={service.NETBT_IF: ("Tcpip_{abc}",)},
+        registry={FakeCollector.registry_key(iface, "NetbiosOptions"): 2},
+    )
+    assert service.w20(good_nb).status is ItemStatus.PASS
+    bad_nb = FakeCollector(
+        subkeys={service.NETBT_IF: ("Tcpip_{abc}",)},
+        registry={FakeCollector.registry_key(iface, "NetbiosOptions"): 0},
+    )
+    assert service.w20(bad_nb).status is ItemStatus.FAIL
+
+
+def test_absent_network_services_pass() -> None:
+    bare = FakeCollector()
+    assert service.w19(bare).status is ItemStatus.PASS  # IIS
+    assert service.w29(bare).status is ItemStatus.PASS  # SNMP
+    assert service.w25(bare).status is ItemStatus.PASS  # DNS
+    running = FakeCollector(services={"W3SVC": ("Running", "Auto")})
+    assert service.w19(running).status is ItemStatus.REVIEW
+
+
+def test_snmp_default_community_is_a_fail_without_naming_it() -> None:
+    col = FakeCollector(
+        services={"SNMP": ("Running", "Auto")},
+        value_names={f"{service.SNMP}\\ValidCommunities": ("public", "s3cr3t-community")},
+    )
+    found = service.w30(col)
+    assert found.status is ItemStatus.FAIL
+    # The actual (custom) community string never appears in the output; the summary may name
+    # the well-known defaults, which are not secret.
+    blob = found.summary + " ".join(found.evidence)
+    assert "s3cr3t-community" not in blob
+
+
+def test_terminal_encryption_level() -> None:
+    hi = FakeCollector(registry={FakeCollector.registry_key(service.RDP, "MinEncryptionLevel"): 3})
+    assert service.w28(hi).status is ItemStatus.PASS
+    lo = FakeCollector(registry={FakeCollector.registry_key(service.RDP, "MinEncryptionLevel"): 1})
+    assert service.w28(lo).status is ItemStatus.FAIL
+    assert service.w28(FakeCollector()).status is ItemStatus.REVIEW
+
+
+def test_idle_timeout() -> None:
+    ok = FakeCollector(registry={FakeCollector.registry_key(service.TSP, "MaxIdleTime"): 900_000})
+    assert service.w36(ok).status is ItemStatus.PASS
+    none_limit = FakeCollector(registry={FakeCollector.registry_key(service.TSP, "MaxIdleTime"): 0})
+    assert service.w36(none_limit).status is ItemStatus.FAIL
 
 
 # --- rendering and language ------------------------------------------------------------

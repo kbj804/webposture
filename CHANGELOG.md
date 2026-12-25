@@ -6,10 +6,10 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
-이 호스트의 Windows 설정을 읽어 KISA 가이드의 Windows 서버 항목(W-01~W-64)을 판정하는 새 점검 `webposture windows-audit`를 추가했습니다. 계정 관리 14개 항목부터 만들었고, 읽기만 하며 비밀 값은 결과에 남기지 않습니다.
+이 호스트의 Windows 설정을 읽어 KISA 가이드의 Windows 서버 항목(W-01~W-64)을 판정하는 새 점검 `webposture windows-audit`를 추가했습니다. 계정·서비스 관리 37개 항목부터 만들었고, 읽기만 하며 비밀 값은 결과에 남기지 않습니다.
 
 ### 추가
-- `webposture windows-audit`: Windows에서만 실행하며 보안 정책(`secedit`), 레지스트리, 로컬 계정·그룹(PowerShell)을 읽어 KISA Windows 서버 항목을 판정합니다. 지금은 계정 관리(W-01~W-14)를 판정하고, 나머지 범주(서비스·패치·로그·보안 관리)는 "점검 불가"로 둡니다. 읽기만 하고, 비밀번호 해시·SNMP 커뮤니티 문자열 등 비밀 값은 결과에 남기지 않습니다.
+- `webposture windows-audit`: Windows에서만 실행하며 보안 정책(`secedit`), 레지스트리, 로컬 계정·그룹(PowerShell)을 읽어 KISA Windows 서버 항목을 판정합니다. 지금은 계정·서비스 관리(W-01~W-37)를 판정하고, 나머지 범주(패치·로그·보안 관리)는 "점검 불가"로 둡니다. 읽기만 하고, 비밀번호 해시·SNMP 커뮤니티 문자열 등 비밀 값은 결과에 남기지 않습니다.
 
 ### 문서
 - README와 KISA 안내 문서(영어·한국어)에 `windows-audit`의 범위와 한계를 적었습니다.
@@ -19,7 +19,7 @@ Notable changes to this project. Each release has an English summary below the K
 
 ### English summary
 
-Added `webposture windows-audit`, a local Windows audit for the KISA Windows server chapter (W-01 to W-64). It runs on Windows only and reads the security policy (`secedit`), the registry, and the local accounts and groups (PowerShell) to judge the items. Account management (W-01 to W-14) is built; the other categories (service, patch, log and security management) are left "could not check" for now. It reads only and keeps no secret value (password hash, SNMP community string) in the result. The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run on a real windows-latest runner in CI.
+Added `webposture windows-audit`, a local Windows audit for the KISA Windows server chapter (W-01 to W-64). It runs on Windows only and reads the security policy (`secedit`), the registry, and the local accounts and groups (PowerShell) to judge the items. Account and service management (W-01 to W-37) are built; the other categories (patch, log and security management) are left "could not check" for now. It reads only and keeps no secret value (password hash, SNMP community string) in the result. The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run on a real windows-latest runner in CI.
 
 ## [0.8.0] - 2026-12-25
 
