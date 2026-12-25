@@ -1,9 +1,9 @@
 """Run the Unix audit on this host and render the result.
 
-The account-management items (U-01 to U-13) and the file- and directory-management items
-(U-14 to U-33) are judged so far, and only on Linux. On another operating system the items
-are left "could not check"; the guide also covers Solaris, AIX and HP-UX, which are not read
-yet.
+The account-management items (U-01 to U-13), the file- and directory-management items (U-14
+to U-33) and the service-management items (U-34 to U-63) are judged so far, and only on
+Linux. On another operating system the items are left "could not check"; the guide also
+covers Solaris, AIX and HP-UX, which are not read yet.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from webposture import __version__
 from webposture.i18n import get_language, tr
-from webposture.osaudit import accounts, files
+from webposture.osaudit import accounts, files, services
 from webposture.osaudit.facts import Facts, load
 from webposture.osaudit.model import (
     AUDITED_CODES,
@@ -75,7 +75,7 @@ def run_audit(root: Path | str = "/", *, os_name: str | None = None) -> OsAudit:
             )
     else:
         facts = load(root)
-        for code, check, needed in (*accounts.CHECKS, *files.CHECKS):
+        for code, check, needed in (*accounts.CHECKS, *files.CHECKS, *services.CHECKS):
             result = _guarded(code, check, facts)
             findings.append(os_hold_back(result, facts.unreadable(*needed)))
         done = len(AUDITED_CODES)

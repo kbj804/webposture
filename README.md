@@ -153,7 +153,7 @@ webposture scan example.com --format html        # write report.html, a check re
 webposture scan example.com --format html --baseline before.json   # compare with an earlier JSON result
 webposture report result.json          # write the HTML report again from a saved JSON result
 webposture inspect                     # judge the KISA server-side items from this server's Nginx, Apache, Tomcat and IIS configuration
-webposture audit                       # judge the KISA Unix server items from this host's OS settings (account and file/directory items, Linux, so far)
+webposture audit                       # judge the KISA Unix server items from this host's OS settings (account, file/directory and service items, Linux, so far)
 webposture assess init                 # write the worksheet (assessment.yaml) for the assessor to fill in
 webposture report result.json --inspection inspection.json --assessment assessment.yaml   # all three in one report
 webposture scan example.com --fail-under B       # exit code 1 when readiness is below B (for CI)
