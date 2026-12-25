@@ -1,8 +1,9 @@
 """Run the Unix audit on this host and render the result.
 
-Only the account-management items (U-01 to U-13) are judged so far, and only on Linux. On
-another operating system the items are left "could not check"; the guide also covers
-Solaris, AIX and HP-UX, which are not read yet.
+The account-management items (U-01 to U-13) and the file- and directory-management items
+(U-14 to U-33) are judged so far, and only on Linux. On another operating system the items
+are left "could not check"; the guide also covers Solaris, AIX and HP-UX, which are not read
+yet.
 """
 
 from __future__ import annotations
@@ -15,13 +16,16 @@ from pathlib import Path
 
 from webposture import __version__
 from webposture.i18n import get_language, tr
-from webposture.osaudit import accounts
+from webposture.osaudit import accounts, files
 from webposture.osaudit.facts import Facts, load
 from webposture.osaudit.model import (
     AUDITED_CODES,
+    OS_ITEMS,
     TOTAL_GUIDE_ITEMS,
+    Category,
     OsAudit,
     OsFinding,
+    category_label,
     finding,
     os_hold_back,
 )
@@ -71,17 +75,22 @@ def run_audit(root: Path | str = "/", *, os_name: str | None = None) -> OsAudit:
             )
     else:
         facts = load(root)
-        for code, check, needed in accounts.CHECKS:
+        for code, check, needed in (*accounts.CHECKS, *files.CHECKS):
             result = _guarded(code, check, facts)
             findings.append(os_hold_back(result, facts.unreadable(*needed)))
         done = len(AUDITED_CODES)
+        covered = [c for c in Category if any(OS_ITEMS[k].category == c for k in AUDITED_CODES)]
+        missing = [c for c in Category if c not in covered]
+        # category_label follows the active language, so one pair of labels fits both arms.
+        covered_label = ", ".join(category_label(c) for c in covered)
+        missing_label = ", ".join(category_label(c) for c in missing)
         notes.append(
             tr(
-                f"계정 관리 {done}개 항목을 점검했습니다. Unix 장 전체 {TOTAL_GUIDE_ITEMS}개 중 "
-                "나머지 분야(파일·디렉터리, 서비스, 패치, 로그)는 아직 점검하지 않습니다.",
-                f"Judged {done} account-management items. Of the {TOTAL_GUIDE_ITEMS} Unix "
-                "items, the other categories (file/directory, service, patch, log) are not "
-                "judged yet.",
+                f"{covered_label} 분야 {done}개 항목을 점검했습니다. Unix 장 전체 "
+                f"{TOTAL_GUIDE_ITEMS}개 중 나머지 분야({missing_label})는 아직 점검하지 "
+                "않습니다.",
+                f"Judged {done} items in: {covered_label}. Of the {TOTAL_GUIDE_ITEMS} Unix "
+                f"items, the other categories ({missing_label}) are not judged yet.",
             )
         )
 

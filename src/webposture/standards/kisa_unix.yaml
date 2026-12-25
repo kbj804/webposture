@@ -2,8 +2,8 @@
 #
 # 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
 # 상세가이드」의 Unix 서버 장(U-01 ~ U-67, 전체 67개 항목; 계정 13, 파일·디렉터리 20,
-# 서비스 30, 패치 1, 로그 3). 이 파일에는 webposture가 현재 점검하는 계정 관리 항목
-# (U-01 ~ U-13)만 들어 있고, 나머지 분야는 구현하면서 추가한다.
+# 서비스 30, 패치 1, 로그 3). 이 파일에는 webposture가 현재 점검하는 계정 관리(U-01 ~ U-13)와
+# 파일·디렉터리(U-14 ~ U-33) 항목이 들어 있고, 나머지 분야는 구현하면서 추가한다.
 #
 # 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
 # webposture가 우리말로 옮긴 것이고 원문 그대로가 아니다. name_en은 그 영어 표기다.
@@ -78,3 +78,103 @@ items:
     category: account
     name: "안전한 비밀번호 암호화 알고리즘"
     name_en: "Strong password hash algorithm"
+  U-14:
+    importance: high
+    category: file
+    name: "root 홈·PATH 디렉터리 권한 설정"
+    name_en: "root PATH setting"
+  U-15:
+    importance: high
+    category: file
+    name: "파일 및 디렉터리 소유자 설정"
+    name_en: "File and directory ownership"
+  U-16:
+    importance: high
+    category: file
+    name: "/etc/passwd 파일 소유자 및 권한"
+    name_en: "/etc/passwd owner and permissions"
+  U-17:
+    importance: high
+    category: file
+    name: "시스템 시작 스크립트 권한 설정"
+    name_en: "Start-up script permissions"
+  U-18:
+    importance: high
+    category: file
+    name: "/etc/shadow 파일 소유자 및 권한"
+    name_en: "/etc/shadow owner and permissions"
+  U-19:
+    importance: high
+    category: file
+    name: "/etc/hosts 파일 소유자 및 권한"
+    name_en: "/etc/hosts owner and permissions"
+  U-20:
+    importance: high
+    category: file
+    name: "/etc/(x)inetd.conf 파일 소유자 및 권한"
+    name_en: "inetd/xinetd config owner and permissions"
+  U-21:
+    importance: high
+    category: file
+    name: "/etc/(r)syslog.conf 파일 소유자 및 권한"
+    name_en: "syslog config owner and permissions"
+  U-22:
+    importance: high
+    category: file
+    name: "/etc/services 파일 소유자 및 권한"
+    name_en: "/etc/services owner and permissions"
+  U-23:
+    importance: high
+    category: file
+    name: "SUID·SGID·스티키 비트 설정 파일 점검"
+    name_en: "SUID/SGID/sticky-bit files"
+  U-24:
+    importance: high
+    category: file
+    name: "환경변수 파일 소유자 및 권한"
+    name_en: "Environment file owner and permissions"
+  U-25:
+    importance: high
+    category: file
+    name: "world writable 파일 점검"
+    name_en: "World-writable files"
+  U-26:
+    importance: high
+    category: file
+    name: "/dev의 비장치 파일 점검"
+    name_en: "Non-device files in /dev"
+  U-27:
+    importance: high
+    category: file
+    name: ".rhosts·hosts.equiv 사용 제한"
+    name_en: "Restrict .rhosts and hosts.equiv"
+  U-28:
+    importance: high
+    category: file
+    name: "접속 IP 및 포트 제한"
+    name_en: "Restrict connecting IPs and ports"
+  U-29:
+    importance: low
+    category: file
+    name: "hosts.lpd 파일 소유자 및 권한"
+    name_en: "hosts.lpd owner and permissions"
+  U-30:
+    importance: medium
+    category: file
+    name: "UMASK 설정 관리"
+    name_en: "UMASK setting"
+  U-31:
+    importance: medium
+    category: file
+    name: "홈 디렉터리 소유자 및 권한"
+    name_en: "Home directory owner and permissions"
+  U-32:
+    importance: medium
+    category: file
+    name: "홈 디렉터리 존재 관리"
+    name_en: "Home directory existence"
+  U-33:
+    importance: low
+    category: file
+    name: "숨겨진 파일 및 디렉터리 점검"
+    name_en: "Hidden files and directories"

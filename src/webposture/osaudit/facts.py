@@ -136,6 +136,10 @@ class Facts:
             )
         return entries
 
+    def uid_names(self) -> dict[int, str]:
+        """A map from UID to account name, from /etc/passwd (empty when it cannot be read)."""
+        return {e.uid: e.name for e in (self.passwd() or []) if e.uid is not None}
+
     def kv(self, relpath: str) -> dict[str, str] | None:
         """A simple ``KEY value`` or ``key = value`` file as a dict (last value wins, lower
         case keys). ``None`` when the file is absent or unreadable."""
