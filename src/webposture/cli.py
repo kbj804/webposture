@@ -32,6 +32,8 @@ from webposture.checks import get_check, load_checks
 from webposture.exit_codes import ExitCode
 from webposture.i18n import Language, parse_language, set_language, tr, use_language
 from webposture.models import Report, Target, severity_label
+from webposture.osaudit.model import OS_ITEMS, OsAudit
+from webposture.osaudit.run import render_audit, run_audit
 from webposture.ownership.dns_verify import check_txt
 from webposture.ownership.domain import InvalidDomainError, parse_target
 from webposture.ownership.guard import (
@@ -970,6 +972,83 @@ def inspect_command(
             "To put it into a report: webposture report result.json --inspection " + str(path),
         )
     )
+
+
+def _print_audit(result: OsAudit) -> None:
+    """The audit as a table: one line per item, then the items to act on."""
+    table = Table(show_header=True, header_style="bold")
+    table.add_column(tr("항목", "Item"))
+    table.add_column(tr("이름", "Name"))
+    table.add_column(tr("결과", "Result"))
+    for found in result.findings:
+        item = OS_ITEMS.get(found.code)
+        title = item.title if item else ""
+        table.add_row(found.code, title, item_status_label(found.status))
+    out.print(table)
+    for found in result.findings:
+        if found.status not in {ItemStatus.FAIL, ItemStatus.REVIEW, ItemStatus.UNKNOWN}:
+            continue
+        label = item_status_label(found.status)
+        _say(f"[{label}] {found.code}: {found.summary}")
+        for line in found.evidence:
+            _say(f"    {line}")
+    for note in result.notes:
+        _say(tr(f"참고: {note}", f"Note: {note}"))
+
+
+@app.command(
+    name="audit",
+    help=tr(
+        "이 서버의 운영체제 설정을 읽어 KISA 가이드의 Unix 서버 항목을 판정합니다. 서버에서 "
+        "실행하며, 네트워크 요청을 보내지 않고 아무것도 바꾸지 않습니다. 섀도 파일 등 비밀 "
+        "값은 읽지 않습니다. 현재 계정 관리 항목(U-01~U-13)을 Linux에서 점검합니다.",
+        "Read this server's operating-system settings and judge the Unix server items of "
+        "the KISA guide. Run it on the server; it sends no network request and changes "
+        "nothing, and it does not read the shadow file or other secrets. It judges the "
+        "account-management items (U-01 to U-13) on Linux so far.",
+    ),
+)
+def audit_command(
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr("결과 JSON 파일(-는 표준 출력)", "Result JSON file (- for stdout)"),
+        ),
+    ] = None,
+    root: Annotated[
+        Path | None,
+        typer.Option(
+            "--root",
+            help=tr(
+                "점검할 파일 트리의 루트(기본값 /). 수집한 설정 사본을 점검할 때 씁니다.",
+                "Root of the file tree to audit (default /). Use it to audit a copied set "
+                "of settings.",
+            ),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    _use_language(lang)
+    result = run_audit(root or Path("/"))
+    text = render_audit(result)
+    if output == STDOUT:
+        typer.echo(text, nl=False)
+        return
+    path = Path(output) if output else Path("os-audit.json")
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"결과를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the result to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    _print_audit(result)
+    _say(tr(f"결과: {path}", f"Result: {path}"))
 
 
 @assess_app.command(

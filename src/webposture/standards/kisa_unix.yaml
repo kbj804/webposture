@@ -1,0 +1,80 @@
+# KISA 가이드의 Unix 서버 항목: 코드, 중요도, 분류, 이름.
+#
+# 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
+# 상세가이드」의 Unix 서버 장(U-01 ~ U-67, 전체 67개 항목; 계정 13, 파일·디렉터리 20,
+# 서비스 30, 패치 1, 로그 3). 이 파일에는 webposture가 현재 점검하는 계정 관리 항목
+# (U-01 ~ U-13)만 들어 있고, 나머지 분야는 구현하면서 추가한다.
+#
+# 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
+# webposture가 우리말로 옮긴 것이고 원문 그대로가 아니다. name_en은 그 영어 표기다.
+# 가이드 원문(판단 기준 등)은 공개 저장소에 넣지 않는다.
+#
+# category: account(계정), file(파일·디렉터리), service(서비스), patch(패치), log(로그).
+# importance: high(상), medium(중), low(하).
+
+items:
+  U-01:
+    importance: high
+    category: account
+    name: "root 계정 원격 접속 제한"
+    name_en: "Restrict remote root login"
+  U-02:
+    importance: high
+    category: account
+    name: "비밀번호 관리정책 설정"
+    name_en: "Password policy"
+  U-03:
+    importance: high
+    category: account
+    name: "계정 잠금 임계값 설정"
+    name_en: "Account lockout threshold"
+  U-04:
+    importance: high
+    category: account
+    name: "비밀번호 파일 보호"
+    name_en: "Password file protection (shadow)"
+  U-05:
+    importance: high
+    category: account
+    name: "root 이외의 UID 0 금지"
+    name_en: "No non-root UID 0"
+  U-06:
+    importance: medium
+    category: account
+    name: "사용자 계정 su 제한"
+    name_en: "Restrict su to a group"
+  U-07:
+    importance: low
+    category: account
+    name: "불필요한 계정 제거"
+    name_en: "Remove unnecessary accounts"
+  U-08:
+    importance: medium
+    category: account
+    name: "관리자 그룹 최소 계정"
+    name_en: "Minimal admin group membership"
+  U-09:
+    importance: low
+    category: account
+    name: "계정이 없는 GID 금지"
+    name_en: "No group without an account"
+  U-10:
+    importance: medium
+    category: account
+    name: "동일한 UID 금지"
+    name_en: "No duplicate UID"
+  U-11:
+    importance: low
+    category: account
+    name: "사용자 Shell 점검"
+    name_en: "Shell of non-login accounts"
+  U-12:
+    importance: low
+    category: account
+    name: "세션 종료 시간 설정"
+    name_en: "Session timeout"
+  U-13:
+    importance: medium
+    category: account
+    name: "안전한 비밀번호 암호화 알고리즘"
+    name_en: "Strong password hash algorithm"

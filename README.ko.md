@@ -153,6 +153,7 @@ webposture scan example.com --format html        # 점검 결과보고서 형식
 webposture scan example.com --format html --baseline before.json   # 이전 JSON 결과와 비교
 webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
 webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat, IIS 설정을 읽어 KISA 서버 설정 항목 판정
+webposture audit                       # 이 호스트의 OS 설정을 읽어 KISA Unix 서버 항목 판정(현재 계정 항목, Linux)
 webposture assess init                 # 담당자가 채울 확인 기록지(assessment.yaml) 생성
 webposture report result.json --inspection inspection.json --assessment assessment.yaml   # 세 결과를 한 리포트로
 webposture scan example.com --fail-under B       # 준비도가 B보다 낮으면 종료 코드 1 (CI용)
