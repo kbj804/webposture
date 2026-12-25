@@ -74,9 +74,14 @@ def nonowner_write(mode: int) -> bool:
     return bool(mode & 0o022)
 
 
+def _is_root(uid: int, names: dict[int, str]) -> bool:
+    """Whether the UID is the root account: UID 0, or a UID that /etc/passwd names ``root``."""
+    return uid == 0 or names.get(uid, "") == "root"
+
+
 def _owner_ok(uid: int, names: dict[int, str], allowed: set[str]) -> bool:
     """Whether the owning UID is root or an account whose name is in ``allowed``."""
-    if uid == 0:
+    if _is_root(uid, names):
         return True
     return names.get(uid, "") in allowed
 
@@ -256,7 +261,7 @@ def u17_startup_scripts(facts: Facts) -> OsFinding:
             rel = _display(facts, path)
             mode = stat_module.S_IMODE(info.st_mode)
             scripts.append(rel)
-            if info.st_uid != 0 or (mode & 0o002):
+            if not _is_root(info.st_uid, names) or (mode & 0o002):
                 owner = names.get(info.st_uid, str(info.st_uid))
                 bad.append(f"{rel}: {owner} {mode:04o}")
     if not scripts:
@@ -567,7 +572,7 @@ def u31_home_perm(facts: Facts) -> OsFinding:
         if (
             entry.uid is None
             or entry.uid < LOGIN_UID_MIN
-            or entry.name == "nobody"
+            or entry.name in ("nobody", "root")
             or not entry.home
         ):
             continue
@@ -601,7 +606,7 @@ def u32_home_exists(facts: Facts) -> OsFinding:
         if (
             entry.uid is None
             or entry.uid < LOGIN_UID_MIN
-            or entry.name == "nobody"
+            or entry.name in ("nobody", "root")
             or not entry.home
         ):
             continue
