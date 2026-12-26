@@ -1,10 +1,10 @@
 """Run the Unix audit on this host and render the result.
 
-On Linux all five categories of the Unix chapter are judged (account U-01 to U-13, file and
-directory U-14 to U-33, service U-34 to U-63, patch U-64, log U-65 to U-67). The guide treats
-Solaris, AIX and HP-UX as the same chapter with per-OS files and commands; on those families
-the categories ported so far (see ``PORTED_BY_FAMILY``) are judged and the rest are left
-"could not check". On any other operating system every item is left "could not check".
+The guide treats Solaris, Linux, AIX and HP-UX as the same chapter with per-OS files and
+commands. On each of them all five categories are judged (account U-01 to U-13, file and
+directory U-14 to U-33, service U-34 to U-63, patch U-64, log U-65 to U-67), reading that
+operating system's own files. On any other operating system every item is left
+"could not check".
 """
 
 from __future__ import annotations

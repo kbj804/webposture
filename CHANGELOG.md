@@ -6,6 +6,15 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-26
+
+### 문서
+- `webposture audit`의 도움말과 설명 문구를 실제 동작에 맞게 고쳤습니다. 0.10.0에서 Unix 점검을 Solaris·AIX·HP-UX로 넓혔는데도 `audit --help`와 일부 모듈 설명이 "Solaris·AIX·HP-UX는 아직 판정하지 않습니다"라고 남아 있었습니다. 기능 변화는 없고 문구만 바로잡았으며, README 로드맵의 v0.10 상태도 "공개"로 바꿨습니다.
+
+### English summary
+
+Documentation only: corrected the help and docstrings of `webposture audit` to match its behaviour. Version 0.10.0 extended the Unix audit to Solaris, AIX and HP-UX, but `audit --help` and a few module docstrings still said those operating systems were not judged yet. No behaviour changed; only the wording was fixed, and the README roadmap's v0.10 status is now "Released".
+
 ## [0.10.0] - 2026-12-26
 
 Unix 서버 점검을 Solaris·AIX·HP-UX로 넓혔습니다. Unix 장 전체(U-01~U-67)를 각 OS의 파일에서 읽어 판정합니다. 파일로 볼 수 없는 서비스 관리자(SMF·lssrc·rc.config.d)로 켜져 있을 수 있는 항목은 양호로 두지 않고 "확인 필요"로 둡니다.
@@ -371,6 +380,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.10.1]: https://github.com/kbj804/webposture/releases/tag/v0.10.1
 [0.10.0]: https://github.com/kbj804/webposture/releases/tag/v0.10.0
 [0.9.0]: https://github.com/kbj804/webposture/releases/tag/v0.9.0
 [0.8.0]: https://github.com/kbj804/webposture/releases/tag/v0.8.0

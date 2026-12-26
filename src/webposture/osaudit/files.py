@@ -1,4 +1,4 @@
-"""The file- and directory-management items of the KISA Unix chapter (U-14 to U-33), on Linux.
+"""The file- and directory-management items of the KISA Unix chapter (U-14 to U-33), per OS.
 
 Most items read the owner and permission bits of a known file. A few need a filesystem scan
 (no-owner files, SUID/SGID, world-writable, device files, hidden files); those are bounded

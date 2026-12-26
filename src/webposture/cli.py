@@ -1009,13 +1009,18 @@ def _print_audit(result: OsAudit) -> None:
     help=tr(
         "이 서버의 운영체제 설정을 읽어 KISA 가이드의 Unix 서버 항목을 판정합니다. 서버에서 "
         "실행하며, 네트워크 요청을 보내지 않고 아무것도 바꾸지 않습니다. 섀도 파일 등 비밀 "
-        "값은 읽지 않습니다. KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 점검합니다. 다른 "
-        "운영체제(Solaris·AIX·HP-UX)는 아직 판정하지 않습니다.",
+        "값은 읽지 않습니다. KISA Unix 서버 장 전체(U-01~U-67)를 Linux·Solaris·AIX·HP-UX에서 "
+        "판정하며, Solaris·AIX·HP-UX에서는 각 OS의 파일에서 읽습니다. 파일로 볼 수 없는 서비스 "
+        "관리자(SMF·lssrc·rc.config.d)로 서비스가 켜져 있을 수 있는 항목은 확인 필요로 두고, "
+        "그 밖의 운영체제에서는 모든 항목을 점검 불가로 둡니다.",
         "Read this server's operating-system settings and judge the Unix server items of "
         "the KISA guide. Run it on the server; it sends no network request and changes "
         "nothing, and it does not read the shadow file or other secrets. It judges the "
-        "whole KISA Unix server chapter (U-01 to U-67) on Linux; the other operating "
-        "systems (Solaris, AIX, HP-UX) are not judged yet.",
+        "whole KISA Unix server chapter (U-01 to U-67) on Linux, Solaris, AIX and HP-UX, "
+        "reading each operating system's own files on Solaris, AIX and HP-UX; service-state "
+        'items are left "needs review" where a manager it cannot read (SMF, lssrc, '
+        'rc.config.d) could still have the service on, and every item is "could not check" '
+        "on any other operating system.",
     ),
 )
 def audit_command(

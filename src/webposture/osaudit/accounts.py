@@ -1,4 +1,4 @@
-"""The account-management items of the KISA Unix chapter (U-01 to U-13), judged on Linux.
+"""The account-management items of the KISA Unix chapter (U-01 to U-13), judged per OS family.
 
 Each check reads from :class:`~webposture.osaudit.facts.Facts` and returns one finding.
 A pass that rests on a file that existed but could not be read is held back to "could not

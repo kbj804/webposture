@@ -1,4 +1,4 @@
-"""The service-management items of the KISA Unix chapter (U-34 to U-63), on Linux.
+"""The service-management items of the KISA Unix chapter (U-34 to U-63), per OS family.
 
 Many items ask whether a network service is turned off. On a real host the guide runs
 ``systemctl``/``svcs``/``ps``; this audit only reads files, so it judges a service's

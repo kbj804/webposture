@@ -1,4 +1,4 @@
-"""The patch- and log-management items of the KISA Unix chapter (U-64 to U-67), on Linux.
+"""The patch- and log-management items of the KISA Unix chapter (U-64 to U-67), per OS family.
 
 U-64 (patch policy) and U-66 (logging policy) turn on operational policy and up-to-date
 version information, which a file-only audit cannot settle, so they are reported "needs

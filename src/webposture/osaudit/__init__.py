@@ -11,6 +11,7 @@ nothing and changes nothing. It never reads the contents of the shadow password 
 other secret; it looks at file permissions and at configuration, not at password hashes.
 Where a file it needs cannot be read, the item is "could not check" rather than a pass.
 
-The guide covers Solaris, Linux, AIX and HP-UX. This module judges a Linux host; on another
-operating system the items are left "could not check" until that system is supported.
+The guide covers Solaris, Linux, AIX and HP-UX. This module judges a Linux, Solaris, AIX or
+HP-UX host, reading each system's own files; on any other operating system the items are left
+"could not check".
 """

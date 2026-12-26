@@ -379,7 +379,7 @@ Not verified or not supported as of v0.7:
 | v0.7 | IIS added to the server-side inspection, active checks that read a few linked same-host pages, and a new local OS audit (`webposture audit`) that judges the whole KISA Unix server chapter (U-01 to U-67) on Linux | Released |
 | v0.8 | A new DBMS audit (`webposture db-audit`) that judges the KISA DBMS chapter (D-01 to D-26) read-only over a connection, for PostgreSQL and MySQL | Released |
 | v0.9 | A new local Windows audit (`webposture windows-audit`) that judges the whole KISA Windows server chapter (W-01 to W-64) on Windows | Released |
-| v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | On main, not released yet |
+| v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

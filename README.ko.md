@@ -379,7 +379,7 @@ v0.7 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 | v0.7 | 서버 설정 점검에 IIS 추가, 능동 점검이 같은 호스트의 링크된 페이지 몇 개까지 확인, KISA Unix 서버 장 전체(U-01~U-67)를 Linux에서 판정하는 새 로컬 점검(`webposture audit`) | 공개 |
 | v0.8 | DB에 읽기 전용으로 접속해 KISA DBMS 장(D-01~D-26)을 판정하는 새 점검(`webposture db-audit`), PostgreSQL·MySQL 대상 | 공개 |
 | v0.9 | 이 호스트의 설정을 읽어 KISA Windows 서버 장(W-01~W-64)을 판정하는 새 로컬 점검(`webposture windows-audit`), 장 전체 | 공개 |
-| v0.10 | 로컬 Unix 점검(`webposture audit`)을 Solaris·AIX·HP-UX로 확장해, KISA Unix 장 전체(U-01~U-67)를 네 Unix 계열에서 판정 | main에 반영, 배포 전 |
+| v0.10 | 로컬 Unix 점검(`webposture audit`)을 Solaris·AIX·HP-UX로 확장해, KISA Unix 장 전체(U-01~U-67)를 네 Unix 계열에서 판정 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 
