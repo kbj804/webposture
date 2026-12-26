@@ -30,10 +30,9 @@ def mask_secret(line: str) -> str:
         (r"(snmp-server\s+community\s+)(\S+)", r"\1<redacted>"),
         (
             r"(snmp-server\s+host\s+\S+(?:\s+(?:vrf\s+\S+|informs|traps|udp-port\s+\d+))*"
-            r"\s+version\s+(?:1|2c|3(?:\s+\S+){0,2})\s+)(\S+)",
+            r"(?:\s+version\s+(?:1|2c|3(?:\s+\S+){0,2}))?\s+)(?!version\b)(\S+)",
             r"\1<redacted>",
         ),
-        (r"(snmp-server\s+host\s+(?:\d{1,3}\.){3}\d{1,3}\s+)(\S+)\s*$", r"\1<redacted>"),
         # SNMPv3 auth and priv keys (snmp-server user ...).
         (r"(\bauth\s+(?:sha\d*|md5)\s+)(\S+)", r"\1<redacted>"),
         (r"(\bpriv\s+(?:aes(?:\s+\d+)?|3des|des)\s+)(\S+)", r"\1<redacted>"),

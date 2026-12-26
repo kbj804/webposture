@@ -145,6 +145,9 @@ def test_secrets_are_masked_in_evidence() -> None:
         "username admin privilege 15 password 0 UserPassXYZ\n"
         "snmp-server community TopSecretComm RW\n"
         "snmp-server host 10.0.0.9 version 2c HostCommStr\n"
+        "snmp-server host 10.0.0.8 HostCommPlain config bgp\n"
+        "snmp-server host 10.0.0.7 vrf MGMT HostCommVrf\n"
+        "snmp-server host nms.example.com HostCommName\n"
         "snmp-server user bob grp auth sha AuthKeySha99 priv aes 128 PrivKeyAes88\n"
     )
     audit = run_net_audit(config)
@@ -154,6 +157,9 @@ def test_secrets_are_masked_in_evidence() -> None:
         "UserPassXYZ",
         "TopSecretComm",
         "HostCommStr",
+        "HostCommPlain",
+        "HostCommVrf",
+        "HostCommName",
         "AuthKeySha99",
         "PrivKeyAes88",
     ]:
