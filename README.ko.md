@@ -105,7 +105,7 @@ webposture는 초기 단계(0.x)의 도구입니다. 판정 로직은 테스트 
 | 배포 파이프라인 점검 | 준비도가 기준 등급에 미치지 못하거나 중요도 상인 항목이 취약이면 작업을 실패 처리할 수 있는 종료 코드와 JSON 출력 |
 | 양자내성암호 전환 현황 추적 | 준비도 점수, 항목별 점수, 지원하는 키 교환 그룹을 담은 JSON. 정기적으로 수집하여 추이를 확인합니다 |
 
-상황별 명령, GitHub Actions 워크플로, 한계는 [docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md)에 정리했습니다.
+상황별 명령, GitHub Actions 워크플로, 한계는 [docs/use-cases.ko.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.ko.md)에 정리했습니다. 직접 운영하는 사이트 한 곳을 점검하고 조치한 과정은 [docs/case-study.ko.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.ko.md)에 기록했습니다.
 
 ## 기능
 

@@ -105,7 +105,7 @@ webposture is at an early stage (0.x). The verdict logic was checked against tes
 | A check in a delivery pipeline | Exit codes and JSON output that fail a job when readiness is below a grade or a check of high severity fails |
 | Tracking the migration to post-quantum cryptography | The readiness score, its breakdown and the supported key exchange groups as JSON, collected on a schedule |
 
-The commands, a GitHub Actions workflow and the limits of each case are in [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md).
+The commands, a GitHub Actions workflow and the limits of each case are in [docs/use-cases.md](https://github.com/kbj804/webposture/blob/main/docs/use-cases.md). How one site that the author runs was checked and fixed is recorded in [docs/case-study.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.md).
 
 ## What it does
 

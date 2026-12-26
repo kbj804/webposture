@@ -6,6 +6,14 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 문서
+
+- 적용 사례 문서([docs/case-study.ko.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.ko.md))를 추가했습니다. 작성자가 직접 운영하는 사이트 한 곳을 2026년 12월 22일부터 25일까지 다섯 차례 점검하고 조치한 과정(CDN 설정, CAA 레코드, DNSSEC)과 남은 항목, 한계를 기록했습니다. 도메인은 밝히지 않습니다. README의 활용 사례 절에 링크를 추가했습니다.
+
+### English summary
+
+Documentation only. A new document, [docs/case-study.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.md), records how one site that the author runs was scanned five times from December 22 to 25, 2026 and fixed (CDN settings, a CAA record, DNSSEC), with what remains and the limits. The domain is not named. The README links to it from the use cases section.
+
 ## [0.9.0] - 2026-12-25
 
 이 호스트의 Windows 설정을 읽어 KISA 가이드의 Windows 서버 장 전체(W-01~W-64)를 판정하는 새 점검 `webposture windows-audit`를 추가했습니다. 읽기만 하며 비밀 값은 결과에 남기지 않습니다.
