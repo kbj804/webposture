@@ -11,7 +11,7 @@ What it sends, all of it to the verified host and none of it with a request body
    not there. When the answer redirects within the host, the target is requested once.
    The start of the answer is also read as the site's error page.
 2. One ``GET`` for each path in :data:`PATHS`: six directories, four repository and
-   environment files, seven default pages of server software, eight administrator paths.
+   environment files, seven default pages of server software, ten administrator paths.
 3. For an administrator path that redirects within the host, the redirect target, once.
 4. Two ``OPTIONS`` requests, for ``/`` and for the path that cannot exist, and one
    ``TRACE`` request for ``/``. They ask which methods the server offers. None of the
@@ -50,8 +50,8 @@ from webposture.probes.http import Fetched, _RequestFailedError, _Session, same_
 from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
 from webposture.probes.tls_cert import trusted_context
 
-MAX_REQUESTS = 40
-"""Upper bound on the requests of this probe. The paths and methods below need at most 38."""
+MAX_REQUESTS = 44
+"""Upper bound on the requests of this probe. The paths and methods below need at most 42."""
 
 MAX_SILENT = 3
 """Unanswered requests in a row after which the probe stops."""
@@ -241,6 +241,8 @@ PATHS: tuple[ProbePath, ...] = (
     ProbePath(ADMIN, "/adm/"),
     ProbePath(ADMIN, "/wp-login.php"),
     ProbePath(ADMIN, "/phpmyadmin/"),
+    ProbePath(ADMIN, "/adminer.php"),
+    ProbePath(ADMIN, "/adminer/"),
     ProbePath(ADMIN, "/manager/html"),
 )
 """Every path the probe asks for, in order. Changing this list changes what a scan sends,

@@ -164,8 +164,8 @@ ERROR_PAGE_CHECKS = ("EXP-05", "EXP-06")
 
 
 def test_the_list_is_fixed_and_small() -> None:
-    assert len(PATHS) == 25
-    assert [len(paths_of(group)) for group in GROUPS] == [6, 4, 7, 8]
+    assert len(PATHS) == 27
+    assert [len(paths_of(group)) for group in GROUPS] == [6, 4, 7, 10]
     assert len({item.path for item in PATHS}) == len(PATHS)
     for item in PATHS:
         assert item.path.startswith("/")

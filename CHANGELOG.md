@@ -19,9 +19,15 @@ Notable changes to this project. Each release has an English summary below the K
 ### 검증
 - 판정 로직은 가짜 collector로 단위 테스트합니다. CI는 실제 windows-latest 러너에서 점검을 한 번 돌려 64개 항목이 모두 판정되는지 확인합니다.
 
+### 개선
+- 노출 점검 EXP-04의 관리자 경로에 데이터베이스 관리 도구 경로(`/adminer.php`, `/adminer/`)를 추가했습니다.
+- 점검 항목 해설에 안내를 보강했습니다. HDR-01(CSP)은 공용 CDN 전체 허용에 대한 주의와 CSP의 한계를, EXP-04는 배포 직후 재점검을 설명합니다.
+
 ### English summary
 
 Added `webposture windows-audit`, a local Windows audit for the whole KISA Windows server chapter (W-01 to W-64): account, service, patch, log and security management. It runs on Windows only and reads the security policy (`secedit`), the registry, the services and shares, and the local accounts and groups (PowerShell) to judge the items. Concrete registry, service and policy settings are judged pass or fail; items that turn on business judgement, a file ACL or domain membership are left "needs review". It reads only and keeps no secret value (password hash, SNMP community string) in the result. The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run on a real windows-latest runner in CI.
+
+Also expanded the exposure check EXP-04 with database-administration tool paths (`/adminer.php`, `/adminer/`), and added guidance to the check docs: HDR-01 (CSP) on the risk of allowing a whole shared public CDN and on the limits of a CSP, and EXP-04 on re-checking right after a deployment.
 
 ## [0.8.0] - 2026-12-25
 
