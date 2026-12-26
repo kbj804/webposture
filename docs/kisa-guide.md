@@ -144,6 +144,18 @@ The guide has a Windows server chapter of 64 items (W-01 to W-64) about the Wind
 - The result is saved as JSON in `windows-audit.json` (or the file given with `-o`); the exit code is 0 even when items fail.
 - The judging logic is covered by unit tests with a fake collector, and the audit is smoke-run against a real Windows runner in CI; it has not been run on a server in operation.
 
+## Network-device audit
+
+The guide has a network-device chapter of 38 items (N-01 to N-38) about a router or switch: its accounts, remote access, patch level, logs and the services it runs. `webposture net-audit <config-file>` reads a saved `show running-config` and judges the items it can. It reads only the file and connects to no device. This is an early, growing feature.
+
+- Only Cisco IOS is judged. The guide also covers Alteon, Passport, Juniper and PIOLINK, but it gives no configuration keys for them, so they need their own parser and are left "could not check".
+- A `show running-config` omits most settings left at their default. For a feature on by default (CDP, source routing, Proxy ARP, ICMP unreachable and redirect, domain lookup, PAD), the absence of its disabling line is read as a fail; for one off by default (finger, small servers, identd, directed broadcast, mask-reply), the absence is read as a pass. The per-item defaults follow the guide; running the device with `show running-config all` makes the input explicit.
+- Items that turn on an organisation's policy, the network topology, whether a service is needed, or an up-to-date version are left "needs review" (N-01, N-02, N-05, N-09, N-12, N-13, N-14, N-17, N-22, N-23, N-24).
+- Passwords and SNMP community strings are never copied into the result. For the community-string item (N-18) the length and character classes are judged without storing the value; the guide's list of vendor-default strings was not copied, so a known default short of the complexity rule is caught by the length and class test rather than by name.
+- The verdicts were checked against crafted Cisco configurations in unit tests; the audit has not been run against a device in operation.
+
+The guide's security-equipment chapter (S-01 to S-23, for firewalls, VPNs, IDS/IPS and the like) is not automated. The guide gives no device configuration for it: its checks are made in each product's admin screen or from operational documents, and it names no vendor's configuration keys. Those items belong in the assessment worksheet, where the assessor records the outcome and the grounds.
+
 ## Assessment worksheet
 
 `webposture assess init` writes the items the outside check does not judge directly as a YAML file: 34 without `--result`. Each item carries the guide's criterion and what to look at, and the assessor fills in `status` and `evidence`.

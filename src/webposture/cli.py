@@ -37,6 +37,8 @@ from webposture.dbaudit.run import render_db_audit, run_db_audit
 from webposture.exit_codes import ExitCode
 from webposture.i18n import Language, parse_language, set_language, tr, use_language
 from webposture.models import Report, Target, severity_label
+from webposture.netaudit.model import BUILT_VENDORS, NET_ITEMS, NetAudit, Vendor, vendor_label
+from webposture.netaudit.run import render_net_audit, run_net_audit
 from webposture.osaudit.model import OS_ITEMS, OsAudit
 from webposture.osaudit.run import render_audit, run_audit
 from webposture.ownership.dns_verify import check_txt
@@ -1300,6 +1302,113 @@ def windows_audit_command(
             ExitCode.SCAN_FAILED,
         ) from exc
     _print_win_audit(result)
+    _say(tr(f"결과: {path}", f"Result: {path}"))
+
+
+def _print_net_audit(result: NetAudit) -> None:
+    """The network-device audit as a table, then the items to act on."""
+    table = Table(show_header=True, header_style="bold")
+    table.add_column(tr("항목", "Item"))
+    table.add_column(tr("이름", "Name"))
+    table.add_column(tr("결과", "Result"))
+    for found in result.findings:
+        item = NET_ITEMS.get(found.code)
+        title = item.title if item else ""
+        table.add_row(found.code, title, item_status_label(found.status))
+    out.print(table)
+    for found in result.findings:
+        if found.status not in {ItemStatus.FAIL, ItemStatus.REVIEW, ItemStatus.UNKNOWN}:
+            continue
+        label = item_status_label(found.status)
+        _say(f"[{label}] {found.code}: {found.summary}")
+        for line in found.evidence:
+            _say(f"    {line}")
+    for note in result.notes:
+        _say(tr(f"참고: {note}", f"Note: {note}"))
+
+
+def _net_vendor(value: str) -> Vendor:
+    key = value.strip().lower()
+    if key in {"cisco", "ios", "cisco-ios"}:
+        return Vendor.CISCO
+    choices = ", ".join(vendor_label(v) for v in BUILT_VENDORS)
+    raise _fail(
+        tr(
+            f"지금 판정할 수 있는 장비는 {choices}뿐입니다. --vendor cisco를 주세요.",
+            f"The only device family judged today is {choices}. Pass --vendor cisco.",
+        ),
+        ExitCode.SCAN_FAILED,
+    )
+
+
+@app.command(
+    name="net-audit",
+    help=tr(
+        "저장한 네트워크 장비 설정(show running-config)을 읽어 KISA 가이드의 네트워크 장비 "
+        "항목(N-01~N-38)을 판정합니다. 파일만 읽고 장비에 접속하지 않으며, 비밀번호와 SNMP "
+        "community 문자열은 결과에 남기지 않습니다. 지금은 Cisco IOS만 판정합니다.",
+        "Read a saved network-device configuration (show running-config) and judge the KISA "
+        "guide's network-device items (N-01 to N-38). It reads only the file and connects to "
+        "no device, and keeps no password or SNMP community string in the result. Only Cisco "
+        "IOS is judged today.",
+    ),
+)
+def net_audit_command(
+    config: Annotated[
+        Path,
+        typer.Argument(
+            help=tr(
+                "점검할 설정 파일(show running-config 저장본).",
+                "The configuration file to audit (a saved show running-config).",
+            ),
+        ),
+    ],
+    vendor: Annotated[
+        str,
+        typer.Option(
+            "--vendor",
+            help=tr("장비 종류(지금은 cisco만).", "Device family (only cisco for now)."),
+        ),
+    ] = "cisco",
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr("결과 JSON 파일(-는 표준 출력)", "Result JSON file (- for stdout)"),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    _use_language(lang)
+    kind = _net_vendor(vendor)
+    try:
+        text = config.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"설정 파일을 읽지 못했습니다: {exc}",
+                f"Could not read the configuration file: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    result = run_net_audit(text, vendor=kind, source=config.name)
+    rendered = render_net_audit(result)
+    if output == STDOUT:
+        typer.echo(rendered, nl=False)
+        return
+    path = Path(output) if output else Path("net-audit.json")
+    try:
+        path.write_text(rendered, encoding="utf-8")
+    except OSError as exc:
+        raise _fail(
+            tr(
+                f"결과를 {path}에 쓰지 못했습니다: {exc}",
+                f"Could not write the result to {path}: {exc}",
+            ),
+            ExitCode.SCAN_FAILED,
+        ) from exc
+    _print_net_audit(result)
     _say(tr(f"결과: {path}", f"Result: {path}"))
 
 

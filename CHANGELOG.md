@@ -6,6 +6,13 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 추가
+- `webposture net-audit`: 저장한 네트워크 장비 설정(`show running-config`)을 읽어 KISA 네트워크 장비 장(N-01~N-38)을 판정하는 새 로컬 점검. 지금은 Cisco IOS만 판정하며, 파일만 읽고 장비에 접속하지 않습니다. 비밀번호와 SNMP community 문자열은 결과에 남기지 않고, running-config가 생략하는 기본값은 항목별로 기본 상태를 정해 판정합니다. 기관 정책·망 구성·사용 여부·최신 버전에 달린 항목은 "확인 필요"로 둡니다. 가이드의 보안 장비 장(S-01–S-23)은 장비 설정 형식이 가이드에 없어 자동 점검하지 않고 확인 기록지로 다룹니다.
+
+### English summary
+
+Added `webposture net-audit`, a new local check that reads a saved network-device configuration (`show running-config`) and judges the KISA network-device chapter (N-01 to N-38). Only Cisco IOS is judged today; it reads only the file and connects to no device. Passwords and SNMP community strings are kept out of the result, and the defaults a running-config omits are judged from a per-item default state. Items that turn on an organisation's policy, the network topology, whether a service is needed, or an up-to-date version are left "needs review". The guide's security-equipment chapter (S-01 to S-23) is not automated, because the guide gives no device configuration format for it; those items are handled through the assessment worksheet.
+
 ## [0.10.1] - 2026-12-26
 
 ### 문서

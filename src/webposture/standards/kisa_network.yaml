@@ -1,0 +1,204 @@
+# KISA 가이드의 네트워크 장비 항목: 코드, 중요도, 분류, 이름.
+#
+# 기준 문서: 과학기술정보통신부·KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가방법
+# 상세가이드」의 네트워크 장비 장(N-01 ~ N-38, 전체 38개 항목; 계정 5, 접근 6, 패치 1,
+# 로그 4, 기능 22). 이 파일에는 webposture가 점검하는 항목이 들어 있다.
+#
+# 중요도(importance)와 분류(category)는 가이드 본문에서 옮겼다. name은 항목의 이름을
+# webposture가 우리말로 옮긴 것이고 원문 그대로가 아니다. name_en은 그 영어 표기다.
+# 가이드 원문(판단 기준 등)은 공개 저장소에 넣지 않는다.
+#
+# category: account(계정), access(접근), patch(패치), log(로그), function(기능).
+# importance: high(상), medium(중), low(하).
+
+items:
+  N-01:
+    importance: high
+    category: account
+    name: "기본 비밀번호 변경"
+    name_en: "Default password changed"
+  N-02:
+    importance: high
+    category: account
+    name: "비밀번호 복잡성 설정"
+    name_en: "Password complexity policy"
+  N-03:
+    importance: high
+    category: account
+    name: "암호화된 비밀번호 사용"
+    name_en: "Encrypted password storage"
+  N-04:
+    importance: high
+    category: account
+    name: "계정 잠금 임계값 설정"
+    name_en: "Login failure lockout threshold"
+  N-05:
+    importance: medium
+    category: account
+    name: "사용자·명령어별 권한 설정"
+    name_en: "Per-account and per-command privilege"
+  N-06:
+    importance: high
+    category: access
+    name: "VTY 접근 제어(ACL) 설정"
+    name_en: "Remote terminal access control (ACL)"
+  N-07:
+    importance: high
+    category: access
+    name: "세션 타임아웃 설정"
+    name_en: "Session idle timeout"
+  N-08:
+    importance: medium
+    category: access
+    name: "안전한 원격 접속 프로토콜 사용"
+    name_en: "Secure remote access protocol (SSH only)"
+  N-09:
+    importance: medium
+    category: access
+    name: "보조 입출력 포트 제한"
+    name_en: "Restrict auxiliary ports"
+  N-10:
+    importance: medium
+    category: access
+    name: "로그인 경고 메시지 설정"
+    name_en: "Login warning banner"
+  N-11:
+    importance: medium
+    category: access
+    name: "원격 로그 서버 사용"
+    name_en: "Remote log server"
+  N-12:
+    importance: high
+    category: patch
+    name: "보안 패치 및 벤더 권고 적용"
+    name_en: "Security patches and vendor advisories"
+  N-13:
+    importance: medium
+    category: log
+    name: "로깅 버퍼 크기 설정"
+    name_en: "Logging buffer size"
+  N-14:
+    importance: medium
+    category: log
+    name: "정책에 따른 로깅 설정"
+    name_en: "Logging configured per policy"
+  N-15:
+    importance: medium
+    category: log
+    name: "NTP 시각 동기화 설정"
+    name_en: "NTP time synchronization"
+  N-16:
+    importance: low
+    category: log
+    name: "로그 타임스탬프 설정"
+    name_en: "Log timestamps"
+  N-17:
+    importance: high
+    category: function
+    name: "불필요한 SNMP 서비스 제한"
+    name_en: "SNMP service disabled when unused"
+  N-18:
+    importance: high
+    category: function
+    name: "SNMP Community String 복잡성 설정"
+    name_en: "SNMP community string strength"
+  N-19:
+    importance: high
+    category: function
+    name: "SNMP 접근 제어(ACL) 설정"
+    name_en: "SNMP access control (ACL)"
+  N-20:
+    importance: high
+    category: function
+    name: "SNMP Community 권한 설정"
+    name_en: "SNMP community read-only"
+  N-21:
+    importance: high
+    category: function
+    name: "TFTP 서비스 차단"
+    name_en: "TFTP service blocked"
+  N-22:
+    importance: high
+    category: function
+    name: "Spoofing 방지 필터링 적용"
+    name_en: "Anti-spoofing filtering"
+  N-23:
+    importance: high
+    category: function
+    name: "DDoS 공격 방어 설정"
+    name_en: "DDoS defense configuration"
+  N-24:
+    importance: high
+    category: function
+    name: "사용하지 않는 인터페이스 비활성화"
+    name_en: "Unused interfaces shut down"
+  N-25:
+    importance: medium
+    category: function
+    name: "TCP Keepalive 서비스 설정"
+    name_en: "TCP keepalive service"
+  N-26:
+    importance: medium
+    category: function
+    name: "Finger 서비스 차단"
+    name_en: "Finger service blocked"
+  N-27:
+    importance: medium
+    category: function
+    name: "불필요한 웹 서비스 차단"
+    name_en: "Unneeded web service blocked"
+  N-28:
+    importance: medium
+    category: function
+    name: "TCP/UDP small 서비스 차단"
+    name_en: "TCP/UDP small services blocked"
+  N-29:
+    importance: medium
+    category: function
+    name: "Bootp 서비스 차단"
+    name_en: "BOOTP service blocked"
+  N-30:
+    importance: medium
+    category: function
+    name: "CDP 서비스 차단"
+    name_en: "CDP service blocked"
+  N-31:
+    importance: medium
+    category: function
+    name: "Directed broadcast 차단"
+    name_en: "Directed broadcast blocked"
+  N-32:
+    importance: medium
+    category: function
+    name: "Source routing 차단"
+    name_en: "Source routing blocked"
+  N-33:
+    importance: medium
+    category: function
+    name: "Proxy ARP 차단"
+    name_en: "Proxy ARP blocked"
+  N-34:
+    importance: medium
+    category: function
+    name: "ICMP unreachable·redirect 차단"
+    name_en: "ICMP unreachable and redirect blocked"
+  N-35:
+    importance: medium
+    category: function
+    name: "identd 서비스 차단"
+    name_en: "identd service blocked"
+  N-36:
+    importance: medium
+    category: function
+    name: "Domain lookup 차단"
+    name_en: "Domain lookup blocked"
+  N-37:
+    importance: medium
+    category: function
+    name: "PAD 서비스 차단"
+    name_en: "PAD service blocked"
+  N-38:
+    importance: medium
+    category: function
+    name: "ICMP mask-reply 차단"
+    name_en: "ICMP mask-reply blocked"

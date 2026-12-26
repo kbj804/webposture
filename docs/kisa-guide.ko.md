@@ -144,6 +144,18 @@ webposture report result.json --inspection inspection.json --assessment assessme
 - 결과는 `windows-audit.json`(또는 `-o`로 지정한 파일)에 JSON으로 저장하고, 항목이 취약이어도 종료 코드는 0입니다.
 - 판정 로직은 가짜 collector로 단위 테스트했고 CI에서 실제 Windows 러너로 한 번 돌려 확인하며, 운영 중인 서버에서는 점검하지 않았습니다.
 
+## 네트워크 장비 점검
+
+가이드에는 위 웹 항목과 별개로, 라우터·스위치 같은 네트워크 장비에 대한 장(N-01~N-38, 38개 항목)이 있습니다. 계정, 원격 접근, 패치, 로그, 구동 서비스를 다룹니다. `webposture net-audit <설정파일>`은 저장한 `show running-config`를 읽어 판정할 수 있는 항목을 판정합니다. 파일만 읽고 장비에 접속하지 않습니다. 아직 초기 단계이며 계속 넓혀 갑니다.
+
+- Cisco IOS만 판정합니다. 가이드는 Alteon·Passport·Juniper·PIOLINK도 다루지만 설정 키를 적지 않아, 별도 파서가 필요하고 "점검 불가"로 둡니다.
+- `show running-config`는 기본값으로 둔 설정을 대부분 생략합니다. 기본이 켜진 기능(CDP, source routing, Proxy ARP, ICMP unreachable·redirect, domain lookup, PAD)은 끄는 줄이 없으면 취약으로, 기본이 꺼진 기능(finger, small 서비스, identd, directed broadcast, mask-reply)은 줄이 없으면 양호로 봅니다. 항목별 기본값은 가이드를 따르며, `show running-config all`로 뽑으면 입력이 분명해집니다.
+- 기관 정책, 망 구성, 사용 여부, 최신 버전에 달린 항목(N-01·N-02·N-05·N-09·N-12·N-13·N-14·N-17·N-22·N-23·N-24)은 "확인 필요"로 둡니다.
+- 비밀번호와 SNMP community 문자열은 결과에 남기지 않습니다. community 항목(N-18)은 값을 저장하지 않고 길이와 문자 종류만 판정하며, 가이드의 제조사 기본값 목록은 옮기지 않아 복잡성에 못 미치는 알려진 기본값은 이름이 아니라 길이·종류 기준으로 걸러집니다.
+- 판정은 테스트용 Cisco 설정으로 단위 테스트했고, 운영 중인 장비에서는 점검하지 않았습니다.
+
+가이드의 보안 장비 장(S-01–S-23, 방화벽·VPN·IDS/IPS 등)은 자동 점검하지 않습니다. 가이드가 장비 설정을 적지 않고 제품의 관리 화면이나 운영 문서에서 확인하도록 하며, 제조사별 설정 키가 없습니다. 이 항목들은 확인 기록지에서 담당자가 결과와 근거를 기록합니다.
+
 ## 확인 기록지
 
 `webposture assess init`은 외부 점검이 직접 판정하지 못하는 항목을 YAML 파일로 생성합니다. `--result`가 없으면 34개입니다. 항목마다 가이드의 판단 기준과 확인 방법이 기재되어 있으며, 담당자가 `status`와 `evidence`를 채웁니다.
