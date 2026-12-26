@@ -17,17 +17,30 @@ import re
 from dataclasses import dataclass, field
 
 
-def _mask_secret(line: str) -> str:
-    """Hide a password, hash or SNMP community string in a line kept as evidence.
+def mask_secret(line: str) -> str:
+    """Hide a password, hash, key or SNMP community string in a line kept as evidence.
 
     The verdict keeps the directive but never the secret, so a reader sees that a community
-    string or password is set, not its value.
+    string, key or password is set, not its value. Every evidence line a finding carries is
+    run through this (see :func:`~webposture.netaudit.model.finding`), so a check that forgot
+    to mask a line still cannot leak a secret.
     """
     patterns = [
+        # SNMP community on a community, host or trap line.
         (r"(snmp-server\s+community\s+)(\S+)", r"\1<redacted>"),
+        (
+            r"(snmp-server\s+host\s+\S+(?:\s+(?:vrf\s+\S+|informs|traps|udp-port\s+\d+))*"
+            r"\s+version\s+(?:1|2c|3(?:\s+\S+){0,2})\s+)(\S+)",
+            r"\1<redacted>",
+        ),
+        (r"(snmp-server\s+host\s+(?:\d{1,3}\.){3}\d{1,3}\s+)(\S+)\s*$", r"\1<redacted>"),
+        # SNMPv3 auth and priv keys (snmp-server user ...).
+        (r"(\bauth\s+(?:sha\d*|md5)\s+)(\S+)", r"\1<redacted>"),
+        (r"(\bpriv\s+(?:aes(?:\s+\d+)?|3des|des)\s+)(\S+)", r"\1<redacted>"),
+        # Passwords, enable/user secrets and keys.
         (r"(\bsecret\b\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
         (r"(\bpassword\b\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
-        (r"(key\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
+        (r"(\bkey\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
     ]
     out = line
     for pat, repl in patterns:
@@ -137,4 +150,4 @@ class CiscoConfig:
         return [s for s in self.sections if s.header.lower().startswith("interface ")]
 
     def masked(self, lines: list[str]) -> list[str]:
-        return [_mask_secret(line) for line in lines]
+        return [mask_secret(line) for line in lines]

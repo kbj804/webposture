@@ -140,12 +140,24 @@ def test_snmp_off_passes_the_snmp_items() -> None:
 
 
 def test_secrets_are_masked_in_evidence() -> None:
-    audit = run_net_audit(
-        "enable password SuperSecret123\nsnmp-server community TopSecretComm RW\n"
+    config = (
+        "enable password SuperSecret123\n"
+        "username admin privilege 15 password 0 UserPassXYZ\n"
+        "snmp-server community TopSecretComm RW\n"
+        "snmp-server host 10.0.0.9 version 2c HostCommStr\n"
+        "snmp-server user bob grp auth sha AuthKeySha99 priv aes 128 PrivKeyAes88\n"
     )
+    audit = run_net_audit(config)
     blob = "\n".join(line for f in audit.findings for line in f.evidence)
-    assert "SuperSecret123" not in blob
-    assert "TopSecretComm" not in blob
+    for secret in [
+        "SuperSecret123",
+        "UserPassXYZ",
+        "TopSecretComm",
+        "HostCommStr",
+        "AuthKeySha99",
+        "PrivKeyAes88",
+    ]:
+        assert secret not in blob, f"leaked {secret}"
     assert "<redacted>" in blob
 
 

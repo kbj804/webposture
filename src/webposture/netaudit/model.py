@@ -153,7 +153,11 @@ class NetAudit(BaseModel):
 def finding(
     code: str, status: ItemStatus, summary: str, evidence: list[str] | None = None
 ) -> NetFinding:
-    return NetFinding(code=code, status=status, summary=summary, evidence=cut(evidence or []))
+    # Mask every evidence line here, so a check that forgot to mask cannot leak a secret.
+    from webposture.netaudit.config import mask_secret
+
+    masked = [mask_secret(line) for line in (evidence or [])]
+    return NetFinding(code=code, status=status, summary=summary, evidence=cut(masked))
 
 
 def review(code: str, summary: str, evidence: list[str] | None = None) -> NetFinding:
