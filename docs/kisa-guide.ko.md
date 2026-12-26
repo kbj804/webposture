@@ -115,7 +115,7 @@ webposture report result.json --inspection inspection.json --assessment assessme
 
 가이드에는 위의 웹 항목과 별개로 운영체제 자체를 다루는 Unix 서버 장 67개 항목(U-01 ~ U-67)이 있습니다. 계정, 파일 권한, 구동 중인 서비스, 패치 수준, 로그에 관한 항목입니다. `webposture audit`는 실행한 서버에서 이 설정을 읽어 판정할 수 있는 항목을 판정합니다. 아직 초기 단계이며 점차 넓혀 갑니다.
 
-- Unix 서버 장(U-01–U-67 67개 항목: 계정 관리, 파일·디렉터리 관리, 서비스 관리, 패치 관리, 로그 관리)을 판정합니다. Linux 호스트에서는 다섯 분야 전체를, Solaris·AIX·HP-UX에서는 아직 계정 관리 항목(U-01–U-13)을 각 OS의 파일에서 읽어 판정하며, 나머지 분야는 차차 추가하고 그때까지 점검 불가로 둡니다. 그 밖의 OS에서는 모든 항목을 점검 불가로 둡니다.
+- Unix 서버 장(U-01–U-67 67개 항목: 계정 관리, 파일·디렉터리 관리, 서비스 관리, 패치 관리, 로그 관리)을 판정합니다. Linux 호스트에서는 다섯 분야 전체를, Solaris·AIX·HP-UX에서는 아직 계정·파일 관리 항목(U-01–U-33)을 각 OS의 파일(예: 섀도 파일은 AIX의 `/etc/security/passwd`)에서 읽어 판정하며, 나머지 분야(서비스·패치·로그)는 차차 추가하고 그때까지 점검 불가로 둡니다. 그 밖의 OS에서는 모든 항목을 점검 불가로 둡니다.
 - 서버 설정 점검과 마찬가지로 읽기만 합니다. 네트워크 연결을 열지 않고, 요청을 보내지 않으며, 아무것도 바꾸지 않습니다. 섀도 비밀번호 파일의 내용이나 다른 비밀 값은 읽지 않습니다. 파일 권한과 설정만 보고 저장된 비밀번호 해시는 보지 않으며, U-13은 해시 알고리즘을 `login.defs`와 PAM에서 판정합니다.
 - 계정 항목에서는 `/etc/passwd`와 `/etc/group`(섀도 파일 내용은 제외), `/etc/ssh/sshd_config`, `/etc/login.defs`, `/etc/security/pwquality.conf`와 `faillock.conf`, PAM 파일(`/etc/pam.d/system-auth`, `password-auth`, `common-password`, `common-auth`, `su`), `/etc/securetty`, `/etc/profile` 등을 읽습니다. 없는 파일은 가이드가 다루는 대로 처리하고, 있으나 권한이 없어 읽지 못한 파일은 그 항목의 양호 판정을 점검 불가로 보류합니다.
 - 파일·디렉터리 항목에서는 가이드가 지정한 파일(`/etc/passwd`, `/etc/shadow`는 권한 비트만, `/etc/hosts`, inetd/xinetd·syslog 설정, `/etc/services`, 시작 스크립트, 사용자 환경변수 파일과 홈 디렉터리, `/etc/hosts.lpd`)의 소유자와 권한 비트, `PATH`와 `umask` 설정, `.rhosts`·`hosts.equiv`를 확인합니다. 권한은 비트로 비교하므로 "644 이하"는 644를 넘는 비트가 없다는 뜻입니다. 일부 항목(소유자 없는 파일, 누구나 쓸 수 있는 파일, `/dev`의 일반 파일)은 파일 시스템을 훑어야 하며, 이 훑기는 상한이 있어 아주 큰 호스트에서는 일부만 봤다고 알리고 `find`로 직접 확인하도록 안내합니다.

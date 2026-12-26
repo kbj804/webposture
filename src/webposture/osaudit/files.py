@@ -19,7 +19,7 @@ from collections.abc import Callable
 
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts, StatInfo
-from webposture.osaudit.model import OsFinding, finding, review
+from webposture.osaudit.model import OsFamily, OsFinding, finding, review
 from webposture.serverside.model import ItemStatus
 
 # Directories not descended in a whole-filesystem scan: kernel/pseudo filesystems and
@@ -249,9 +249,21 @@ def u16_passwd_perm(facts: Facts) -> OsFinding:
     return _file_perm_item(facts, "U-16", "/etc/passwd", {"root"}, 0o644)
 
 
+def _startup_dirs(family: OsFamily) -> list[str]:
+    """Where each Unix family keeps its boot and run-level scripts (KISA U-17)."""
+    levels = ("S", "0", "1", "2", "3")
+    if family is OsFamily.SOLARIS:
+        return ["/etc/init.d", *(f"/etc/rc{n}.d" for n in levels)]
+    if family is OsFamily.AIX:
+        return ["/etc/rc.d/init.d", *(f"/etc/rc.d/rc{n}.d" for n in ("2", "3", "4")), "/etc/rc.d"]
+    if family is OsFamily.HPUX:
+        return ["/sbin/init.d", *(f"/sbin/rc{n}.d" for n in levels)]
+    return ["/etc/init.d", "/etc/rc.d", "/etc/systemd/system"]
+
+
 def u17_startup_scripts(facts: Facts) -> OsFinding:
     names = facts.uid_names()
-    dirs = ["/etc/init.d", "/etc/rc.d", "/etc/systemd/system"]
+    dirs = _startup_dirs(facts.family)
     scripts: list[str] = []
     bad = []
     for d in dirs:
@@ -294,6 +306,25 @@ def u17_startup_scripts(facts: Facts) -> OsFinding:
 
 def u18_shadow_perm(facts: Facts) -> OsFinding:
     # Only the permission bits of the shadow file are read, never its contents.
+    if facts.family is OsFamily.AIX:
+        # AIX keeps the hashes in /etc/security/passwd, owned by root:security, mode 0600.
+        return _file_perm_item(facts, "U-18", "/etc/security/passwd", {"root"}, 0o600)
+    # HP-UX trusted mode keeps per-user auth under /tcb; its layout is not read here.
+    if (
+        facts.family is OsFamily.HPUX
+        and facts.stat("/etc/shadow") is None
+        and (facts.stat("/tcb/files/auth") is not None or facts.stat("/tcb") is not None)
+    ):
+        return review(
+            "U-18",
+            tr(
+                "트러스트 모드로 보이며(/tcb) 섀도 파일 권한을 이 점검으로 확인하지 "
+                "못했습니다. /tcb/files/auth의 권한을 운영자가 확인하십시오.",
+                "The host looks like trusted mode (/tcb); the shadow-file permissions were "
+                "not checked here. The operator should confirm the permissions under "
+                "/tcb/files/auth.",
+            ),
+        )
     return _file_perm_item(facts, "U-18", "/etc/shadow", {"root"}, 0o400)
 
 
@@ -724,7 +755,7 @@ CHECKS = (
     ("U-15", u15_ownerless, ()),
     ("U-16", u16_passwd_perm, ("/etc/passwd",)),
     ("U-17", u17_startup_scripts, ()),
-    ("U-18", u18_shadow_perm, ("/etc/shadow",)),
+    ("U-18", u18_shadow_perm, ("/etc/shadow", "/etc/security/passwd")),
     ("U-19", u19_hosts_perm, ("/etc/hosts",)),
     ("U-20", u20_inetd_perm, ()),
     ("U-21", u21_syslog_perm, ()),

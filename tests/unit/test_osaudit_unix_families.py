@@ -25,9 +25,13 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def audit(tmp_path: Path, os_name: str, files: dict[str, str]) -> dict[str, ItemStatus]:
+def audit(
+    tmp_path: Path, os_name: str, files: dict[str, str], modes: dict[str, int] | None = None
+) -> dict[str, ItemStatus]:
     for rel, text in files.items():
         write(tmp_path / rel, text)
+    for rel, mode in (modes or {}).items():
+        (tmp_path / rel).chmod(mode)
     result = run_audit(tmp_path, os_name=os_name)
     return {f.code: f.status for f in result.findings}
 
@@ -166,11 +170,43 @@ def test_second_uid_zero_fails_on_each_family(tmp_path: Path) -> None:
         assert audit(tmp_path / os_name, os_name, files)["U-05"] is FAIL, os_name
 
 
-def test_other_categories_are_not_judged_on_these_families(tmp_path: Path) -> None:
-    non_account = next(code for code in OS_ITEMS if OS_ITEMS[code].category is not Category.ACCOUNT)
+PORTED = {Category.ACCOUNT, Category.FILE}
+
+
+def test_not_yet_ported_categories_are_not_judged_on_these_families(tmp_path: Path) -> None:
+    non_ported = next(code for code in OS_ITEMS if OS_ITEMS[code].category not in PORTED)
     for os_name, secure in (("SunOS", SOLARIS_SECURE), ("AIX", AIX_SECURE), ("HP-UX", HPUX_SECURE)):
         found = audit(tmp_path / os_name, os_name, secure)
-        assert found[non_account] is UNKNOWN, os_name
+        assert found[non_ported] is UNKNOWN, os_name
+
+
+# --- file category: per-OS shadow path and startup dirs ----------------------------------
+
+
+def test_aix_shadow_permissions_are_read_from_security_passwd(tmp_path: Path) -> None:
+    files = {**AIX_SECURE, "etc/security/passwd": "root:\n\tpassword = *\n"}
+    assert audit(tmp_path / "ok", "AIX", files, {"etc/security/passwd": 0o600})["U-18"] is PASS
+    assert audit(tmp_path / "bad", "AIX", files, {"etc/security/passwd": 0o644})["U-18"] is FAIL
+
+
+def test_hpux_trusted_mode_shadow_needs_review(tmp_path: Path) -> None:
+    files = {**HPUX_SECURE, "tcb/files/auth/r/root": "root:u_name=root:\n"}
+    assert audit(tmp_path, "HP-UX", files)["U-18"] is REVIEW
+
+
+def test_solaris_startup_script_world_writable_fails(tmp_path: Path) -> None:
+    files = {**SOLARIS_SECURE, "etc/init.d/webd": "#!/bin/sh\n"}
+    assert audit(tmp_path / "ok", "SunOS", files, {"etc/init.d/webd": 0o755})["U-17"] is PASS
+    assert audit(tmp_path / "bad", "SunOS", files, {"etc/init.d/webd": 0o757})["U-17"] is FAIL
+
+
+def test_portable_file_permission_item_runs_on_each_family(tmp_path: Path) -> None:
+    for os_name, secure in (("SunOS", SOLARIS_SECURE), ("AIX", AIX_SECURE), ("HP-UX", HPUX_SECURE)):
+        root = tmp_path / os_name
+        ok = audit(root, os_name, secure, {"etc/passwd": 0o644})
+        assert ok["U-16"] is PASS, os_name
+        bad = audit(tmp_path / (os_name + "b"), os_name, secure, {"etc/passwd": 0o666})
+        assert bad["U-16"] is FAIL, os_name
 
 
 def test_an_unsupported_os_judges_nothing(tmp_path: Path) -> None:

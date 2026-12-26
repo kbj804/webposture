@@ -40,9 +40,9 @@ Check = Callable[[Facts], OsFinding]
 # Categories judged on the Unix families other than Linux, as they are ported one by one.
 # Linux judges every category; the others judge these, and leave the rest "could not check".
 PORTED_BY_FAMILY: dict[OsFamily, set[Category]] = {
-    OsFamily.SOLARIS: {Category.ACCOUNT},
-    OsFamily.AIX: {Category.ACCOUNT},
-    OsFamily.HPUX: {Category.ACCOUNT},
+    OsFamily.SOLARIS: {Category.ACCOUNT, Category.FILE},
+    OsFamily.AIX: {Category.ACCOUNT, Category.FILE},
+    OsFamily.HPUX: {Category.ACCOUNT, Category.FILE},
 }
 
 
