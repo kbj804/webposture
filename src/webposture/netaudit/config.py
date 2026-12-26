@@ -16,6 +16,50 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+_SNMP_HOST_RE = re.compile(r"(?i)^(\s*snmp-server\s+host\s+\S+)(.*)$")
+
+
+def _mask_snmp_host(line: str) -> str:
+    """Redact the community (or user) on an ``snmp-server host`` line, failing closed.
+
+    The community on a host line has no preceding keyword: it is the first token after the
+    host target and its optional ``vrf``/``informs``/``traps``/``udp-port``/``version``
+    clauses, and its grammar varies by platform. Rather than trust a list of every clause,
+    this keeps only the recognised structural tokens and redacts the first token it does not
+    recognise together with everything after it. So a clause this does not know pushes the
+    community into the redacted tail instead of leaking it; over-redacting a trailing keyword
+    is harmless, a leaked community is not.
+    """
+    m = _SNMP_HOST_RE.match(line)
+    if not m:
+        return line
+    head, rest = m.group(1), m.group(2)
+    toks = rest.split()
+    kept: list[str] = []
+    i, n = 0, len(toks)
+    while i < n:
+        word = toks[i].lower()
+        if word in ("vrf", "udp-port") and i + 1 < n:
+            kept += [toks[i], toks[i + 1]]
+            i += 2
+        elif word in ("informs", "traps"):
+            kept.append(toks[i])
+            i += 1
+        elif word == "version" and i + 1 < n:
+            level = toks[i + 1].lower()
+            kept += [toks[i], toks[i + 1]]
+            i += 2
+            if level == "3" and i < n and toks[i].lower() in ("auth", "noauth", "priv"):
+                kept.append(toks[i])
+                i += 1
+        else:
+            # First token that is not a known clause: the community or user. Redact it and
+            # everything after it, so an unknown clause cannot hide a secret further along.
+            kept.append("<redacted>")
+            break
+    tail = (" " + " ".join(kept)) if kept else ""
+    return head + tail
+
 
 def mask_secret(line: str) -> str:
     """Hide a password, hash, key or SNMP community string in a line kept as evidence.
@@ -23,25 +67,24 @@ def mask_secret(line: str) -> str:
     The verdict keeps the directive but never the secret, so a reader sees that a community
     string, key or password is set, not its value. Every evidence line a finding carries is
     run through this (see :func:`~webposture.netaudit.model.finding`), so a check that forgot
-    to mask a line still cannot leak a secret.
+    to mask a line still cannot leak a secret. The only directives that ever reach evidence
+    carry their secret after a keyword (``password``, ``secret``, ``key``, ``auth``,
+    ``priv``) or are ``snmp-server`` lines; the host line, whose community is positional, is
+    handled by :func:`_mask_snmp_host`, which fails closed.
     """
+    out = _mask_snmp_host(line)
     patterns = [
-        # SNMP community on a community, host or trap line.
+        # SNMP community on a community or trap line.
         (r"(snmp-server\s+community\s+)(\S+)", r"\1<redacted>"),
-        (
-            r"(snmp-server\s+host\s+\S+(?:\s+(?:vrf\s+\S+|informs|traps|udp-port\s+\d+))*"
-            r"(?:\s+version\s+(?:1|2c|3(?:\s+\S+){0,2}))?\s+)(?!version\b)(\S+)",
-            r"\1<redacted>",
-        ),
         # SNMPv3 auth and priv keys (snmp-server user ...).
         (r"(\bauth\s+(?:sha\d*|md5)\s+)(\S+)", r"\1<redacted>"),
         (r"(\bpriv\s+(?:aes(?:\s+\d+)?|3des|des)\s+)(\S+)", r"\1<redacted>"),
-        # Passwords, enable/user secrets and keys.
+        # Passwords, enable/user secrets, keys and key strings.
         (r"(\bsecret\b\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
         (r"(\bpassword\b\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
+        (r"(\bkey-string\s+)(\S+)", r"\1<redacted>"),
         (r"(\bkey\s+(?:\d+\s+)?)(\S+)", r"\1<redacted>"),
     ]
-    out = line
     for pat, repl in patterns:
         out = re.sub(pat, repl, out, flags=re.IGNORECASE)
     return out

@@ -167,6 +167,28 @@ def test_secrets_are_masked_in_evidence() -> None:
     assert "<redacted>" in blob
 
 
+def test_snmp_host_masking_fails_closed() -> None:
+    from webposture.netaudit.config import mask_secret
+
+    # The community on an snmp-server host line is positional, and its grammar varies, so the
+    # masker must fail closed: an unrecognised clause before the community must not leak it.
+    forms = [
+        "snmp-server host 10.0.0.1 S3CR3TCOMM",
+        "snmp-server host 10.0.0.1 S3CR3TCOMM config bgp",
+        "snmp-server host 10.0.0.2 vrf MGMT S3CR3TCOMM",
+        "snmp-server host host.example.com S3CR3TCOMM",
+        "snmp-server host 10.0.0.3 traps version 2c S3CR3TCOMM bgp",
+        "snmp-server host 10.0.0.4 version 3 auth S3CR3TCOMM",
+        "snmp-server host 10.0.0.5 udp-port 1234 S3CR3TCOMM",
+        "snmp-server host 10.0.0.6 unknownclause S3CR3TCOMM",
+        "snmp-server host 10.0.0.7 vrf M a b c S3CR3TCOMM trailing",
+    ]
+    for line in forms:
+        masked = mask_secret(line)
+        assert "S3CR3TCOMM" not in masked, line
+        assert "<redacted>" in masked, line
+
+
 def test_strong_community_passes_complexity() -> None:
     s = _by_code("snmp-server community Aa1!Aa1! RO 10\naccess-list 10 permit 10.0.0.0 0.0.0.255\n")
     assert s["N-18"] is ItemStatus.PASS
