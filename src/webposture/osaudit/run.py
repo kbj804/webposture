@@ -1,9 +1,10 @@
 """Run the Unix audit on this host and render the result.
 
-All five categories of the Unix chapter are judged (account U-01 to U-13, file and directory
-U-14 to U-33, service U-34 to U-63, patch U-64, log U-65 to U-67), and only on Linux. On
-another operating system the items are left "could not check"; the guide also covers Solaris,
-AIX and HP-UX, which are not read yet.
+On Linux all five categories of the Unix chapter are judged (account U-01 to U-13, file and
+directory U-14 to U-33, service U-34 to U-63, patch U-64, log U-65 to U-67). The guide treats
+Solaris, AIX and HP-UX as the same chapter with per-OS files and commands; on those families
+the categories ported so far (see ``PORTED_BY_FAMILY``) are judged and the rest are left
+"could not check". On any other operating system every item is left "could not check".
 """
 
 from __future__ import annotations
@@ -24,14 +25,25 @@ from webposture.osaudit.model import (
     TOTAL_GUIDE_ITEMS,
     Category,
     OsAudit,
+    OsFamily,
     OsFinding,
     category_label,
+    family_label,
     finding,
+    os_family,
     os_hold_back,
 )
 from webposture.serverside.model import ItemStatus
 
 Check = Callable[[Facts], OsFinding]
+
+# Categories judged on the Unix families other than Linux, as they are ported one by one.
+# Linux judges every category; the others judge these, and leave the rest "could not check".
+PORTED_BY_FAMILY: dict[OsFamily, set[Category]] = {
+    OsFamily.SOLARIS: {Category.ACCOUNT},
+    OsFamily.AIX: {Category.ACCOUNT},
+    OsFamily.HPUX: {Category.ACCOUNT},
+}
 
 
 def _guarded(code: str, check: Check, facts: Facts) -> OsFinding:
@@ -52,14 +64,16 @@ def _guarded(code: str, check: Check, facts: Facts) -> OsFinding:
 def run_audit(root: Path | str = "/", *, os_name: str | None = None) -> OsAudit:
     """Audit the host rooted at ``root``. ``os_name`` overrides the detected OS (for tests)."""
     name = os_name or platform.system()
+    family = os_family(name)
     notes: list[str] = []
     findings: list[OsFinding] = []
-    if name != "Linux":
+    if family is OsFamily.OTHER:
         notes.append(
             tr(
-                f"이 점검은 아직 Linux만 판정합니다. 현재 OS({name})의 항목은 점검 불가로 둡니다.",
-                f"This audit judges only Linux so far. On the current OS ({name}) the items "
-                "are left 'could not check'.",
+                f"이 점검은 Unix 계열(Linux·Solaris·AIX·HP-UX)만 판정합니다. 현재 OS({name})의 "
+                "항목은 점검 불가로 둡니다.",
+                f"This audit judges the Unix family only (Linux, Solaris, AIX, HP-UX). On the "
+                f"current OS ({name}) the items are left 'could not check'.",
             )
         )
         for code in AUDITED_CODES:
@@ -68,40 +82,60 @@ def run_audit(root: Path | str = "/", *, os_name: str | None = None) -> OsAudit:
                     code,
                     ItemStatus.UNKNOWN,
                     tr(
-                        "Linux가 아니어서 점검하지 않았습니다.",
-                        "Not judged: the host is not Linux.",
+                        "Unix 계열이 아니어서 점검하지 않았습니다.",
+                        "Not judged: the host is not a supported Unix family.",
                     ),
                 )
             )
     else:
-        facts = load(root)
+        facts = load(root, family=family)
+        ported = PORTED_BY_FAMILY.get(family)  # None means Linux: every category
         all_checks = (*accounts.CHECKS, *files.CHECKS, *services.CHECKS, *logs.CHECKS)
-        for code, check, needed in all_checks:
+        by_code = {code: (check, needed) for code, check, needed in all_checks}
+        for code in AUDITED_CODES:
+            if ported is not None and OS_ITEMS[code].category not in ported:
+                findings.append(
+                    finding(
+                        code,
+                        ItemStatus.UNKNOWN,
+                        tr(
+                            f"이 분야는 아직 {family_label(family)}에서 판정하지 않습니다.",
+                            f"This category is not judged on {family_label(family)} yet.",
+                        ),
+                    )
+                )
+                continue
+            check, needed = by_code[code]
             result = _guarded(code, check, facts)
             findings.append(os_hold_back(result, facts.unreadable(*needed)))
-        done = len(AUDITED_CODES)
-        covered = [c for c in Category if any(OS_ITEMS[k].category == c for k in AUDITED_CODES)]
-        missing = [c for c in Category if c not in covered]
-        # category_label follows the active language, so one pair of labels fits both arms.
-        covered_label = ", ".join(category_label(c) for c in covered)
+        judged_categories = [
+            c
+            for c in Category
+            if (ported is None or c in ported)
+            and any(OS_ITEMS[k].category == c for k in AUDITED_CODES)
+        ]
+        missing = [c for c in Category if c not in judged_categories]
+        done = sum(1 for k in AUDITED_CODES if OS_ITEMS[k].category in judged_categories)
+        # category_label follows the active language, so one pair of labels fits every arm.
+        covered_label = ", ".join(category_label(c) for c in judged_categories)
         missing_label = ", ".join(category_label(c) for c in missing)
         if missing:
             notes.append(
                 tr(
-                    f"{covered_label} 분야 {done}개 항목을 점검했습니다. Unix 장 전체 "
-                    f"{TOTAL_GUIDE_ITEMS}개 중 나머지 분야({missing_label})는 아직 점검하지 "
-                    "않습니다.",
-                    f"Judged {done} items in: {covered_label}. Of the {TOTAL_GUIDE_ITEMS} Unix "
-                    f"items, the other categories ({missing_label}) are not judged yet.",
+                    f"{family_label(family)}에서 {covered_label} 분야 {done}개 항목을 "
+                    f"점검했습니다. Unix 장 전체 {TOTAL_GUIDE_ITEMS}개 중 나머지 "
+                    f"분야({missing_label})는 아직 이 OS에서 판정하지 않습니다.",
+                    f"On {family_label(family)}, judged {done} items in: {covered_label}. Of "
+                    f"the {TOTAL_GUIDE_ITEMS} Unix items, the other categories ({missing_label}) "
+                    "are not judged on this OS yet.",
                 )
             )
         else:
             notes.append(
                 tr(
-                    f"Unix 서버 장 전체 {done}개 항목을 점검했습니다(Linux 기준). 다른 OS"
-                    "(Solaris·AIX·HP-UX)는 아직 점검하지 않습니다.",
-                    f"Judged all {done} items of the Unix server chapter (on Linux). The other "
-                    "operating systems (Solaris, AIX, HP-UX) are not judged yet.",
+                    f"{family_label(family)}에서 Unix 서버 장 전체 {done}개 항목을 점검했습니다.",
+                    f"On {family_label(family)}, judged all {done} items of the Unix server "
+                    "chapter.",
                 )
             )
 

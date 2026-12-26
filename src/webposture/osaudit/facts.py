@@ -13,6 +13,8 @@ import stat as stat_module
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from webposture.osaudit.model import OsFamily
+
 
 @dataclass
 class StatInfo:
@@ -45,6 +47,7 @@ class Facts:
     """The settings read from one host, with what could not be read."""
 
     root: Path
+    family: OsFamily = OsFamily.LINUX
     errors: dict[str, str] = field(default_factory=dict)
     _text: dict[str, str | None] = field(default_factory=dict)
 
@@ -161,6 +164,30 @@ class Facts:
             values[key.strip().lower()] = value.strip()
         return values
 
+    def stanza(self, relpath: str, name: str) -> dict[str, str] | None:
+        """One stanza of an AIX-style file (``/etc/security/user`` and the like) as a dict.
+
+        A stanza is a header ``name:`` at column 0 followed by indented ``attr = value``
+        lines; keys are lower-cased. ``None`` when the file is absent or unreadable, an empty
+        dict when the file has no such stanza.
+        """
+        lines = self.lines(relpath)
+        if lines is None:
+            return None
+        values: dict[str, str] = {}
+        current: str | None = None
+        for raw in lines:
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("*"):
+                continue
+            if not raw[:1].isspace() and stripped.endswith(":"):
+                current = stripped[:-1].strip()
+                continue
+            if current == name and "=" in stripped:
+                key, _, value = stripped.partition("=")
+                values[key.strip().lower()] = value.strip()
+        return values
+
 
 def _int(value: str) -> int | None:
     try:
@@ -169,5 +196,5 @@ def _int(value: str) -> int | None:
         return None
 
 
-def load(root: Path | str = "/") -> Facts:
-    return Facts(root=Path(root))
+def load(root: Path | str = "/", *, family: OsFamily = OsFamily.LINUX) -> Facts:
+    return Facts(root=Path(root), family=family)

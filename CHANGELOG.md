@@ -6,13 +6,19 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
-### 문서
+Unix 서버 점검을 Solaris·AIX·HP-UX로 넓히기 시작했습니다. 계정 관리 항목(U-01~U-13)을 각 OS의 파일에서 읽어 판정합니다. 나머지 분야는 차차 추가하며, 그때까지 해당 OS에서 점검 불가로 둡니다.
 
+### 추가
+- `webposture audit`가 Solaris·AIX·HP-UX에서도 계정 관리 항목(U-01~U-13)을 판정합니다. OS 계열을 판별하고 각 OS의 설정 파일(Solaris `/etc/default/*`, AIX `/etc/security/*` 스탠자, HP-UX `/etc/default/security`·`/etc/securetty`)을 읽으며, AIX 스탠자 파서를 더했습니다. 파일 기반이라 실제 장비 없이 OS별 가짜 트리로 단위 테스트하고, 명령으로만 확인되는 항목은 "확인 필요"로 둡니다.
+
+### 문서
 - 적용 사례 문서([docs/case-study.ko.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.ko.md))를 추가했습니다. 작성자가 직접 운영하는 사이트 한 곳을 2026년 12월 22일부터 25일까지 다섯 차례 점검하고 조치한 과정(CDN 설정, CAA 레코드, DNSSEC)과 남은 항목, 한계를 기록했습니다. 도메인은 밝히지 않습니다. README의 활용 사례 절에 링크를 추가했습니다.
 
 ### English summary
 
-Documentation only. A new document, [docs/case-study.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.md), records how one site that the author runs was scanned five times from December 22 to 25, 2026 and fixed (CDN settings, a CAA record, DNSSEC), with what remains and the limits. The domain is not named. The README links to it from the use cases section.
+Began extending the Unix server audit to Solaris, AIX and HP-UX. `webposture audit` now judges the account-management items (U-01 to U-13) on those families, reading each operating system's own files (Solaris `/etc/default/*`, AIX `/etc/security/*` stanzas, HP-UX `/etc/default/security` and `/etc/securetty`). The guide treats the four Unix families as one chapter, so the item codes are shared; the other categories on Solaris, AIX and HP-UX are added over time and left "could not check" until then. The logic is file-based, so it is unit-tested with per-OS fixture trees rather than a live host, and items that can only be seen through a command are left "needs review".
+
+Documentation: a new document, [docs/case-study.md](https://github.com/kbj804/webposture/blob/main/docs/case-study.md), records how one site that the author runs was scanned five times from December 22 to 25, 2026 and fixed (CDN settings, a CAA record, DNSSEC), with what remains and the limits. The domain is not named. The README links to it from the use cases section.
 
 ## [0.9.0] - 2026-12-25
 

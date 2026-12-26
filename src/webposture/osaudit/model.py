@@ -40,6 +40,36 @@ class Category(StrEnum):
     LOG = "log"
 
 
+class OsFamily(StrEnum):
+    """The Unix family the guide treats as one set of 67 items with per-OS commands."""
+
+    LINUX = "linux"
+    SOLARIS = "solaris"
+    AIX = "aix"
+    HPUX = "hpux"
+    OTHER = "other"
+
+
+def os_family(os_name: str) -> OsFamily:
+    """The family for a ``platform.system()`` name. Solaris reports ``SunOS``."""
+    return {
+        "Linux": OsFamily.LINUX,
+        "SunOS": OsFamily.SOLARIS,
+        "AIX": OsFamily.AIX,
+        "HP-UX": OsFamily.HPUX,
+    }.get(os_name, OsFamily.OTHER)
+
+
+def family_label(family: OsFamily) -> str:
+    return {
+        OsFamily.LINUX: "Linux",
+        OsFamily.SOLARIS: "Solaris",
+        OsFamily.AIX: "AIX",
+        OsFamily.HPUX: "HP-UX",
+        OsFamily.OTHER: tr("기타", "other"),
+    }[family]
+
+
 def category_label(category: Category) -> str:
     return {
         Category.ACCOUNT: tr("계정 관리", "Account management"),

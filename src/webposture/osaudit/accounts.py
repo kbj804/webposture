@@ -15,7 +15,7 @@ from collections.abc import Callable
 
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
-from webposture.osaudit.model import OsFinding, finding, review
+from webposture.osaudit.model import OsFamily, OsFinding, finding, review
 from webposture.serverside.model import ItemStatus
 
 # Accounts the guide gives as examples of ones that should not have a login shell.
@@ -88,7 +88,151 @@ def _pam_loads(facts: Facts, files: tuple[str, ...], *modules: str) -> bool:
 # --- U-01 .. U-13 ------------------------------------------------------------------------
 
 
+def _ssh_permit(facts: Facts, *paths: str) -> str | None:
+    """``PermitRootLogin`` from the first sshd_config that sets it, lower-cased."""
+    for path in paths or ("/etc/ssh/sshd_config",):
+        text = facts.text(path)
+        if text is None:
+            continue
+        value = _directive(text, "PermitRootLogin")
+        if value is not None:
+            return value.lower()
+    return None
+
+
 def u01_root_remote_login(facts: Facts) -> OsFinding:
+    if facts.family is OsFamily.SOLARIS:
+        return _u01_solaris(facts)
+    if facts.family is OsFamily.AIX:
+        return _u01_aix(facts)
+    if facts.family is OsFamily.HPUX:
+        return _u01_hpux(facts)
+    return _u01_linux(facts)
+
+
+def _u01_solaris(facts: Facts) -> OsFinding:
+    console = (facts.kv("/etc/default/login") or {}).get("console")
+    permit = _ssh_permit(facts)
+    if permit == "yes":
+        return _fail(
+            "U-01",
+            tr(
+                "SSH에서 root 직접 로그인이 허용되어 있습니다(PermitRootLogin yes). "
+                "no로 바꾸십시오.",
+                "Direct root login over SSH is allowed (PermitRootLogin yes). Set it to no.",
+            ),
+            ["sshd_config: PermitRootLogin yes"],
+        )
+    if console == "/dev/console":
+        return _pass(
+            "U-01",
+            tr(
+                "root 로그인이 콘솔로 제한되어 있습니다"
+                "(/etc/default/login의 CONSOLE=/dev/console).",
+                "Root login is restricted to the console (CONSOLE=/dev/console in "
+                "/etc/default/login).",
+            ),
+            ["/etc/default/login: CONSOLE=/dev/console"],
+        )
+    return review(
+        "U-01",
+        tr(
+            "root 원격 로그인 제한을 확인하지 못했습니다. /etc/default/login의 CONSOLE과 "
+            "sshd_config의 PermitRootLogin을 확인하십시오.",
+            "Root remote-login restriction could not be confirmed. Check CONSOLE in "
+            "/etc/default/login and PermitRootLogin in sshd_config.",
+        ),
+    )
+
+
+def _u01_aix(facts: Facts) -> OsFinding:
+    root = facts.stanza("/etc/security/user", "root") or {}
+    rlogin = root.get("rlogin")
+    permit = _ssh_permit(facts)
+    if rlogin == "false":
+        return _pass(
+            "U-01",
+            tr(
+                "root 원격 로그인이 막혀 있습니다(/etc/security/user의 root rlogin=false).",
+                "Root remote login is blocked (rlogin=false in the root stanza of "
+                "/etc/security/user).",
+            ),
+            ["/etc/security/user: root rlogin = false"],
+        )
+    if permit == "yes" or rlogin == "true":
+        return _fail(
+            "U-01",
+            tr(
+                "root가 원격에서 바로 로그인할 수 있습니다. /etc/security/user의 root rlogin을 "
+                "false로, sshd_config의 PermitRootLogin을 no로 설정하십시오.",
+                "Root can log in directly from remote. Set rlogin=false in the root stanza of "
+                "/etc/security/user and PermitRootLogin no in sshd_config.",
+            ),
+            [
+                f"/etc/security/user: root rlogin = {rlogin}"
+                if rlogin
+                else "sshd_config: PermitRootLogin yes"
+            ],
+        )
+    return review(
+        "U-01",
+        tr(
+            "root 원격 로그인 제한을 확인하지 못했습니다. /etc/security/user의 root rlogin과 "
+            "sshd_config의 PermitRootLogin을 확인하십시오.",
+            "Root remote-login restriction could not be confirmed. Check rlogin in the root "
+            "stanza of /etc/security/user and PermitRootLogin in sshd_config.",
+        ),
+    )
+
+
+def _u01_hpux(facts: Facts) -> OsFinding:
+    permit = _ssh_permit(facts, "/opt/ssh/etc/sshd_config", "/etc/ssh/sshd_config")
+    if permit == "yes":
+        return _fail(
+            "U-01",
+            tr(
+                "SSH에서 root 직접 로그인이 허용되어 있습니다(PermitRootLogin yes). "
+                "no로 바꾸십시오.",
+                "Direct root login over SSH is allowed (PermitRootLogin yes). Set it to no.",
+            ),
+            ["sshd_config: PermitRootLogin yes"],
+        )
+    lines = facts.lines("/etc/securetty")
+    if lines is not None:
+        ttys = [line.strip() for line in lines if line.strip() and not line.strip().startswith("#")]
+        remote = [t for t in ttys if t.startswith(("pts", "ttyp"))]
+        if remote:
+            return _fail(
+                "U-01",
+                tr(
+                    "/etc/securetty에 원격 터미널이 있어 root가 원격에서 로그인할 수 있습니다. "
+                    "해당 줄을 제거하십시오.",
+                    "/etc/securetty lists a remote terminal, so root can log in from remote. "
+                    "Remove those lines.",
+                ),
+                [f"/etc/securetty: {t}" for t in remote],
+            )
+        if ttys and all(t == "console" for t in ttys):
+            return _pass(
+                "U-01",
+                tr(
+                    "root 로그인이 콘솔로 제한되어 있습니다(/etc/securetty에 console만).",
+                    "Root login is restricted to the console (only console in /etc/securetty).",
+                ),
+                ["/etc/securetty: console"],
+            )
+    return review(
+        "U-01",
+        tr(
+            "root 원격 로그인 제한을 확인하지 못했습니다. /etc/securetty와 "
+            "/opt/ssh/etc/sshd_config의 PermitRootLogin을 확인하십시오.",
+            "Root remote-login restriction could not be confirmed. Check /etc/securetty and "
+            "PermitRootLogin in /opt/ssh/etc/sshd_config.",
+        ),
+    )
+
+
+def _u01_linux(facts: Facts) -> OsFinding:
     sshd = facts.text("/etc/ssh/sshd_config")
     permit = _directive(sshd, "PermitRootLogin")
     # securetty only governs console/telnet root login where pam_securetty is loaded in
@@ -152,6 +296,83 @@ def u01_root_remote_login(facts: Facts) -> OsFinding:
 
 
 def u02_password_policy(facts: Facts) -> OsFinding:
+    if facts.family is OsFamily.SOLARIS:
+        return _u02_solaris(facts)
+    if facts.family is OsFamily.AIX:
+        return _u02_aix(facts)
+    if facts.family is OsFamily.HPUX:
+        return _u02_hpux(facts)
+    return _u02_linux(facts)
+
+
+def _u02_from_days(code: str, minlen: int | None, max_days: int | None, where: str) -> OsFinding:
+    """Shared verdict once a family has produced a min length and a max age in days."""
+    evidence = [e for e in (f"{where}: minlen {minlen}" if minlen is not None else "",
+                            f"{where}: max age {max_days} days" if max_days is not None else "")
+                if e]  # fmt: skip
+    if max_days is not None and max_days > 90:
+        return _fail(
+            code,
+            tr(
+                f"비밀번호 최대 사용 기간이 {max_days}일로 권고값 90일을 넘습니다.",
+                f"The maximum password age is {max_days} days, over the recommended 90.",
+            ),
+            evidence,
+        )
+    if minlen is not None and minlen < 8:
+        return _fail(
+            code,
+            tr(
+                f"비밀번호 최소 길이가 {minlen}자로 권고값 8자에 못 미칩니다.",
+                f"The minimum password length is {minlen}, under the recommended 8.",
+            ),
+            evidence,
+        )
+    if minlen is not None and minlen >= 8 and max_days is not None and 0 < max_days <= 90:
+        return _pass(
+            code,
+            tr(
+                "비밀번호 길이와 사용 기간 정책이 권고 수준으로 설정되어 있습니다.",
+                "The password length and ageing policy are set at the recommended level.",
+            ),
+            evidence,
+        )
+    return review(
+        code,
+        tr(
+            f"비밀번호 정책을 모두 확인하지 못했습니다({where}). 길이 8자 이상, 최대 90일, "
+            "복잡도가 설정됐는지 운영자가 확인하십시오.",
+            f"Not every password-policy value was confirmed ({where}). The operator should "
+            "confirm length >= 8, max 90 days and complexity are set.",
+        ),
+        evidence,
+    )
+
+
+def _u02_solaris(facts: Facts) -> OsFinding:
+    values = facts.kv("/etc/default/passwd") or {}
+    minlen = _int(values.get("passlength"))
+    weeks = _int(values.get("maxweeks"))
+    return _u02_from_days("U-02", minlen, weeks * 7 if weeks is not None else None,
+                          "/etc/default/passwd")  # fmt: skip
+
+
+def _u02_aix(facts: Facts) -> OsFinding:
+    default = facts.stanza("/etc/security/user", "default") or {}
+    minlen = _int(default.get("minlen"))
+    maxage = _int(default.get("maxage"))  # in weeks
+    return _u02_from_days("U-02", minlen, maxage * 7 if maxage is not None else None,
+                          "/etc/security/user")  # fmt: skip
+
+
+def _u02_hpux(facts: Facts) -> OsFinding:
+    values = facts.kv("/etc/default/security") or {}
+    minlen = _int(values.get("min_password_length"))
+    max_days = _int(values.get("password_maxdays"))
+    return _u02_from_days("U-02", minlen, max_days, "/etc/default/security")
+
+
+def _u02_linux(facts: Facts) -> OsFinding:
     login_defs = facts.kv("/etc/login.defs") or {}
     pwquality = facts.kv("/etc/security/pwquality.conf") or {}
     max_days = _int(login_defs.get("pass_max_days"))
@@ -222,6 +443,61 @@ def u02_password_policy(facts: Facts) -> OsFinding:
 
 
 def u03_lockout(facts: Facts) -> OsFinding:
+    if facts.family is OsFamily.SOLARIS:
+        values = facts.kv("/etc/default/login") or {}
+        return _u03_from_count(_int(values.get("retries")), "/etc/default/login: RETRIES")
+    if facts.family is OsFamily.AIX:
+        default = facts.stanza("/etc/security/user", "default") or {}
+        return _u03_from_count(
+            _int(default.get("loginretries")), "/etc/security/user: loginretries"
+        )
+    if facts.family is OsFamily.HPUX:
+        values = facts.kv("/etc/default/security") or {}
+        return _u03_from_count(
+            _int(values.get("auth_maxtries")), "/etc/default/security: AUTH_MAXTRIES"
+        )
+    return _u03_linux(facts)
+
+
+def _u03_from_count(deny: int | None, where: str) -> OsFinding:
+    """Shared lockout verdict from a threshold: 1 to 10 passes, 0 or over 10 fails."""
+    if deny is None:
+        return review(
+            "U-03",
+            tr(
+                f"계정 잠금 임계값을 찾지 못했습니다({where}). 10회 이하로 설정하십시오.",
+                f"No account-lockout threshold was found ({where}). Set it to 10 or fewer.",
+            ),
+        )
+    if deny == 0:
+        return _fail(
+            "U-03",
+            tr(
+                f"계정 잠금이 꺼져 있습니다({where}=0). 실패 10회 이하에서 잠기도록 하십시오.",
+                f"Account lockout is off ({where}=0). Set it to lock after 10 or fewer failures.",
+            ),
+            [f"{where}={deny}"],
+        )
+    if deny > 10:
+        return _fail(
+            "U-03",
+            tr(
+                f"계정 잠금 임계값이 {deny}회로 10회를 넘습니다.",
+                f"The lockout threshold is {deny}, over 10.",
+            ),
+            [f"{where}={deny}"],
+        )
+    return _pass(
+        "U-03",
+        tr(
+            f"실패 {deny}회에서 계정이 잠깁니다(10회 이하).",
+            f"An account locks after {deny} failed attempts (10 or fewer).",
+        ),
+        [f"{where}={deny}"],
+    )
+
+
+def _u03_linux(facts: Facts) -> OsFinding:
     faillock = facts.kv("/etc/security/faillock.conf") or {}
     deny = _int(faillock.get("deny"))
     if deny is None:
@@ -329,7 +605,7 @@ def u05_uid_zero(facts: Facts) -> OsFinding:
 
 
 def u06_su_restriction(facts: Facts) -> OsFinding:
-    if _pam_loads(facts, ("/etc/pam.d/su",), "pam_wheel.so"):
+    if facts.family is OsFamily.LINUX and _pam_loads(facts, ("/etc/pam.d/su",), "pam_wheel.so"):
         return _pass(
             "U-06",
             tr(
@@ -348,13 +624,20 @@ def u06_su_restriction(facts: Facts) -> OsFinding:
             ),
             [f"su: mode {su.mode:04o}, gid {su.gid}"],
         )
+    how = (
+        tr("pam_wheel로", "with pam_wheel")
+        if facts.family is OsFamily.LINUX
+        else tr(
+            "su 실행 파일을 특정 그룹 전용으로 설정해", "by restricting the su binary to a group"
+        )
+    )
     return review(
         "U-06",
         tr(
-            "su 사용이 특정 그룹으로 제한되어 있지 않습니다. 일반 계정을 쓰는 서버라면 "
-            "pam_wheel로 제한하십시오(root만 쓰는 서버는 제한이 필요 없을 수 있음).",
-            "su is not restricted to a group. If the server has ordinary accounts, restrict "
-            "it with pam_wheel (a server used only as root may not need it).",
+            f"su 사용이 특정 그룹으로 제한되어 있지 않습니다. 일반 계정을 쓰는 서버라면 {how} "
+            "제한하십시오(root만 쓰는 서버는 제한이 필요 없을 수 있음).",
+            f"su is not restricted to a group. If the server has ordinary accounts, restrict "
+            f"it {how} (a server used only as root may not need it).",
         ),
     )
 
@@ -515,6 +798,54 @@ def u12_session_timeout(facts: Facts) -> OsFinding:
 
 
 def u13_hash_algorithm(facts: Facts) -> OsFinding:
+    if facts.family is OsFamily.SOLARIS:
+        value = (facts.kv("/etc/security/policy.conf") or {}).get("crypt_default")
+        return _u13_from_value(value, "/etc/security/policy.conf: CRYPT_DEFAULT",
+                               {"5", "6"}, {"__unix__", "1"})  # fmt: skip
+    if facts.family is OsFamily.HPUX:
+        value = (facts.kv("/etc/default/security") or {}).get("crypt_default")
+        return _u13_from_value(value, "/etc/default/security: CRYPT_DEFAULT",
+                               {"5", "6"}, {"__unix__", "1"})  # fmt: skip
+    if facts.family is OsFamily.AIX:
+        value = (facts.stanza("/etc/security/login.cfg", "usw") or {}).get("pwd_algorithm")
+        return _u13_from_value(value, "/etc/security/login.cfg: pwd_algorithm",
+                               {"ssha256", "ssha512", "sha256", "sha512"}, {"crypt"})  # fmt: skip
+    return _u13_linux(facts)
+
+
+def _u13_from_value(value: str | None, where: str, strong: set[str], weak: set[str]) -> OsFinding:
+    """Shared hash-algorithm verdict from a single configured value."""
+    token = (value or "").strip().lower()
+    if token in strong:
+        return _pass(
+            "U-13",
+            tr(
+                f"비밀번호 해시 알고리즘이 강한 설정입니다({value}).",
+                f"The password hash algorithm is a strong setting ({value}).",
+            ),
+            [f"{where} {value}"],
+        )
+    if token in weak:
+        return _fail(
+            "U-13",
+            tr(
+                f"비밀번호 해시 알고리즘이 약합니다({value}). SHA-256 이상으로 바꾸십시오.",
+                f"The password hash algorithm is weak ({value}). Change it to SHA-256 or stronger.",
+            ),
+            [f"{where} {value}"],
+        )
+    return review(
+        "U-13",
+        tr(
+            f"비밀번호 해시 알고리즘 설정을 확인하지 못했습니다. {where}가 SHA-256 이상인지 "
+            "확인하십시오(섀도 파일 내용은 읽지 않습니다).",
+            f"The password hash algorithm could not be confirmed. Check that {where} is "
+            "SHA-256 or stronger (the shadow file's contents are not read).",
+        ),
+    )
+
+
+def _u13_linux(facts: Facts) -> OsFinding:
     login_defs = facts.kv("/etc/login.defs") or {}
     method = (login_defs.get("encrypt_method") or "").upper()
     strong = {"SHA256", "SHA512", "YESCRYPT"}
@@ -580,9 +911,38 @@ def _int(value: str | None) -> int | None:
 
 # code -> (check, the files a pass rests on so a read failure holds it back)
 CHECKS: tuple[tuple[str, Callable[[Facts], OsFinding], tuple[str, ...]], ...] = (
-    ("U-01", u01_root_remote_login, ("/etc/ssh/sshd_config", "/etc/securetty")),
-    ("U-02", u02_password_policy, ("/etc/login.defs", "/etc/security/pwquality.conf")),
-    ("U-03", u03_lockout, ("/etc/security/faillock.conf",)),
+    (
+        "U-01",
+        u01_root_remote_login,
+        (
+            "/etc/ssh/sshd_config",
+            "/etc/securetty",
+            "/etc/default/login",
+            "/etc/security/user",
+            "/opt/ssh/etc/sshd_config",
+        ),
+    ),
+    (
+        "U-02",
+        u02_password_policy,
+        (
+            "/etc/login.defs",
+            "/etc/security/pwquality.conf",
+            "/etc/default/passwd",
+            "/etc/security/user",
+            "/etc/default/security",
+        ),
+    ),
+    (
+        "U-03",
+        u03_lockout,
+        (
+            "/etc/security/faillock.conf",
+            "/etc/default/login",
+            "/etc/security/user",
+            "/etc/default/security",
+        ),
+    ),
     ("U-04", u04_password_file, ("/etc/passwd",)),
     ("U-05", u05_uid_zero, ("/etc/passwd",)),
     (
@@ -596,5 +956,14 @@ CHECKS: tuple[tuple[str, Callable[[Facts], OsFinding], tuple[str, ...]], ...] = 
     ("U-10", u10_duplicate_uid, ("/etc/passwd",)),
     ("U-11", u11_shells, ("/etc/passwd",)),
     ("U-12", u12_session_timeout, ("/etc/profile",)),
-    ("U-13", u13_hash_algorithm, ("/etc/login.defs",)),
+    (
+        "U-13",
+        u13_hash_algorithm,
+        (
+            "/etc/login.defs",
+            "/etc/security/policy.conf",
+            "/etc/default/security",
+            "/etc/security/login.cfg",
+        ),
+    ),
 )
