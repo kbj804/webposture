@@ -6,6 +6,8 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
 ### 추가
 - `webposture net-audit`: 저장한 네트워크 장비 설정(`show running-config`)을 읽어 KISA 네트워크 장비 장(N-01~N-38)을 판정하는 새 로컬 점검. 지금은 Cisco IOS만 판정하며, 파일만 읽고 장비에 접속하지 않습니다. 비밀번호와 SNMP community 문자열은 결과에 남기지 않고, running-config가 생략하는 기본값은 항목별로 기본 상태를 정해 판정합니다. 기관 정책·망 구성·사용 여부·최신 버전에 달린 항목은 "확인 필요"로 둡니다. 가이드의 보안 장비 장(S-01–S-23)은 장비 설정 형식이 가이드에 없어 자동 점검하지 않고 확인 기록지로 다룹니다.
 
@@ -387,6 +389,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.11.0]: https://github.com/kbj804/webposture/releases/tag/v0.11.0
 [0.10.1]: https://github.com/kbj804/webposture/releases/tag/v0.10.1
 [0.10.0]: https://github.com/kbj804/webposture/releases/tag/v0.10.0
 [0.9.0]: https://github.com/kbj804/webposture/releases/tag/v0.9.0

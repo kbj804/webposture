@@ -382,6 +382,7 @@ Not verified or not supported as of v0.7:
 | v0.8 | A new DBMS audit (`webposture db-audit`) that judges the KISA DBMS chapter (D-01 to D-26) read-only over a connection, for PostgreSQL and MySQL | Released |
 | v0.9 | A new local Windows audit (`webposture windows-audit`) that judges the whole KISA Windows server chapter (W-01 to W-64) on Windows | Released |
 | v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | Released |
+| v0.11 | A new local network-device audit (`webposture net-audit`) that judges the KISA network-device chapter (N-01 to N-38) from a saved Cisco IOS configuration | On main, not released yet |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 
