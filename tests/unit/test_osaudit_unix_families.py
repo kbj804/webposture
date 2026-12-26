@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from webposture.osaudit.facts import Facts
-from webposture.osaudit.model import OS_ITEMS, Category, OsFamily
+from webposture.osaudit.model import OsFamily
 from webposture.osaudit.run import run_audit
 from webposture.serverside.model import ItemStatus
 
@@ -170,16 +170,6 @@ def test_second_uid_zero_fails_on_each_family(tmp_path: Path) -> None:
         assert audit(tmp_path / os_name, os_name, files)["U-05"] is FAIL, os_name
 
 
-PORTED = {Category.ACCOUNT, Category.FILE}
-
-
-def test_not_yet_ported_categories_are_not_judged_on_these_families(tmp_path: Path) -> None:
-    non_ported = next(code for code in OS_ITEMS if OS_ITEMS[code].category not in PORTED)
-    for os_name, secure in (("SunOS", SOLARIS_SECURE), ("AIX", AIX_SECURE), ("HP-UX", HPUX_SECURE)):
-        found = audit(tmp_path / os_name, os_name, secure)
-        assert found[non_ported] is UNKNOWN, os_name
-
-
 # --- file category: per-OS shadow path and startup dirs ----------------------------------
 
 
@@ -207,6 +197,48 @@ def test_portable_file_permission_item_runs_on_each_family(tmp_path: Path) -> No
         assert ok["U-16"] is PASS, os_name
         bad = audit(tmp_path / (os_name + "b"), os_name, secure, {"etc/passwd": 0o666})
         assert bad["U-16"] is FAIL, os_name
+
+
+# --- service category: inetd.conf is readable; SMF/lssrc/rc.config.d are not --------------
+
+FAMILIES = (("SunOS", SOLARIS_SECURE), ("AIX", AIX_SECURE), ("HP-UX", HPUX_SECURE))
+
+
+def test_service_enabled_in_inetd_fails_on_each_family(tmp_path: Path) -> None:
+    line = "telnet stream tcp nowait root /usr/sbin/in.telnetd telnetd\n"
+    for os_name, secure in FAMILIES:
+        files = {**secure, "etc/inetd.conf": line}
+        assert audit(tmp_path / os_name, os_name, files)["U-52"] is FAIL, os_name
+
+
+def test_service_absent_from_inetd_needs_review_on_non_linux(tmp_path: Path) -> None:
+    # finger is not in inetd.conf; Linux would pass, but SMF/lssrc/rc.config.d are not readable,
+    # so a file-only audit must ask rather than certify the service off.
+    for os_name, secure in FAMILIES:
+        files = {**secure, "etc/inetd.conf": "# nothing enabled here\n"}
+        assert audit(tmp_path / os_name, os_name, files)["U-34"] is REVIEW, os_name
+
+
+# --- patch and log category --------------------------------------------------------------
+
+
+def test_solaris_ntp_in_inet_path_passes(tmp_path: Path) -> None:
+    files = {**SOLARIS_SECURE, "etc/inet/ntp.conf": "server time.example.com\n"}
+    assert audit(tmp_path, "SunOS", files)["U-65"] is PASS
+
+
+def test_ntp_absent_needs_review_on_non_linux(tmp_path: Path) -> None:
+    for os_name, secure in FAMILIES:
+        assert audit(tmp_path / os_name, os_name, secure)["U-65"] is REVIEW, os_name
+
+
+def test_log_perm_scan_covers_var_adm_on_these_families(tmp_path: Path) -> None:
+    for os_name, secure in FAMILIES:
+        files = {**secure, "var/adm/messages": "boot\n"}
+        ok = audit(tmp_path / (os_name + "o"), os_name, files, {"var/adm/messages": 0o644})
+        assert ok["U-67"] is PASS, os_name
+        bad = audit(tmp_path / (os_name + "b"), os_name, files, {"var/adm/messages": 0o666})
+        assert bad["U-67"] is FAIL, os_name
 
 
 def test_an_unsupported_os_judges_nothing(tmp_path: Path) -> None:

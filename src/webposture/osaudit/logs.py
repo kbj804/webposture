@@ -11,11 +11,12 @@ from __future__ import annotations
 import os
 import re
 import stat as stat_module
+from pathlib import Path
 
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
 from webposture.osaudit.files import SCAN_CAP, _display, _is_root, perm_over
-from webposture.osaudit.model import OsFinding, finding, review
+from webposture.osaudit.model import OsFamily, OsFinding, finding, review
 from webposture.serverside.model import ItemStatus
 
 
@@ -44,7 +45,13 @@ def u64_patch(facts: Facts) -> OsFinding:
 
 def u65_ntp(facts: Facts) -> OsFinding:
     configured = []
-    for path in ("/etc/chrony.conf", "/etc/chrony/chrony.conf", "/etc/ntp.conf"):
+    # /etc/inet/ntp.conf is the Solaris location; the others cover Linux, AIX and HP-UX.
+    for path in (
+        "/etc/chrony.conf",
+        "/etc/chrony/chrony.conf",
+        "/etc/ntp.conf",
+        "/etc/inet/ntp.conf",
+    ):
         text = facts.text(path)
         if text and re.search(r"(?m)^\s*(server|pool)\s+\S", text):
             configured.append(path)
@@ -60,6 +67,18 @@ def u65_ntp(facts: Facts) -> OsFinding:
                 "Time synchronisation (NTP/Chrony) is configured.",
             ),
             configured,
+        )
+    if facts.family is not OsFamily.LINUX:
+        # The service may run under a manager this audit cannot read (SMF, SRC), so ask.
+        return review(
+            "U-65",
+            tr(
+                "시각 동기화 설정 파일을 찾지 못했습니다. 서비스 관리자(예: SMF, lssrc)로 "
+                "ntpd/xntpd가 도는지 확인하고, 없으면 시각 서버를 설정하십시오.",
+                "No time-synchronisation configuration file was found. Confirm whether ntpd or "
+                "xntpd runs under the service manager (SMF, lssrc), and configure a time server "
+                "if not.",
+            ),
         )
     return finding(
         "U-65",
@@ -92,13 +111,26 @@ def u66_logging(facts: Facts) -> OsFinding:
     )
 
 
+def _log_dirs(facts: Facts) -> list[Path]:
+    """The log directories each family uses: /var/log, plus /var/adm on the others (which
+    covers HP-UX's /var/adm/syslog as a subdirectory)."""
+    rels = ["var/log"]
+    if facts.family in (OsFamily.SOLARIS, OsFamily.AIX, OsFamily.HPUX):
+        rels.append("var/adm")
+    dirs: list[Path] = []
+    for rel in rels:
+        base = facts.root / rel
+        try:
+            if base.is_dir():
+                dirs.append(base)
+        except OSError:
+            pass
+    return dirs
+
+
 def u67_log_perms(facts: Facts) -> OsFinding:
-    base = facts.root / "var/log"
-    try:
-        exists = base.is_dir()
-    except OSError:
-        exists = False
-    if not exists:
+    dirs = _log_dirs(facts)
+    if not dirs:
         return finding(
             "U-67",
             ItemStatus.PASS,
@@ -108,23 +140,26 @@ def u67_log_perms(facts: Facts) -> OsFinding:
     offenders = []
     examined = 0
     capped = False
-    for dirpath, _dirs, filenames in os.walk(base, followlinks=False):
-        for name in filenames:
-            if examined >= SCAN_CAP:
-                capped = True
+    for base in dirs:
+        for dirpath, _dirs, filenames in os.walk(base, followlinks=False):
+            for name in filenames:
+                if examined >= SCAN_CAP:
+                    capped = True
+                    break
+                examined += 1
+                full = os.path.join(dirpath, name)
+                try:
+                    info = os.lstat(full)
+                except OSError:
+                    continue
+                if not stat_module.S_ISREG(info.st_mode):
+                    continue
+                mode = stat_module.S_IMODE(info.st_mode)
+                if not _is_root(info.st_uid, names) or perm_over(mode, 0o644):
+                    owner = names.get(info.st_uid, str(info.st_uid))
+                    offenders.append(f"{_display(facts, full)}: {owner} {mode:04o}")
+            if capped:
                 break
-            examined += 1
-            full = os.path.join(dirpath, name)
-            try:
-                info = os.lstat(full)
-            except OSError:
-                continue
-            if not stat_module.S_ISREG(info.st_mode):
-                continue
-            mode = stat_module.S_IMODE(info.st_mode)
-            if not _is_root(info.st_uid, names) or perm_over(mode, 0o644):
-                owner = names.get(info.st_uid, str(info.st_uid))
-                offenders.append(f"{_display(facts, full)}: {owner} {mode:04o}")
         if capped:
             break
     if offenders:

@@ -20,7 +20,7 @@ import re
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
 from webposture.osaudit.files import _is_root, perm_over
-from webposture.osaudit.model import OsFinding, finding, review
+from webposture.osaudit.model import OsFamily, OsFinding, finding, review
 from webposture.serverside.model import ItemStatus
 
 NO_LOGIN_SHELLS = frozenset({"/bin/false", "/sbin/nologin", "/usr/sbin/nologin", "/usr/bin/false"})
@@ -106,6 +106,22 @@ def _off_item(
             ),
             on,
         )
+    # On Linux the readable files (inetd.conf, xinetd, systemd .wants) are the whole picture,
+    # so "not found" means off. On Solaris, AIX and HP-UX a service can be enabled through a
+    # service manager this audit cannot read (SMF/inetadm, SRC/lssrc, rc.config.d), so "not in
+    # inetd.conf" is not proof it is off: ask for a check instead of passing.
+    if facts.family is not OsFamily.LINUX:
+        manager = _service_manager(facts.family)
+        return review(
+            code,
+            tr(
+                f"{label} 서비스가 inetd 설정에는 없지만, {manager}로 켜져 있을 수 있어 "
+                "확인이 필요합니다. 쓰지 않으면 끄십시오.",
+                f"The {label} service is not in the inetd configuration, but it may be enabled "
+                f"through {manager}, which this check cannot read; confirm it. Turn it off if "
+                "it is not needed.",
+            ),
+        )
     return _pass(
         code,
         tr(
@@ -113,6 +129,15 @@ def _off_item(
             f"The {label} service is not configured to run (by configuration).",
         ),
     )
+
+
+def _service_manager(family: OsFamily) -> str:
+    """The service manager whose state this file-based audit cannot read, per family."""
+    return {
+        OsFamily.SOLARIS: "inetadm·svcs",
+        OsFamily.AIX: "lssrc",
+        OsFamily.HPUX: "ps·/etc/rc.config.d",
+    }.get(family, "")
 
 
 # --- service items -----------------------------------------------------------------------
