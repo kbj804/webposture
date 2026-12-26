@@ -7,6 +7,7 @@ left "could not check" on these families until they are ported, and that is asse
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from webposture.osaudit.facts import Facts
@@ -36,7 +37,11 @@ def audit(
     return {f.code: f.status for f in result.findings}
 
 
-CLEAN_PASSWD = "root:x:0:0:Super-User:/root:/bin/sh\n"
+# The fixture files are created by the running user, so map root to that uid/gid: the
+# permission checks then see the files as owned by "root" whether or not CI runs as root.
+ME = os.getuid()
+MYGID = os.getgid()
+CLEAN_PASSWD = f"root:x:{ME}:{MYGID}:Super-User:/root:/bin/sh\n"
 CLEAN_GROUP = "root::0:\n"
 
 
@@ -81,7 +86,7 @@ def test_solaris_ssh_permit_root_login_yes_fails(tmp_path: Path) -> None:
 # --- AIX ---------------------------------------------------------------------------------
 
 AIX_SECURE = {
-    "etc/passwd": "root:!:0:0::/:/usr/bin/ksh\n",
+    "etc/passwd": f"root:!:{ME}:{MYGID}::/:/usr/bin/ksh\n",
     "etc/group": "system:!:0:root\n",
     "etc/security/user": (
         "default:\n"
