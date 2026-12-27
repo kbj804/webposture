@@ -6,6 +6,15 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-27
+
+### 수정
+- `net-audit`: `snmp-server user` 줄의 SNMPv3 `auth`·`priv` 키가 결과에 남을 수 있던 문제를 고쳤습니다. 키를 가리는 규칙이 아는 알고리즘 표기(`sha`, `md5`, `aes 128` 등)만 처리해, `auth sha-2 256` 뒤나 `priv des56` 뒤처럼 다른 표기가 오면 키가 콘솔과 JSON 결과에 그대로 나왔습니다. 이제 `auth`·`priv` 뒤의 알고리즘과 키를 통째로 가려, 모르는 표기가 와도 키가 새지 않습니다(0.11.0의 `snmp-server host` 처리와 같은 방식).
+
+### English summary
+
+Security fix for `net-audit`: SNMPv3 `auth` and `priv` keys on an `snmp-server user` line could remain in the result. The masker handled only known algorithm spellings (`sha`, `md5`, `aes 128`, and so on), so a different spelling such as `auth sha-2 256` or `priv des56` left the key in the console and JSON output. The masker now redacts the whole algorithm-and-key span after `auth` and `priv`, so an unknown spelling can no longer expose the key, the same fail-closed approach used for `snmp-server host` in 0.11.0.
+
 ## [0.11.0] - 2026-12-26
 
 ### 추가
@@ -389,6 +398,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.11.1]: https://github.com/kbj804/webposture/releases/tag/v0.11.1
 [0.11.0]: https://github.com/kbj804/webposture/releases/tag/v0.11.0
 [0.10.1]: https://github.com/kbj804/webposture/releases/tag/v0.10.1
 [0.10.0]: https://github.com/kbj804/webposture/releases/tag/v0.10.0

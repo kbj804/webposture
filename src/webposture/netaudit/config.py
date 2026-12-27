@@ -17,6 +17,41 @@ import re
 from dataclasses import dataclass, field
 
 _SNMP_HOST_RE = re.compile(r"(?i)^(\s*snmp-server\s+host\s+\S+)(.*)$")
+_SNMP_USER_RE = re.compile(r"(?i)^(\s*snmp-server\s+user\s+\S+\s+\S+)(.*)$")
+
+
+def _mask_snmp_user(line: str) -> str:
+    """Redact the SNMPv3 auth and priv secrets on an ``snmp-server user`` line, failing closed.
+
+    After ``auth`` or ``priv`` comes an algorithm (one or more tokens, e.g. ``sha``,
+    ``sha-2 256``, ``aes 128``, ``des56``) and then the secret, and the spellings vary by
+    platform. Rather than list every algorithm, this redacts the whole clause value (the
+    algorithm and the secret together) up to the next clause (``priv``/``access``) or the end
+    of the line. So an algorithm spelling this does not know still cannot leave the key
+    exposed; over-redacting the algorithm name is harmless, a leaked key is not.
+    """
+    m = _SNMP_USER_RE.match(line)
+    if not m:
+        return line
+    head, rest = m.group(1), m.group(2)
+    toks = rest.split()
+    kept: list[str] = []
+    i, n = 0, len(toks)
+    while i < n:
+        if toks[i].lower() in ("auth", "priv"):
+            kept.append(toks[i])
+            i += 1
+            span = False
+            while i < n and toks[i].lower() not in ("priv", "access"):
+                span = True
+                i += 1
+            if span:
+                kept.append("<redacted>")
+        else:
+            kept.append(toks[i])
+            i += 1
+    tail = (" " + " ".join(kept)) if kept else ""
+    return head + tail
 
 
 def _mask_snmp_host(line: str) -> str:
@@ -70,13 +105,14 @@ def mask_secret(line: str) -> str:
     to mask a line still cannot leak a secret. The only directives that ever reach evidence
     carry their secret after a keyword (``password``, ``secret``, ``key``, ``auth``,
     ``priv``) or are ``snmp-server`` lines; the host line, whose community is positional, is
-    handled by :func:`_mask_snmp_host`, which fails closed.
+    handled by :func:`_mask_snmp_host`, and the ``snmp-server user`` auth and priv secrets by
+    :func:`_mask_snmp_user`, both of which fail closed.
     """
-    out = _mask_snmp_host(line)
+    out = _mask_snmp_user(_mask_snmp_host(line))
     patterns = [
         # SNMP community on a community or trap line.
         (r"(snmp-server\s+community\s+)(\S+)", r"\1<redacted>"),
-        # SNMPv3 auth and priv keys (snmp-server user ...).
+        # SNMPv3 auth and priv keys on any other line (user lines are handled above).
         (r"(\bauth\s+(?:sha\d*|md5)\s+)(\S+)", r"\1<redacted>"),
         (r"(\bpriv\s+(?:aes(?:\s+\d+)?|3des|des)\s+)(\S+)", r"\1<redacted>"),
         # Passwords, enable/user secrets, keys and key strings.

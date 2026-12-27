@@ -189,6 +189,26 @@ def test_snmp_host_masking_fails_closed() -> None:
         assert "<redacted>" in masked, line
 
 
+def test_snmp_user_keys_masking_fails_closed() -> None:
+    from webposture.netaudit.config import mask_secret
+
+    # The SNMPv3 auth/priv secrets on an snmp-server user line follow an algorithm whose
+    # spelling varies (sha, sha-2 256, aes 128, des56, ...), so the masker must fail closed:
+    # an algorithm spelling it does not know must not leave the key exposed.
+    forms = [
+        "snmp-server user u grp v3 auth sha AUTHK3Y priv aes 128 PRIVK3Y",
+        "snmp-server user u grp v3 auth sha-2 256 AUTHK3Y priv des56 PRIVK3Y",
+        "snmp-server user u grp v3 auth sha-384 AUTHK3Y priv aes256 PRIVK3Y access MYACL",
+        "snmp-server user u grp v3 encrypted auth md5 AUTHK3Y priv 3des PRIVK3Y",
+        "snmp-server user u grp v3 auth weird two AUTHK3Y priv odd spelling PRIVK3Y",
+    ]
+    for line in forms:
+        masked = mask_secret(line)
+        assert "AUTHK3Y" not in masked, line
+        assert "PRIVK3Y" not in masked, line
+        assert "<redacted>" in masked, line
+
+
 def test_strong_community_passes_complexity() -> None:
     s = _by_code("snmp-server community Aa1!Aa1! RO 10\naccess-list 10 permit 10.0.0.0 0.0.0.255\n")
     assert s["N-18"] is ItemStatus.PASS
