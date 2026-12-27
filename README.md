@@ -340,7 +340,7 @@ The method is verified by tests that start OpenSSL 3.5 servers in several config
 
 ## Known limitations
 
-Not verified or not supported as of v0.7:
+Not verified or not supported as of v0.11.1:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
