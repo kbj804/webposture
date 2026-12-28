@@ -14,7 +14,7 @@ The exposure checks keep their requests within the following limits.
 - First, one request goes to a path that cannot exist, to learn how the site answers a page that is not there. When the answer redirects within the same host, one more request goes to that address. EXP-05 and EXP-06 read the answer as the error page of the site, so they add no request of their own.
 - When an administrator path redirects within the same host, one more request goes to that address. A redirect to another host is not followed.
 - After the paths, two OPTIONS requests (for the first page and for the path that cannot exist) and one TRACE request (for the first page) are sent for EXP-07 and EXP-08. OPTIONS asks which methods the server supports, and TRACE asks the server to send the request back. Neither changes anything on the server.
-- The requests never exceed 48 in total, and they count against the limits of the whole scan (100 connections, 5 per second).
+- The requests never exceed 50 in total, and they count against the limits of the whole scan (100 connections, 5 per second).
 - The checks stop when the server answers 429 (too many requests) or does not answer three times in a row. A check with a path that could not be confirmed gets the verdict "could not check", not "pass".
 - They run last, after every other check has finished, so that a server that blocks their requests cannot affect the other verdicts.
 - No login is attempted, no form is submitted, and nothing but GET, OPTIONS and TRACE is sent. PUT, DELETE and the other methods that change what is stored on the server are never sent. No request carries a cookie: a cookie the site sets is dropped after each answer.

@@ -7,9 +7,17 @@
 
 [English](https://github.com/kbj804/webposture/blob/main/README.md) | 한국어
 
-webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 리포트를 한국어 또는 영어로 출력합니다.
+webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 리포트를 한국어 또는 영어로 출력합니다. 웹 점검 외에도, 서버가 직접 가진 설정 파일을 읽어 KISA 가이드의 Unix·Windows·DBMS·네트워크 장비 장을 네트워크 요청 없이 판정합니다.
 
 ![webposture scan 실행 화면과 리포트 요약 예시](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.ko.svg)
+
+## 도메인 없이 써 보기
+
+전체 `scan`은 소유를 인증한 도메인만 점검하지만, 도메인도 준비도 필요 없는 명령이 여럿 있습니다.
+
+- `uvx webposture explain TLS-07` — 한 점검의 판단 기준과 대응하는 KISA·ISMS-P 항목을 출력합니다(어느 기기에서나).
+- `uvx webposture audit` — 리눅스 호스트에서 그 기기의 운영체제 설정을 KISA Unix 서버 항목으로 판정합니다. 읽기만 하며 네트워크 요청을 보내지 않습니다.
+- `uvx webposture net-audit running-config.txt` — 저장한 네트워크 장비 설정(Cisco IOS `show running-config`)을 판정합니다.
 
 ## 점검 결과물
 
@@ -170,7 +178,7 @@ webposture mcp                         # MCP 서버 실행 (mcp 추가 의존성
 
 ### 점검 방식
 
-`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 전송하고 `report.md`를 생성합니다. 연결 횟수는 모두 합해 30회 안팎입니다. `--exposure`를 지정하면 [노출 점검](#노출-점검)의 요청이 최대 48회, 네임서버에 보내는 영역 전송 요청이 최대 8회 추가됩니다.
+`webposture scan example.com`은 소유 인증을 다시 확인한 뒤 아래 요청을 전송하고 `report.md`를 생성합니다. 연결 횟수는 모두 합해 30회 안팎입니다. `--exposure`를 지정하면 [노출 점검](#노출-점검)의 요청이 최대 50회, 네임서버에 보내는 영역 전송 요청이 최대 8회 추가됩니다.
 
 1. `http://example.com/`에 한 번 요청하여 HTTPS로 리다이렉트하는지 확인합니다.
 2. `https://example.com/`에 요청하여 첫 페이지의 응답 헤더와 쿠키 속성을 확인합니다. 같은 호스트 안의 리다이렉트만 3회까지 따라갑니다.
@@ -205,7 +213,7 @@ webposture mcp                         # MCP 서버 실행 (mcp 추가 의존성
 | EXP-07 | WebDAV 활성화 | OPTIONS 요청의 응답이 WebDAV를 알리는지 |
 | EXP-08 | 불필요한 HTTP 메서드 | 서버가 TRACE 요청의 내용을 돌려주는지 |
 
-GET 요청은 고정된 경로 31개와 존재할 수 없는 경로 1개에 한 번씩 보냅니다. 존재할 수 없는 경로의 응답은 대조에 사용하고 사이트의 에러 페이지로도 확인합니다. 이어서 OPTIONS 요청 2개와 TRACE 요청 1개를 보냅니다. 관리자 경로의 같은 호스트 리다이렉트를 한 번 따라가는 경우를 포함하여 요청은 48회를 넘지 않습니다. 단어 목록 대입, 파일 이름 추측, 링크 추적, 로그인 시도는 수행하지 않으며, PUT, DELETE 같은 쓰기 메서드는 보내지 않습니다. 서버가 429로 응답하거나 연속 3회 응답하지 않으면 중단하고, 확인하지 못한 항목은 점검 불가로 판정합니다. 양호는 해당 경로에서 발견되지 않았다는 뜻이며 다른 경로에 같은 문제가 없다는 뜻이 아닙니다. 요청하는 경로 전체와 판정 방법은 [점검 항목 해설: 노출](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.ko.md)에 정리했습니다.
+GET 요청은 고정된 경로 31개와 존재할 수 없는 경로 1개에 한 번씩 보냅니다. 존재할 수 없는 경로의 응답은 대조에 사용하고 사이트의 에러 페이지로도 확인합니다. 이어서 OPTIONS 요청 2개와 TRACE 요청 1개를 보냅니다. 관리자 경로의 같은 호스트 리다이렉트를 한 번 따라가는 경우를 포함하여 요청은 50회를 넘지 않습니다. 단어 목록 대입, 파일 이름 추측, 링크 추적, 로그인 시도는 수행하지 않으며, PUT, DELETE 같은 쓰기 메서드는 보내지 않습니다. 서버가 429로 응답하거나 연속 3회 응답하지 않으면 중단하고, 확인하지 못한 항목은 점검 불가로 판정합니다. 양호는 해당 경로에서 발견되지 않았다는 뜻이며 다른 경로에 같은 문제가 없다는 뜻이 아닙니다. 요청하는 경로 전체와 판정 방법은 [점검 항목 해설: 노출](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.ko.md)에 정리했습니다.
 
 같은 옵션으로 영역 전송 점검(DNS-04)도 실행합니다. 인증한 도메인의 네임서버(최대 8개)마다 TCP 53번 포트로 연결하여 그 도메인의 영역 전송(AXFR)을 한 번 요청하고, 거부되는지 확인합니다. 요청하는 영역은 소유를 인증한 도메인 하나이며, 공개 주소가 아닌 주소를 가리키는 네임서버에는 연결하지 않습니다. 응답은 DNS 메시지의 헤더(응답 코드와 레코드 수)만 읽으며, 전송이 허용되어 있더라도 영역의 레코드는 읽거나 저장하지 않습니다. 네임서버는 DNS 서비스 업체가 운영하는 경우가 많으므로 기본 점검에는 포함하지 않습니다. 요청 방식과 판정 방법은 [점검 항목 해설: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.ko.md#dns-04-dns-영역-전송-제한)에 정리했습니다.
 
@@ -337,6 +345,19 @@ KISA 항목 코드는 「2026 주요정보통신기반시설 기술적 취약점
 같은 방식으로 [IANA 등록부](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8)에 2026년 12월 기준으로 등록된 나머지 ML-KEM 및 Kyber 그룹도 확인합니다. 기존 방식과 결합하지 않은 ML-KEM 그룹(`MLKEM512`, `MLKEM768`, `MLKEM1024`), 개인 초안의 하이브리드 그룹(`SecP256r1MLKEM512`, `MLKEM512X25519`, `curveSM2MLKEM768`, `MLKEM1024X448`), 등록부가 폐기로 표시한 Kyber 초안 그룹 두 개(`X25519Kyber768Draft00`, `SecP256r1Kyber768Draft00`)가 대상입니다. 리포트는 이 그룹을 코드포인트와 함께 모두 표로 제시합니다. 이 그룹은 참고용이며 판정과 점수를 바꾸지 않습니다. 서버가 폐기된 초안 그룹을 아직 허용하면 리포트의 안내에 그 사실을 기재합니다.
 
 이 방식은 OpenSSL 3.5 서버를 여러 설정으로 구동한 뒤 결과가 설정과 일치하는지 테스트로 검증합니다(`tests/unit/test_tls_probes_local.py`). 실제 nginx 1.29 서버 5개에서도 같은 결과를 얻었고, OpenSSL 3.5.5 클라이언트의 결과와도 일치했습니다([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.ko.md)).
+
+## 범위
+
+webposture는 KISA 가이드의 다음 장을 다룹니다. 웹 점검은 운영 중인 사이트를 대상으로 하고, 서버·데이터베이스·장비 점검은 기기에 있는 설정을 읽어 그 자리에서 판정합니다.
+
+| 영역 | 항목 | 명령 | 확인한 환경 |
+| --- | --- | --- | --- |
+| 웹 서비스·애플리케이션 | KISA 웹 항목 47개 | `scan`, `scan --active`, `inspect`, `assess` | 일부 항목은 nginx 1.24·Apache 2.4.58, Tomcat·IIS는 테스트 설정 |
+| Unix 서버 | U-01~U-67 (Linux, Solaris, AIX, HP-UX) | `audit` | 테스트용 파일 트리, 운영 서버 아님 |
+| Windows 서버 | W-01~W-64 | `windows-audit` | Windows CI 러너, 운영 서버 아님 |
+| DBMS | D-01~D-26 (PostgreSQL, MySQL) | `db-audit` | PostgreSQL 16·MySQL 8 |
+| 네트워크 장비 | N-01~N-38 (Cisco IOS) | `net-audit` | 테스트용 설정, 운영 장비 아님 |
+| 보안 장비 | S-01~S-23 | 확인 기록지 | 담당자가 기록, 가이드에 장비 설정 형식 없음 |
 
 ## 알려진 한계
 

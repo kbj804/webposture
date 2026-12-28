@@ -7,9 +7,17 @@
 
 English | [한국어](https://github.com/kbj804/webposture/blob/main/README.ko.md)
 
-webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a report, in English or Korean, that maps the results to KISA and ISMS-P criteria.
+webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a report, in English or Korean, that maps the results to KISA and ISMS-P criteria. Beyond the web checks, it also audits a server's own configuration — the Unix, Windows, DBMS and network-device chapters of the KISA guide — from files on the machine, sending no network request.
 
 ![Example of the output of webposture scan and a summary of its report](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.svg)
+
+## Try it without a domain
+
+A full `scan` checks only a domain whose ownership you have verified, but several commands need no domain and no setup:
+
+- `uvx webposture explain TLS-07` — print a check's criterion and the KISA and ISMS-P items it maps to (any machine).
+- `uvx webposture audit` — on a Linux host, judge that machine's operating-system settings against the KISA Unix server items, read-only and with no network request.
+- `uvx webposture net-audit running-config.txt` — judge a saved network-device configuration (a Cisco IOS `show running-config`).
 
 ## What a scan produces
 
@@ -170,7 +178,7 @@ webposture mcp                         # run the MCP server (needs the mcp extra
 
 ### How a scan works
 
-`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 30 connections. With `--exposure`, the [exposure checks](#exposure-checks) add at most 48 requests, and the zone transfer check at most 8 requests to name servers.
+`webposture scan example.com` checks ownership again, sends the requests below and writes `report.md`. In total it makes about 30 connections. With `--exposure`, the [exposure checks](#exposure-checks) add at most 50 requests, and the zone transfer check at most 8 requests to name servers.
 
 1. One request to `http://example.com/` to see whether it redirects to HTTPS.
 2. A request to `https://example.com/` to read the response headers and cookie attributes of the first page. It follows up to three redirects, on the same host only.
@@ -205,7 +213,7 @@ During a scan the following rules apply.
 | EXP-07 | WebDAV enabled | Whether an answer to OPTIONS announces WebDAV |
 | EXP-08 | Unneeded HTTP methods | Whether the server sends a TRACE request back |
 
-One GET request goes to each of 31 fixed paths and to one path that cannot exist, which is used for comparison and read as the error page of the site. Two OPTIONS requests and one TRACE request follow. With one same-host redirect followed for an administrator path the total never exceeds 48. No word list is tried, no file names are guessed, no links are followed, no login is attempted, and no method that writes (PUT, DELETE and the like) is sent. The checks stop when the server answers 429 or does not answer three times in a row, and a check that could not be completed gets the verdict "could not check". A pass means nothing was found on those paths. It does not mean that no other path has the same problem. Every path requested, and how the verdicts are reached, is set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
+One GET request goes to each of 31 fixed paths and to one path that cannot exist, which is used for comparison and read as the error page of the site. Two OPTIONS requests and one TRACE request follow. With one same-host redirect followed for an administrator path the total never exceeds 50. No word list is tried, no file names are guessed, no links are followed, no login is attempted, and no method that writes (PUT, DELETE and the like) is sent. The checks stop when the server answers 429 or does not answer three times in a row, and a check that could not be completed gets the verdict "could not check". A pass means nothing was found on those paths. It does not mean that no other path has the same problem. Every path requested, and how the verdicts are reached, is set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
 The same option also runs the zone transfer check (DNS-04). Each name server of the verified domain, at most 8 of them, is contacted on TCP port 53 and asked once for a transfer (AXFR) of that domain's zone, to see whether the request is refused. The only zone asked for is the domain whose ownership was verified, and a name server whose address is not public is not contacted. Only the header of the answer (response code and number of records) is read; even when a transfer is allowed, the records of the zone are not read or stored. Name servers are often run by a DNS provider, which is why the check is not part of the default scan. How the request is made and how the verdict is reached is set out in the [check guide: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.md#dns-04-dns-zone-transfer-restriction).
 
@@ -337,6 +345,19 @@ Support for a hybrid group is checked with a hand-built TLS ClientHello. webpost
 The same probe also asks about the other ML-KEM and Kyber groups that were in the [IANA registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) in December 2026: ML-KEM on its own (`MLKEM512`, `MLKEM768`, `MLKEM1024`), hybrid groups from individual drafts (`SecP256r1MLKEM512`, `MLKEM512X25519`, `curveSM2MLKEM768`, `MLKEM1024X448`) and the two Kyber draft groups that the registry marks obsolete (`X25519Kyber768Draft00`, `SecP256r1Kyber768Draft00`). The report lists all of them with their code points. They are for reference and change no verdict and no score. When a server still accepts an obsolete draft group, the report says so in a note.
 
 The method is verified by tests that start OpenSSL 3.5 servers in several configurations and compare the results with each configuration (`tests/unit/test_tls_probes_local.py`). Five real nginx 1.29 servers gave the same results, which also matched an OpenSSL 3.5.5 client ([tests/lab](https://github.com/kbj804/webposture/blob/main/tests/lab/README.md)).
+
+## Scope
+
+webposture covers the chapters of the KISA guide listed below. The web checks run against a live site; the server, database and device audits read configuration on the machine and judge it there.
+
+| Area | Items | Command | Verified on |
+| --- | --- | --- | --- |
+| Web service and application | 47 KISA web items | `scan`, `scan --active`, `inspect`, `assess` | nginx 1.24 and Apache 2.4.58 for some items; test configurations for Tomcat and IIS |
+| Unix server | U-01 to U-67 (Linux, Solaris, AIX, HP-UX) | `audit` | Crafted file trees in tests; not a server in operation |
+| Windows server | W-01 to W-64 | `windows-audit` | A Windows CI runner; not a server in operation |
+| DBMS | D-01 to D-26 (PostgreSQL, MySQL) | `db-audit` | PostgreSQL 16 and MySQL 8 |
+| Network device | N-01 to N-38 (Cisco IOS) | `net-audit` | Crafted configurations in tests; not a device in operation |
+| Security equipment | S-01 to S-23 | assessment worksheet | Recorded by the assessor; the guide gives no device configuration format |
 
 ## Known limitations
 
