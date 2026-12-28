@@ -797,7 +797,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>IN</strong> Insufficient authorization<br><span class="small">guide importance High · p. 733</span></td>
       <td>Good when important pages verify the user, so that another user&#39;s rights cannot be taken over.</td>
       <td>Active test (needs an account)</td>
-      <td>Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account&#39;s request is replaced with the other account&#39;s.</td>
+      <td>Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account&#39;s request is replaced with the other account&#39;s. Check that attachments and downloaded files also verify the requester&#39;s authorization when reached by an identifier or URL, by swapping one account&#39;s attachment identifier for the other&#39;s; where attachments are kept in cloud storage, check that the storage object&#39;s permissions do not allow viewing without that verification.</td>
     </tr>
     <tr>
       <td><strong>PR</strong> Weak password recovery<br><span class="small">guide importance High · p. 735</span></td>

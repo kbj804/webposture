@@ -526,8 +526,8 @@ details:
     criterion: 중요 페이지에 사용자 검증 로직이 구현되어 다른 사용자의 권한을 탈취할 수 없으면 양호입니다.
     criterion_en: "Good when important pages verify the user, so that another user's rights cannot be taken over."
     method: account
-    how: 시험 계정 두 개를 사용하여, 한 계정의 요청에 들어 있는 식별값(번호, ID)을 다른 계정의 값으로 바꾸었을 때 접근이 거부되는지 취약점 진단에서 확인합니다.
-    how_en: "Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account's request is replaced with the other account's."
+    how: 시험 계정 두 개를 사용하여, 한 계정의 요청에 들어 있는 식별값(번호, ID)을 다른 계정의 값으로 바꾸었을 때 접근이 거부되는지 취약점 진단에서 확인합니다. 첨부 파일이나 내려받는 파일도 식별값이나 URL로 접근할 때 요청자의 권한을 검증하는지, 한 계정의 첨부 식별값을 다른 계정의 값으로 바꾸어 확인합니다. 첨부를 클라우드 저장소에 두는 경우 저장소 객체의 접근 권한이 이 검증을 건너뛰고 열람을 허용하지 않는지 함께 확인합니다.
+    how_en: "Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account's request is replaced with the other account's. Check that attachments and downloaded files also verify the requester's authorization when reached by an identifier or URL, by swapping one account's attachment identifier for the other's; where attachments are kept in cloud storage, check that the storage object's permissions do not allow viewing without that verification."
   PR:
     page: 735
     criterion: 비밀번호를 재설정할 때 난수로 만든 임시 비밀번호나 재설정 링크를 인증된 사용자의 메일 또는 SMS로 전송하면 양호입니다.
@@ -587,8 +587,8 @@ details:
     page: 775
     criterion: 유추하기 쉬운 URL로 관리자 페이지에 접근할 수 없으면 양호입니다.
     criterion_en: "Good when the administrator page cannot be reached through a URL that is easy to guess."
-    scope: 노출 점검을 실행한 경우 정해진 관리자 경로 여덟 개에서 로그인 화면이나 인증 요청이 외부에 응답하는지 확인합니다. 로그인은 시도하지 않으며, 다른 경로와 다른 포트, 접근 제한이나 2차 인증의 적용 여부는 확인하지 않습니다. 가이드는 부득이하게 외부에 노출해야 하는 경우 2차 인증을 적용하도록 하므로, 취약 판정은 수행자가 운용 상황을 확인하여 최종 판단해야 합니다.
-    scope_en: "When the exposure checks are run, eight fixed administrator paths are checked for a login form or an authentication prompt that answers from outside. No login is attempted, and other paths, other ports, and whether access restrictions or a second authentication factor apply are not checked. The guide allows an administrator page that has to be exposed when a second factor is applied, so a Fail verdict needs the assessor's final judgement on how the page is operated."
+    scope: 노출 점검을 실행한 경우 정해진 관리자 경로 열네 개에서 로그인 화면이나 인증 요청이 외부에 응답하는지 확인합니다. 로그인은 시도하지 않으며, 다른 경로와 다른 포트, 접근 제한이나 2차 인증의 적용 여부는 확인하지 않습니다. 가이드는 부득이하게 외부에 노출해야 하는 경우 2차 인증을 적용하도록 하므로, 취약 판정은 수행자가 운용 상황을 확인하여 최종 판단해야 합니다.
+    scope_en: "When the exposure checks are run, fourteen fixed administrator paths are checked for a login form or an authentication prompt that answers from outside. No login is attempted, and other paths, other ports, and whether access restrictions or a second authentication factor apply are not checked. The guide allows an administrator page that has to be exposed when a second factor is applied, so a Fail verdict needs the assessor's final judgement on how the page is operated."
     method: outside
     how: 노출 점검의 EXP-04가 판정합니다. 사이트가 실제로 사용하는 관리자 주소와 포트의 접근 제한은 운영자가 확인합니다.
     how_en: "EXP-04 of the exposure checks judges this item. The operator checks the access restrictions of the administrator addresses and ports the site actually uses."

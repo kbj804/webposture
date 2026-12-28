@@ -10,11 +10,11 @@ The other checks are decided from TLS handshakes and requests for the first page
 
 The exposure checks keep their requests within the following limits.
 
-- One GET request goes to each of the 25 paths in the table below. The list is fixed. No word list is tried, no file names are guessed, and no links on pages are followed.
+- One GET request goes to each of the 31 paths in the table below. The list is fixed. No word list is tried, no file names are guessed, and no links on pages are followed.
 - First, one request goes to a path that cannot exist, to learn how the site answers a page that is not there. When the answer redirects within the same host, one more request goes to that address. EXP-05 and EXP-06 read the answer as the error page of the site, so they add no request of their own.
 - When an administrator path redirects within the same host, one more request goes to that address. A redirect to another host is not followed.
 - After the paths, two OPTIONS requests (for the first page and for the path that cannot exist) and one TRACE request (for the first page) are sent for EXP-07 and EXP-08. OPTIONS asks which methods the server supports, and TRACE asks the server to send the request back. Neither changes anything on the server.
-- The requests never exceed 40 in total, and they count against the limits of the whole scan (100 connections, 5 per second).
+- The requests never exceed 48 in total, and they count against the limits of the whole scan (100 connections, 5 per second).
 - The checks stop when the server answers 429 (too many requests) or does not answer three times in a row. A check with a path that could not be confirmed gets the verdict "could not check", not "pass".
 - They run last, after every other check has finished, so that a server that blocks their requests cannot affect the other verdicts.
 - No login is attempted, no form is submitted, and nothing but GET, OPTIONS and TRACE is sent. PUT, DELETE and the other methods that change what is stored on the server are never sent. No request carries a cookie: a cookie the site sets is dropped after each answer.
@@ -27,7 +27,7 @@ The exposure checks keep their requests within the following limits.
 | EXP-01 | Directory listing | `/images/`, `/css/`, `/js/`, `/assets/`, `/upload/`, `/uploads/` | The title or fixed text of the listing page that Apache, nginx, Tomcat, IIS, Caddy and others generate |
 | EXP-02 | Repository and environment files | `/.git/HEAD`, `/.svn/wc.db`, `/.env`, `/.DS_Store` | The first bytes of each file format |
 | EXP-03 | Default and status pages | `/server-status`, `/server-info`, `/phpinfo.php`, `/info.php`, `/manual/`, `/examples/`, `/docs/` | The titles of the Apache status and information pages and manual, of phpinfo, and of the Tomcat examples and documentation |
-| EXP-04 | Administrator pages | `/admin/`, `/administrator/`, `/manager/`, `/master/`, `/adm/`, `/wp-login.php`, `/phpmyadmin/`, `/adminer.php`, `/adminer/`, `/manager/html` | A page with a password field, or a 401 authentication prompt |
+| EXP-04 | Administrator pages | `/admin/`, `/administrator/`, `/manager/`, `/master/`, `/adm/`, `/wp-login.php`, `/phpmyadmin/`, `/adminer.php`, `/adminer/`, `/manager/html`, `/cgi-bin/mt/mt.cgi`, `/cgi-bin/mt/mt-wizard.cgi`, `/mt/mt.cgi`, `/mt/mt-wizard.cgi` | A page with a password field, or a 401 authentication prompt |
 
 <!-- paths:end -->
 
@@ -122,7 +122,7 @@ Whether an administrator login page answers from outside at an address that is e
 
 **Example.** A site that shows its administrator login page when `/admin/` is typed after its address becomes a target for automated tools that try common administrator account names and lists of leaked passwords again and again.
 
-**What is checked.** Ten fixed administrator paths are requested, including common database administration tools (phpMyAdmin, Adminer, which have had serious vulnerabilities of their own), to see whether a page with a password field or a 401 authentication prompt answers. An answer that is the same as the one the site gives for a page that does not exist is not taken as an administrator page. When a path answers differently from a missing page but it cannot be told whether it is a login page, the verdict is "could not check" and the report names the path. No login is attempted. Administrator pages at other addresses and on other ports, and whether access restrictions or a second authentication factor apply, cannot be checked.
+**What is checked.** Fourteen fixed administrator paths are requested, including common database administration tools (phpMyAdmin, Adminer, which have had serious vulnerabilities of their own) and the administrator script and install wizard of Movable Type (which has been under active exploitation), to see whether a page with a password field or a 401 authentication prompt answers. An answer that is the same as the one the site gives for a page that does not exist is not taken as an administrator page. When a path answers differently from a missing page but it cannot be told whether it is a login page, the verdict is "could not check" and the report names the path. No login is attempted. Administrator pages at other addresses and on other ports, and whether access restrictions or a second authentication factor apply, cannot be checked.
 
 **Fix and impact.** Restrict the administrator page so that only designated IP addresses can reach it. The KISA guide has a second authentication factor applied to the login when the page has to be exposed, so a failing verdict for this check needs a final judgement on how the page is operated. Restricting access stops administrators and contractors who connected from outside, so the addresses to allow, or an alternative route such as a VPN, have to be settled first.
 
