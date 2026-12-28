@@ -9,6 +9,8 @@ English | [한국어](https://github.com/kbj804/webposture/blob/main/README.ko.m
 
 webposture is an open source Python tool that checks only domains whose ownership you have verified. It checks web security settings and post-quantum (PQC) readiness, and writes a report, in English or Korean, that maps the results to KISA and ISMS-P criteria. Beyond the web checks, it also audits a server's own configuration — the Unix, Windows, DBMS and network-device chapters of the KISA guide — from files on the machine, sending no network request.
 
+The project's site, with the checks explained and a rendered example report, is at [webposture.aloui.kr](https://webposture.aloui.kr).
+
 ![Example of the output of webposture scan and a summary of its report](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.svg)
 
 ## Try it without a domain
@@ -18,6 +20,8 @@ A full `scan` checks only a domain whose ownership you have verified, but severa
 - `uvx webposture explain TLS-07` — print a check's criterion and the KISA and ISMS-P items it maps to (any machine).
 - `uvx webposture audit` — on a Linux host, judge that machine's operating-system settings against the KISA Unix server items, read-only and with no network request.
 - `uvx webposture net-audit running-config.txt` — judge a saved network-device configuration (a Cisco IOS `show running-config`).
+
+To see what a finished report looks like before installing, open the [rendered example report](https://webposture.aloui.kr/en/sample-report).
 
 ## What a scan produces
 

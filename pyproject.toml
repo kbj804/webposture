@@ -49,6 +49,7 @@ dbaudit = ["psycopg[binary]>=3.1", "PyMySQL>=1.1"]
 [project.urls]
 Homepage = "https://github.com/kbj804/webposture"
 Repository = "https://github.com/kbj804/webposture"
+Documentation = "https://webposture.aloui.kr"
 Issues = "https://github.com/kbj804/webposture/issues"
 Changelog = "https://github.com/kbj804/webposture/blob/main/CHANGELOG.md"
 

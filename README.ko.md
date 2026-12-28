@@ -9,6 +9,8 @@
 
 webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이썬 도구입니다. 웹 보안 설정과 양자내성(PQC) 준비도를 점검하고, 결과를 KISA·ISMS-P 기준에 대응시킨 리포트를 한국어 또는 영어로 출력합니다. 웹 점검 외에도, 서버가 직접 가진 설정 파일을 읽어 KISA 가이드의 Unix·Windows·DBMS·네트워크 장비 장을 네트워크 요청 없이 판정합니다.
 
+점검 항목 해설과 렌더된 예시 리포트가 있는 프로젝트 사이트는 [webposture.aloui.kr](https://webposture.aloui.kr)입니다.
+
 ![webposture scan 실행 화면과 리포트 요약 예시](https://raw.githubusercontent.com/kbj804/webposture/main/docs/assets/scan-example.ko.svg)
 
 ## 도메인 없이 써 보기
@@ -18,6 +20,8 @@ webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이�
 - `uvx webposture explain TLS-07` — 한 점검의 판단 기준과 대응하는 KISA·ISMS-P 항목을 출력합니다(어느 기기에서나).
 - `uvx webposture audit` — 리눅스 호스트에서 그 기기의 운영체제 설정을 KISA Unix 서버 항목으로 판정합니다. 읽기만 하며 네트워크 요청을 보내지 않습니다.
 - `uvx webposture net-audit running-config.txt` — 저장한 네트워크 장비 설정(Cisco IOS `show running-config`)을 판정합니다.
+
+설치 전에 완성된 리포트가 어떻게 생겼는지 [렌더된 예시 리포트](https://webposture.aloui.kr/sample-report)에서 볼 수 있습니다.
 
 ## 점검 결과물
 
