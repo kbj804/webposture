@@ -383,7 +383,7 @@ v0.12.0 기준으로 확인하지 못했거나 지원하지 않는 사항입니�
 | v0.9 | 이 호스트의 설정을 읽어 KISA Windows 서버 장(W-01~W-64)을 판정하는 새 로컬 점검(`webposture windows-audit`), 장 전체 | 공개 |
 | v0.10 | 로컬 Unix 점검(`webposture audit`)을 Solaris·AIX·HP-UX로 확장해, KISA Unix 장 전체(U-01~U-67)를 네 Unix 계열에서 판정 | 공개 |
 | v0.11 | 저장한 Cisco IOS 설정에서 KISA 네트워크 장비 장(N-01~N-38)을 판정하는 새 로컬 점검(`webposture net-audit`) | 공개 |
-| v0.12 | 매일의 보안 리서치를 점검에 반영: 노출 점검(EXP-04)에 Movable Type 관리자·설치 마법사 경로를 더하고, 확인 기록지에 첨부 단위 권한 검증 질문을 추가 | 준비 중 |
+| v0.12 | 매일의 보안 리서치를 점검에 반영: 노출 점검(EXP-04)에 Movable Type 관리자·설치 마법사 경로를 더하고, 확인 기록지에 첨부 단위 권한 검증 질문을 추가 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

@@ -383,7 +383,7 @@ Not verified or not supported as of v0.12.0:
 | v0.9 | A new local Windows audit (`webposture windows-audit`) that judges the whole KISA Windows server chapter (W-01 to W-64) on Windows | Released |
 | v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | Released |
 | v0.11 | A new local network-device audit (`webposture net-audit`) that judges the KISA network-device chapter (N-01 to N-38) from a saved Cisco IOS configuration | Released |
-| v0.12 | Applying daily security research to the checks: Movable Type administrator and install-wizard paths in the exposure check (EXP-04), and an attachment-level authorization question in the assessment worksheet | Preparing |
+| v0.12 | Applying daily security research to the checks: Movable Type administrator and install-wizard paths in the exposure check (EXP-04), and an attachment-level authorization question in the assessment worksheet | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 
