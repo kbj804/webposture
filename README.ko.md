@@ -340,7 +340,7 @@ KISA 항목 코드는 「2026 주요정보통신기반시설 기술적 취약점
 
 ## 알려진 한계
 
-v0.11.1 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.12.0 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
@@ -383,6 +383,7 @@ v0.11.1 기준으로 확인하지 못했거나 지원하지 않는 사항입니�
 | v0.9 | 이 호스트의 설정을 읽어 KISA Windows 서버 장(W-01~W-64)을 판정하는 새 로컬 점검(`webposture windows-audit`), 장 전체 | 공개 |
 | v0.10 | 로컬 Unix 점검(`webposture audit`)을 Solaris·AIX·HP-UX로 확장해, KISA Unix 장 전체(U-01~U-67)를 네 Unix 계열에서 판정 | 공개 |
 | v0.11 | 저장한 Cisco IOS 설정에서 KISA 네트워크 장비 장(N-01~N-38)을 판정하는 새 로컬 점검(`webposture net-audit`) | 공개 |
+| v0.12 | 매일의 보안 리서치를 점검에 반영: 노출 점검(EXP-04)에 Movable Type 관리자·설치 마법사 경로를 더하고, 확인 기록지에 첨부 단위 권한 검증 질문을 추가 | 준비 중 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

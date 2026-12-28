@@ -6,6 +6,19 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+### 추가
+- 노출 점검 EXP-04(관리자 페이지 노출)에 Movable Type의 관리자 스크립트(`mt.cgi`)와 설치 마법사(`mt-wizard.cgi`) 경로를 흔히 쓰이는 두 설치 위치(`/cgi-bin/mt/`, `/mt/`)에 대해 추가했습니다. 설치 마법사(`mt-wizard.cgi`)는 CVE-2026-125615로 실제 공격이 관측되고 있습니다. 관리자 경로가 10개에서 14개로, 고정 경로가 27개에서 31개로 늘어, 노출 점검의 최대 요청 수를 48회로 조정했습니다.
+- 확인 기록지의 "불충분한 권한 검증"(IN) 항목에, 첨부 파일과 내려받는 파일이 식별값이나 URL로 접근할 때 요청자의 권한을 검증하는지, 그리고 첨부를 클라우드 저장소에 두는 경우 저장소 객체의 접근 권한을 확인하는 질문을 더했습니다.
+
+### 문서
+- 노출 점검 문서와 CLI 도움말에 남아 있던 경로 수 표기(고정 경로 "25개", 관리자 경로 "8개")를 실제 값(31개, 14개)으로 바로잡았습니다. 0.9.0에서 Adminer 경로를 추가할 때 함께 갱신되지 않았던 수치입니다.
+
+### English summary
+
+Added Movable Type's administrator script (`mt.cgi`) and install-wizard (`mt-wizard.cgi`) paths to the EXP-04 administrator-page exposure check, at the two common install roots (`/cgi-bin/mt/` and `/mt/`). The install wizard (`mt-wizard.cgi`) has been under active exploitation as CVE-2026-125615. The administrator-path list grows from 10 to 14 and the fixed-path list from 27 to 31, so the exposure check's request ceiling is raised to 48. The assessment worksheet's "insufficient authorization" (IN) item gains a question on whether attachments and downloaded files verify the requester's authorization when reached by an identifier or URL, and on the storage-object permissions when attachments are kept in cloud storage. Documentation fix: the path counts in the exposure guide and CLI help ("25 fixed paths", "8 administrator paths") are corrected to the real values (31 and 14); they had not been updated when the Adminer paths were added in 0.9.0.
+
 ## [0.11.1] - 2026-12-27
 
 ### 수정
@@ -398,6 +411,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.12.0]: https://github.com/kbj804/webposture/releases/tag/v0.12.0
 [0.11.1]: https://github.com/kbj804/webposture/releases/tag/v0.11.1
 [0.11.0]: https://github.com/kbj804/webposture/releases/tag/v0.11.0
 [0.10.1]: https://github.com/kbj804/webposture/releases/tag/v0.10.1

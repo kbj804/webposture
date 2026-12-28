@@ -340,7 +340,7 @@ The method is verified by tests that start OpenSSL 3.5 servers in several config
 
 ## Known limitations
 
-Not verified or not supported as of v0.11.1:
+Not verified or not supported as of v0.12.0:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
@@ -383,6 +383,7 @@ Not verified or not supported as of v0.11.1:
 | v0.9 | A new local Windows audit (`webposture windows-audit`) that judges the whole KISA Windows server chapter (W-01 to W-64) on Windows | Released |
 | v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | Released |
 | v0.11 | A new local network-device audit (`webposture net-audit`) that judges the KISA network-device chapter (N-01 to N-38) from a saved Cisco IOS configuration | Released |
+| v0.12 | Applying daily security research to the checks: Movable Type administrator and install-wizard paths in the exposure check (EXP-04), and an attachment-level authorization question in the assessment worksheet | Preparing |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 
