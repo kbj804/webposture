@@ -6,6 +6,8 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-29
+
 ### 추가
 - `webposture demo` 명령을 추가했습니다. 도메인도 설정도 없이 전체 예시 리포트를 바로 보여 줍니다. README 위의 그림·예시 리포트와 같은 모의 응답 데이터를 패키지에 담아 렌더하며, 테스트용 예시일 뿐 실제 사이트를 점검한 결과가 아닙니다. `--format`(md·json·html)과 `--lang`(ko·en)을 받고, 기본은 표준 출력입니다.
 
@@ -418,6 +420,7 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.13.0]: https://github.com/kbj804/webposture/releases/tag/v0.13.0
 [0.12.0]: https://github.com/kbj804/webposture/releases/tag/v0.12.0
 [0.11.1]: https://github.com/kbj804/webposture/releases/tag/v0.11.1
 [0.11.0]: https://github.com/kbj804/webposture/releases/tag/v0.11.0

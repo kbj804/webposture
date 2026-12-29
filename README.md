@@ -367,7 +367,7 @@ webposture covers the chapters of the KISA guide listed below. The web checks ru
 
 ## Known limitations
 
-Not verified or not supported as of v0.12.0:
+Not verified or not supported as of v0.13.0:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
@@ -411,6 +411,7 @@ Not verified or not supported as of v0.12.0:
 | v0.10 | Extending the local Unix audit (`webposture audit`) to Solaris, AIX and HP-UX, so the whole KISA Unix chapter (U-01 to U-67) is judged on all four Unix families | Released |
 | v0.11 | A new local network-device audit (`webposture net-audit`) that judges the KISA network-device chapter (N-01 to N-38) from a saved Cisco IOS configuration | Released |
 | v0.12 | Applying daily security research to the checks: Movable Type administrator and install-wizard paths in the exposure check (EXP-04), and an attachment-level authorization question in the assessment worksheet | Released |
+| v0.13 | A `webposture demo` command that prints a full example report with no domain and no setup, so the tool can be tried before verifying a site | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 
