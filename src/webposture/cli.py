@@ -1,6 +1,6 @@
 """Command line interface.
 
-Commands: ``verify start``, ``verify check``, ``scan``, ``report``, ``inspect``,
+Commands: ``verify start``, ``verify check``, ``scan``, ``report``, ``demo``, ``inspect``,
 ``assess init``, ``domains``, ``explain`` and ``mcp``.
 Exit codes are defined in :mod:`webposture.exit_codes`.
 
@@ -34,8 +34,9 @@ from webposture.checks import get_check, load_checks
 from webposture.dbaudit.client import MySQLClient, PostgresClient
 from webposture.dbaudit.model import BUILT_PRODUCTS, DB_ITEMS, DbAudit, Product, product_label
 from webposture.dbaudit.run import render_db_audit, run_db_audit
+from webposture.demo import demo_notice, demo_report
 from webposture.exit_codes import ExitCode
-from webposture.i18n import Language, parse_language, set_language, tr, use_language
+from webposture.i18n import Language, get_language, parse_language, set_language, tr, use_language
 from webposture.models import Report, Target, severity_label
 from webposture.netaudit.model import BUILT_VENDORS, NET_ITEMS, NetAudit, Vendor, vendor_label
 from webposture.netaudit.run import render_net_audit, run_net_audit
@@ -806,6 +807,43 @@ def report_command(
         assessed = _load_assessment(assessment)
         text = _render(report, report_format, earlier, inspected, assessed)
     path = _write(text, output, report_format)
+    if path is not None:
+        _say(tr(f"리포트: {path}", f"Report: {path}"))
+
+
+@app.command(
+    help=tr(
+        "도메인 없이 예시 리포트를 보여줍니다. 테스트용 모의 응답으로 만든 예시이며, 실제 "
+        "사이트를 점검한 결과가 아닙니다. 네트워크에 접속하지 않습니다.",
+        "Show an example report with no domain. It is built from mock responses used in "
+        "tests, not the result of scanning a real site. Nothing is sent over the network.",
+    )
+)
+def demo(
+    report_format: Annotated[
+        ReportFormat, typer.Option("--format", help=tr("리포트 형식.", "Report format."))
+    ] = ReportFormat.MARKDOWN,
+    output: Annotated[
+        str | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=tr(
+                "리포트를 쓸 파일. 기본값은 표준 출력이며, 경로를 주면 그 파일에 씁니다.",
+                "File to write the report to. The default is standard output; give a path "
+                "to write it to a file instead.",
+            ),
+        ),
+    ] = None,
+    lang: LangOption = None,
+) -> None:
+    report = demo_report(get_language())
+    # The sample sentences are in the report's own language, so render in that language.
+    with use_language(parse_language(report.language)):
+        text = _render(report, report_format, None)
+        if report_format is ReportFormat.MARKDOWN:
+            text = f"{demo_notice()}\n\n{text}"
+    path = _write(text, output if output is not None else STDOUT, report_format)
     if path is not None:
         _say(tr(f"리포트: {path}", f"Report: {path}"))
 

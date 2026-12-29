@@ -17,11 +17,12 @@ The project's site, with the checks explained and a rendered example report, is 
 
 A full `scan` checks only a domain whose ownership you have verified, but several commands need no domain and no setup:
 
+- `uvx webposture demo` — print a full example report to the terminal. It is built from mock responses used in tests, so it is not the result of scanning a real site; add `--format html -o demo.html` for the HTML version. This is the quickest way to see what a report looks like.
 - `uvx webposture explain TLS-07` — print a check's criterion and the KISA and ISMS-P items it maps to (any machine).
 - `uvx webposture audit` — on a Linux host, judge that machine's operating-system settings against the KISA Unix server items, read-only and with no network request.
 - `uvx webposture net-audit running-config.txt` — judge a saved network-device configuration (a Cisco IOS `show running-config`).
 
-To see what a finished report looks like before installing, open the [rendered example report](https://webposture.aloui.kr/en/sample-report).
+To see a finished report before installing, run `uvx webposture demo`, or open the [rendered example report](https://webposture.aloui.kr/en/sample-report).
 
 ## What a scan produces
 
@@ -164,6 +165,7 @@ webposture scan example.com --format json -o -   # write JSON to standard output
 webposture scan example.com --format html        # write report.html, a check result document
 webposture scan example.com --format html --baseline before.json   # compare with an earlier JSON result
 webposture report result.json          # write the HTML report again from a saved JSON result
+webposture demo                        # print a full example report with no domain (an example, not a real scan)
 webposture inspect                     # judge the KISA server-side items from this server's Nginx, Apache, Tomcat and IIS configuration
 webposture audit                       # judge the KISA Unix server items from this host's OS settings (the whole Unix chapter, U-01 to U-67, Linux)
 webposture db-audit --product postgres --user <dba>   # judge the KISA DBMS items read-only over a connection (PostgreSQL and MySQL)

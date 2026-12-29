@@ -1,0 +1,878 @@
+{
+  "schema_version": "0.6",
+  "language": "en",
+  "tool_version": "0.12.0",
+  "standards_version": "0.5",
+  "host": "www.example.com",
+  "domain": "example.com",
+  "scanned_at": "2027-01-04T01:45:00Z",
+  "ownership_checked_at": "2027-01-04T01:30:00Z",
+  "findings": [
+    {
+      "id": "TLS-01",
+      "title": "HTTPS redirect",
+      "status": "pass",
+      "severity": "high",
+      "summary": "HTTP requests are redirected to `https://www.example.com/` with a 301 response.",
+      "observed": {
+        "status": 301,
+        "location": "https://www.example.com/"
+      },
+      "kisa_web": [
+        "WEB-21",
+        "SN"
+      ],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "https_redirect"
+    },
+    {
+      "id": "TLS-02",
+      "title": "Protocol versions",
+      "status": "pass",
+      "severity": "high",
+      "summary": "Accepted versions: TLS 1.2, TLS 1.3.",
+      "observed": {
+        "versions": {
+          "TLS 1.3": true,
+          "TLS 1.2": true,
+          "TLS 1.1": false,
+          "TLS 1.0": false
+        }
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_protocols"
+    },
+    {
+      "id": "TLS-03",
+      "title": "Weak cipher suites",
+      "status": "pass",
+      "severity": "high",
+      "summary": "RC4, DES, 3DES, NULL and EXPORT suites are not accepted.",
+      "observed": {
+        "accepted": []
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_weak_suites"
+    },
+    {
+      "id": "TLS-04",
+      "title": "Forward secrecy",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "RSA key exchange suites are accepted: `TLS_RSA_WITH_AES_128_GCM_SHA256`.",
+      "observed": {
+        "accepted": [
+          "TLS_RSA_WITH_AES_128_GCM_SHA256"
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_forward_secrecy"
+    },
+    {
+      "id": "TLS-05",
+      "title": "Certificate validity",
+      "status": "pass",
+      "severity": "high",
+      "summary": "The chain and host name match. Expires 2027-03-25 (79 days left), issued by `Example CA`.",
+      "observed": {
+        "subject": "www.example.com",
+        "issuer": "Example CA",
+        "not_before": "2026-12-25T01:30:00+00:00",
+        "not_after": "2027-03-25T01:30:00+00:00",
+        "verify_code": null,
+        "days_left": 79
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "cert_validity"
+    },
+    {
+      "id": "TLS-06",
+      "title": "Certificate key",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "The key is RSA 2048 bits. Signature algorithm: `sha256WithRSAEncryption`.",
+      "observed": {
+        "key_type": "RSA",
+        "key_bits": 2048,
+        "curve": null,
+        "signature_algorithm": "sha256WithRSAEncryption"
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "cert_key"
+    },
+    {
+      "id": "TLS-07",
+      "title": "HSTS",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "max-age is 86400 seconds (about 1 day), which is less than six months (180 days).",
+      "observed": {
+        "header": "max-age=86400",
+        "max_age": 86400,
+        "include_subdomains": false,
+        "preload": false,
+        "preload_ready": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "hsts"
+    },
+    {
+      "id": "TLS-08",
+      "title": "CA keys in the certificate chain",
+      "status": "pass",
+      "severity": "high",
+      "summary": "No CA certificate in the chain has an ECDSA P-256 key: `Example CA` (intermediate, ECDSA P-384), `Example Root` (root, RSA 4096).",
+      "observed": {
+        "ca_certificates": [
+          {
+            "subject": "Example CA",
+            "key": "ECDSA P-384",
+            "root": false
+          },
+          {
+            "subject": "Example Root",
+            "key": "RSA 4096",
+            "root": true
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "chain_ca_keys"
+    },
+    {
+      "id": "TLS-09",
+      "title": "TLS enabled",
+      "status": "pass",
+      "severity": "high",
+      "summary": "A TLS connection can be made on port 443. Whether the protocol versions and the certificate are adequate is judged separately in TLS-02 to TLS-08.",
+      "observed": {
+        "https_answered": true,
+        "handshake": true
+      },
+      "kisa_web": [
+        "WEB-20"
+      ],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_enable"
+    },
+    {
+      "id": "HDR-01",
+      "title": "Content Security Policy",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "A policy is present, but 'unsafe-inline' is allowed for scripts.",
+      "observed": {
+        "header": [
+          "default-src 'self' 'unsafe-inline'"
+        ],
+        "report_only": null,
+        "script_weakness": [
+          "unsafe-inline"
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "XS"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "csp"
+    },
+    {
+      "id": "HDR-02",
+      "title": "MIME sniffing protection",
+      "status": "pass",
+      "severity": "low",
+      "summary": "X-Content-Type-Options: nosniff is present.",
+      "observed": {
+        "header": "nosniff"
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "nosniff"
+    },
+    {
+      "id": "HDR-03",
+      "title": "Clickjacking protection",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "There is neither X-Frame-Options nor CSP frame-ancestors.",
+      "observed": {
+        "x_frame_options": null,
+        "frame_ancestors": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "frame_options"
+    },
+    {
+      "id": "HDR-04",
+      "title": "Referrer policy",
+      "status": "fail",
+      "severity": "low",
+      "summary": "There is no Referrer-Policy header, so the policy is left to the browser default.",
+      "observed": {
+        "header": null,
+        "effective": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "IL"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "referrer_policy"
+    },
+    {
+      "id": "HDR-05",
+      "title": "Server banner",
+      "status": "fail",
+      "severity": "low",
+      "summary": "The response headers expose a version: `server: nginx/1.24.0`.",
+      "observed": {
+        "server": [
+          "nginx/1.24.0"
+        ]
+      },
+      "kisa_web": [
+        "WEB-16",
+        "IL"
+      ],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "server_banner"
+    },
+    {
+      "id": "HDR-06",
+      "title": "CORS",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "Access-Control-Allow-Origin is not returned for a request from another origin.",
+      "observed": {
+        "sent_origin": "https://webposture-cors-probe.invalid",
+        "allow_origin": null,
+        "allow_credentials": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cors"
+    },
+    {
+      "id": "HDR-07",
+      "title": "Permissions policy",
+      "status": "fail",
+      "severity": "low",
+      "summary": "There is no Permissions-Policy header.",
+      "observed": {
+        "header": null,
+        "feature_policy": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "permissions_policy"
+    },
+    {
+      "id": "HDR-08",
+      "title": "Cross-origin opener policy",
+      "status": "fail",
+      "severity": "low",
+      "summary": "There is no Cross-Origin-Opener-Policy header.",
+      "observed": {
+        "header": null,
+        "report_only": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "opener_policy"
+    },
+    {
+      "id": "CKY-01",
+      "title": "Cookie Secure",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "There are cookies without the Secure attribute: `lang`.",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_secure"
+    },
+    {
+      "id": "CKY-02",
+      "title": "Cookie HttpOnly",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "The cookies that look like session cookies (`sessionid`) have the HttpOnly attribute.",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "XS",
+        "CC"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_httponly"
+    },
+    {
+      "id": "CKY-03",
+      "title": "Cookie SameSite",
+      "status": "fail",
+      "severity": "low",
+      "summary": "There are cookies whose SameSite is neither Lax nor Strict: `sessionid` (no SameSite).",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "CF",
+        "CC"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_samesite"
+    },
+    {
+      "id": "PQC-01",
+      "title": "Hybrid key exchange",
+      "status": "fail",
+      "severity": "high",
+      "summary": "No hybrid group is supported. Supported classical groups: x25519, secp256r1, secp384r1.",
+      "observed": {
+        "groups": {
+          "x25519": true,
+          "secp256r1": true,
+          "secp384r1": true,
+          "X25519MLKEM768": false,
+          "SecP256r1MLKEM768": false,
+          "SecP384r1MLKEM1024": false,
+          "MLKEM512": false,
+          "MLKEM768": false,
+          "MLKEM1024": false,
+          "SecP256r1MLKEM512": false,
+          "MLKEM512X25519": false,
+          "curveSM2MLKEM768": false,
+          "MLKEM1024X448": false,
+          "X25519Kyber768Draft00": false,
+          "SecP256r1Kyber768Draft00": false
+        },
+        "tls13": true
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "pqc_hybrid_groups"
+    },
+    {
+      "id": "PQC-02",
+      "title": "Hybrid preferred",
+      "status": "not_applicable",
+      "severity": "medium",
+      "summary": "No hybrid group is supported, so there is no preference to check. Fix PQC-01 first.",
+      "observed": {},
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "pqc_hybrid_preference"
+    },
+    {
+      "id": "DNS-01",
+      "title": "CAA records",
+      "status": "fail",
+      "severity": "low",
+      "summary": "There is no CAA record from `www.example.com` up to `com`. Which certification authorities may issue certificates for this domain is not restricted.",
+      "observed": {
+        "resolvers": [
+          "Cloudflare",
+          "Google"
+        ],
+        "resolver_errors": [],
+        "asked": [
+          "www.example.com",
+          "example.com",
+          "com"
+        ],
+        "found_at": null,
+        "alias": null,
+        "records": []
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "dns_caa"
+    },
+    {
+      "id": "DNS-02",
+      "title": "DNSSEC signing",
+      "status": "fail",
+      "severity": "low",
+      "summary": "`example.com` is not signed with DNSSEC. The parent zone has no DS record for it.",
+      "observed": {
+        "resolvers": [
+          "Cloudflare",
+          "Google"
+        ],
+        "resolver_errors": [],
+        "domain": "example.com",
+        "ds_records": 0,
+        "address_type": "A",
+        "address_authenticated": false,
+        "address_aliases": [],
+        "validation_fails": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "dnssec_signing"
+    },
+    {
+      "id": "DNS-03",
+      "title": "DNSSEC algorithms",
+      "status": "not_applicable",
+      "severity": "low",
+      "summary": "`example.com` is not signed with DNSSEC, so there is no algorithm to check. See DNS-02.",
+      "observed": {},
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "dnssec_algorithms"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "DNS-04",
+      "title": "DNS zone transfer restriction",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends one zone transfer request to each name server of the domain."
+    },
+    {
+      "id": "EXP-01",
+      "title": "Directory listing",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-02",
+      "title": "Repository and environment files",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-03",
+      "title": "Default and status pages",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-04",
+      "title": "Administrator pages",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-05",
+      "title": "Default error page",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-06",
+      "title": "Information in error pages",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-07",
+      "title": "WebDAV enabled",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "EXP-08",
+      "title": "Unneeded HTTP methods",
+      "reason": "This check runs only when it is asked for. With `--exposure`, `webposture scan` sends requests to a fixed list of paths beyond the first page and with the OPTIONS and TRACE methods."
+    },
+    {
+      "id": "SI",
+      "title": "SQL injection",
+      "reason": "This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request."
+    },
+    {
+      "id": "XS",
+      "title": "Cross-site scripting",
+      "reason": "This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request."
+    },
+    {
+      "id": "FD",
+      "title": "File download",
+      "reason": "This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request."
+    },
+    {
+      "id": "SF",
+      "title": "Server-side request forgery (SSRF)",
+      "reason": "This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request."
+    },
+    {
+      "id": "CI",
+      "title": "Code injection",
+      "reason": "This check runs only when it is asked for. With `--active`, `webposture scan` puts a harmless marker into the inputs the site exposes to see how they are handled. It is sent only to the verified host, and never as a destructive request."
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 301,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "GET",
+      "url": "https://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 200,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "GET",
+      "url": "https://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 200,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.3)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.2)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "ServerHello (TLS 1.2, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.1)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert protocol_version",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.0)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert protocol_version",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (weak suites only, TLS 1.2)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (RSA key exchange suites only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group x25519 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group secp256r1 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp256r1)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group secp384r1 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp384r1)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group X25519MLKEM768 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group SecP256r1MLKEM768 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group SecP384r1MLKEM1024 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group MLKEM512 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group MLKEM768 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group MLKEM1024 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group SecP256r1MLKEM512 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group MLKEM512X25519 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group curveSM2MLKEM768 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group MLKEM1024X448 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group X25519Kyber768Draft00 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (group SecP256r1Kyber768Draft00 only)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 handshake (certificate verification)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "success (TLSv1.3)",
+      "error": null
+    }
+  ],
+  "notes": [
+    "Some response headers are deprecated or have been replaced: X-XSS-Protection. They do not affect the verdicts. Content-Security-Policy takes the place of X-XSS-Protection."
+  ],
+  "cdn": null,
+  "pqc_score": 40,
+  "pqc_grade": "D",
+  "pqc_breakdown": {
+    "tls13": 10,
+    "hybrid_supported": 0,
+    "hybrid_preferred": 0,
+    "legacy_tls_disabled": 10,
+    "rsa_kex_disabled": 0,
+    "weak_suites_disabled": 5,
+    "cert_key_ok": 5,
+    "short_lived_cert": 10
+  },
+  "tls_groups": {
+    "x25519": true,
+    "secp256r1": true,
+    "secp384r1": true,
+    "X25519MLKEM768": false,
+    "SecP256r1MLKEM768": false,
+    "SecP384r1MLKEM1024": false,
+    "MLKEM512": false,
+    "MLKEM768": false,
+    "MLKEM1024": false,
+    "SecP256r1MLKEM512": false,
+    "MLKEM512X25519": false,
+    "curveSM2MLKEM768": false,
+    "MLKEM1024X448": false,
+    "X25519Kyber768Draft00": false,
+    "SecP256r1Kyber768Draft00": false
+  },
+  "tls_preferred_group": null,
+  "certificate_signature": "sha256WithRSAEncryption",
+  "certificate_lifetime_days": 90
+}

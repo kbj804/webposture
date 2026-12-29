@@ -17,11 +17,12 @@ webposture는 소유를 인증한 도메인만 점검하는 오픈소스 파이�
 
 전체 `scan`은 소유를 인증한 도메인만 점검하지만, 도메인도 준비도 필요 없는 명령이 여럿 있습니다.
 
+- `uvx webposture demo` — 전체 예시 리포트를 터미널에 출력합니다. 테스트용 모의 응답으로 만든 예시이므로 실제 사이트를 점검한 결과가 아닙니다. HTML로 보려면 `--format html -o demo.html`을 붙이십시오. 리포트가 어떻게 생겼는지 보는 가장 빠른 방법입니다.
 - `uvx webposture explain TLS-07` — 한 점검의 판단 기준과 대응하는 KISA·ISMS-P 항목을 출력합니다(어느 기기에서나).
 - `uvx webposture audit` — 리눅스 호스트에서 그 기기의 운영체제 설정을 KISA Unix 서버 항목으로 판정합니다. 읽기만 하며 네트워크 요청을 보내지 않습니다.
 - `uvx webposture net-audit running-config.txt` — 저장한 네트워크 장비 설정(Cisco IOS `show running-config`)을 판정합니다.
 
-설치 전에 완성된 리포트가 어떻게 생겼는지 [렌더된 예시 리포트](https://webposture.aloui.kr/sample-report)에서 볼 수 있습니다.
+설치 전에 완성된 리포트가 어떻게 생겼는지 `uvx webposture demo`로 바로 보거나, [렌더된 예시 리포트](https://webposture.aloui.kr/sample-report)에서 볼 수 있습니다.
 
 ## 점검 결과물
 
@@ -164,6 +165,7 @@ webposture scan example.com --format json -o -   # JSON을 표준 출력으로 �
 webposture scan example.com --format html        # 점검 결과보고서 형식의 report.html 생성
 webposture scan example.com --format html --baseline before.json   # 이전 JSON 결과와 비교
 webposture report result.json          # 저장해 둔 JSON 결과로 HTML 리포트를 다시 생성
+webposture demo                        # 도메인 없이 전체 예시 리포트를 출력(모의 응답으로 만든 예시, 실제 점검 결과 아님)
 webposture inspect                     # 이 서버의 Nginx, Apache, Tomcat, IIS 설정을 읽어 KISA 서버 설정 항목 판정
 webposture audit                       # 이 호스트의 OS 설정을 읽어 KISA Unix 서버 장 전체(U-01~U-67) 판정(Linux)
 webposture db-audit --product postgres --user <dba>   # DB에 읽기 전용으로 접속해 KISA DBMS 항목 판정(PostgreSQL·MySQL)

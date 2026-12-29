@@ -6,6 +6,13 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 추가
+- `webposture demo` 명령을 추가했습니다. 도메인도 설정도 없이 전체 예시 리포트를 바로 보여 줍니다. README 위의 그림·예시 리포트와 같은 모의 응답 데이터를 패키지에 담아 렌더하며, 테스트용 예시일 뿐 실제 사이트를 점검한 결과가 아닙니다. `--format`(md·json·html)과 `--lang`(ko·en)을 받고, 기본은 표준 출력입니다.
+
+### English summary
+
+Added a `webposture demo` command that shows a full example report with no domain and no setup. It renders bundled mock-response data (the same report as the picture at the top of the README and the sample report), marked as an example and not the result of scanning a real site. It takes `--format` (md, json, html) and `--lang` (ko, en) and prints to standard output by default.
+
 ## [0.12.0] - 2026-12-28
 
 ### 추가

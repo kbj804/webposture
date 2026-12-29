@@ -1,0 +1,878 @@
+{
+  "schema_version": "0.6",
+  "language": "ko",
+  "tool_version": "0.12.0",
+  "standards_version": "0.5",
+  "host": "www.example.com",
+  "domain": "example.com",
+  "scanned_at": "2027-01-04T01:45:00Z",
+  "ownership_checked_at": "2027-01-04T01:30:00Z",
+  "findings": [
+    {
+      "id": "TLS-01",
+      "title": "HTTPS 강제",
+      "status": "pass",
+      "severity": "high",
+      "summary": "HTTP 요청을 301 응답으로 `https://www.example.com/`에 리다이렉트합니다.",
+      "observed": {
+        "status": 301,
+        "location": "https://www.example.com/"
+      },
+      "kisa_web": [
+        "WEB-21",
+        "SN"
+      ],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "https_redirect"
+    },
+    {
+      "id": "TLS-02",
+      "title": "프로토콜 버전",
+      "status": "pass",
+      "severity": "high",
+      "summary": "허용 버전: TLS 1.2, TLS 1.3.",
+      "observed": {
+        "versions": {
+          "TLS 1.3": true,
+          "TLS 1.2": true,
+          "TLS 1.1": false,
+          "TLS 1.0": false
+        }
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_protocols"
+    },
+    {
+      "id": "TLS-03",
+      "title": "약한 암호 스위트",
+      "status": "pass",
+      "severity": "high",
+      "summary": "RC4, DES, 3DES, NULL, EXPORT 스위트를 허용하지 않습니다.",
+      "observed": {
+        "accepted": []
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_weak_suites"
+    },
+    {
+      "id": "TLS-04",
+      "title": "전방향 안전성",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "RSA 키 교환 스위트를 허용합니다: `TLS_RSA_WITH_AES_128_GCM_SHA256`.",
+      "observed": {
+        "accepted": [
+          "TLS_RSA_WITH_AES_128_GCM_SHA256"
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_forward_secrecy"
+    },
+    {
+      "id": "TLS-05",
+      "title": "인증서 유효성",
+      "status": "pass",
+      "severity": "high",
+      "summary": "체인과 호스트 이름이 맞습니다. 만료일 2027-03-25(79일 남음), 발급자 `Example CA`.",
+      "observed": {
+        "subject": "www.example.com",
+        "issuer": "Example CA",
+        "not_before": "2026-12-25T01:30:00+00:00",
+        "not_after": "2027-03-25T01:30:00+00:00",
+        "verify_code": null,
+        "days_left": 79
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "WEB-20",
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "cert_validity"
+    },
+    {
+      "id": "TLS-06",
+      "title": "인증서 키",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "RSA 2048비트 키입니다. 서명 알고리즘: `sha256WithRSAEncryption`.",
+      "observed": {
+        "key_type": "RSA",
+        "key_bits": 2048,
+        "curve": null,
+        "signature_algorithm": "sha256WithRSAEncryption"
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "cert_key"
+    },
+    {
+      "id": "TLS-07",
+      "title": "HSTS",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "max-age가 86400초(약 1일)라 6개월(180일)에 미치지 못합니다.",
+      "observed": {
+        "header": "max-age=86400",
+        "max_age": 86400,
+        "include_subdomains": false,
+        "preload": false,
+        "preload_ready": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "hsts"
+    },
+    {
+      "id": "TLS-08",
+      "title": "인증서 체인의 CA 키",
+      "status": "pass",
+      "severity": "high",
+      "summary": "체인의 CA 인증서에 ECDSA P-256 키가 없습니다: `Example CA` (중간, ECDSA P-384), `Example Root` (루트, RSA 4096).",
+      "observed": {
+        "ca_certificates": [
+          {
+            "subject": "Example CA",
+            "key": "ECDSA P-384",
+            "root": false
+          },
+          {
+            "subject": "Example Root",
+            "key": "RSA 4096",
+            "root": true
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "chain_ca_keys"
+    },
+    {
+      "id": "TLS-09",
+      "title": "TLS 활성화",
+      "status": "pass",
+      "severity": "high",
+      "summary": "443번 포트에서 TLS 연결이 성립합니다. 프로토콜 버전과 인증서의 적정성은 TLS-02부터 TLS-08에서 따로 판정합니다.",
+      "observed": {
+        "https_answered": true,
+        "handshake": true
+      },
+      "kisa_web": [
+        "WEB-20"
+      ],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "tls_enable"
+    },
+    {
+      "id": "HDR-01",
+      "title": "콘텐츠 보안 정책",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "정책은 있지만 스크립트에 'unsafe-inline'을 허용합니다.",
+      "observed": {
+        "header": [
+          "default-src 'self' 'unsafe-inline'"
+        ],
+        "report_only": null,
+        "script_weakness": [
+          "unsafe-inline"
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "XS"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "csp"
+    },
+    {
+      "id": "HDR-02",
+      "title": "MIME 스니핑 방지",
+      "status": "pass",
+      "severity": "low",
+      "summary": "X-Content-Type-Options: nosniff가 있습니다.",
+      "observed": {
+        "header": "nosniff"
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "nosniff"
+    },
+    {
+      "id": "HDR-03",
+      "title": "클릭재킹 방지",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "X-Frame-Options도 CSP frame-ancestors도 없습니다.",
+      "observed": {
+        "x_frame_options": null,
+        "frame_ancestors": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "frame_options"
+    },
+    {
+      "id": "HDR-04",
+      "title": "리퍼러 정책",
+      "status": "fail",
+      "severity": "low",
+      "summary": "Referrer-Policy 헤더가 없어서 브라우저 기본값에 맡겨져 있습니다.",
+      "observed": {
+        "header": null,
+        "effective": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "IL"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "referrer_policy"
+    },
+    {
+      "id": "HDR-05",
+      "title": "서버 정보 노출",
+      "status": "fail",
+      "severity": "low",
+      "summary": "응답 헤더에 버전이 노출됩니다: `server: nginx/1.24.0`.",
+      "observed": {
+        "server": [
+          "nginx/1.24.0"
+        ]
+      },
+      "kisa_web": [
+        "WEB-16",
+        "IL"
+      ],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "server_banner"
+    },
+    {
+      "id": "HDR-06",
+      "title": "CORS",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "다른 출처의 요청에 Access-Control-Allow-Origin을 반환하지 않습니다.",
+      "observed": {
+        "sent_origin": "https://webposture-cors-probe.invalid",
+        "allow_origin": null,
+        "allow_credentials": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cors"
+    },
+    {
+      "id": "HDR-07",
+      "title": "브라우저 기능 권한 정책",
+      "status": "fail",
+      "severity": "low",
+      "summary": "Permissions-Policy 헤더가 없습니다.",
+      "observed": {
+        "header": null,
+        "feature_policy": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "permissions_policy"
+    },
+    {
+      "id": "HDR-08",
+      "title": "교차 출처 창 분리",
+      "status": "fail",
+      "severity": "low",
+      "summary": "Cross-Origin-Opener-Policy 헤더가 없습니다.",
+      "observed": {
+        "header": null,
+        "report_only": null
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "opener_policy"
+    },
+    {
+      "id": "CKY-01",
+      "title": "쿠키 Secure",
+      "status": "fail",
+      "severity": "medium",
+      "summary": "Secure 속성이 없는 쿠키가 있습니다: `lang`.",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "SN"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_secure"
+    },
+    {
+      "id": "CKY-02",
+      "title": "쿠키 HttpOnly",
+      "status": "pass",
+      "severity": "medium",
+      "summary": "세션 쿠키로 보이는 쿠키(`sessionid`)에 HttpOnly 속성이 있습니다.",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "XS",
+        "CC"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_httponly"
+    },
+    {
+      "id": "CKY-03",
+      "title": "쿠키 SameSite",
+      "status": "fail",
+      "severity": "low",
+      "summary": "SameSite가 Lax나 Strict가 아닌 쿠키가 있습니다: `sessionid`(SameSite 없음).",
+      "observed": {
+        "cookies": [
+          {
+            "name": "sessionid",
+            "secure": true,
+            "http_only": true,
+            "same_site": null
+          },
+          {
+            "name": "lang",
+            "secure": false,
+            "http_only": false,
+            "same_site": "lax"
+          }
+        ]
+      },
+      "kisa_web": [],
+      "kisa_web_related": [
+        "CF",
+        "CC"
+      ],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "cookie_samesite"
+    },
+    {
+      "id": "PQC-01",
+      "title": "하이브리드 키 교환",
+      "status": "fail",
+      "severity": "high",
+      "summary": "하이브리드 그룹을 하나도 지원하지 않습니다. 지원하는 기존 그룹: x25519, secp256r1, secp384r1.",
+      "observed": {
+        "groups": {
+          "x25519": true,
+          "secp256r1": true,
+          "secp384r1": true,
+          "X25519MLKEM768": false,
+          "SecP256r1MLKEM768": false,
+          "SecP384r1MLKEM1024": false,
+          "MLKEM512": false,
+          "MLKEM768": false,
+          "MLKEM1024": false,
+          "SecP256r1MLKEM512": false,
+          "MLKEM512X25519": false,
+          "curveSM2MLKEM768": false,
+          "MLKEM1024X448": false,
+          "X25519Kyber768Draft00": false,
+          "SecP256r1Kyber768Draft00": false
+        },
+        "tls13": true
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "pqc_hybrid_groups"
+    },
+    {
+      "id": "PQC-02",
+      "title": "하이브리드 우선 선택",
+      "status": "not_applicable",
+      "severity": "medium",
+      "summary": "하이브리드 그룹을 지원하지 않아서 우선순위를 확인할 대상이 없습니다. PQC-01을 먼저 조치하십시오.",
+      "observed": {},
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "pqc_hybrid_preference"
+    },
+    {
+      "id": "DNS-01",
+      "title": "CAA 레코드",
+      "status": "fail",
+      "severity": "low",
+      "summary": "`www.example.com`부터 `com`까지 CAA 레코드가 없습니다. 이 도메인의 인증서를 발급할 수 있는 인증기관이 제한되어 있지 않습니다.",
+      "observed": {
+        "resolvers": [
+          "Cloudflare",
+          "Google"
+        ],
+        "resolver_errors": [],
+        "asked": [
+          "www.example.com",
+          "example.com",
+          "com"
+        ],
+        "found_at": null,
+        "alias": null,
+        "records": []
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.2"
+      ],
+      "remediation": "dns_caa"
+    },
+    {
+      "id": "DNS-02",
+      "title": "DNSSEC 서명",
+      "status": "fail",
+      "severity": "low",
+      "summary": "`example.com`은(는) DNSSEC으로 서명되어 있지 않습니다. 상위 영역에 DS 레코드가 없습니다.",
+      "observed": {
+        "resolvers": [
+          "Cloudflare",
+          "Google"
+        ],
+        "resolver_errors": [],
+        "domain": "example.com",
+        "ds_records": 0,
+        "address_type": "A",
+        "address_authenticated": false,
+        "address_aliases": [],
+        "validation_fails": false
+      },
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.10.3"
+      ],
+      "remediation": "dnssec_signing"
+    },
+    {
+      "id": "DNS-03",
+      "title": "DNSSEC 알고리즘",
+      "status": "not_applicable",
+      "severity": "low",
+      "summary": "`example.com`이(가) DNSSEC으로 서명되어 있지 않아 확인할 알고리즘이 없습니다. DNS-02를 참고하십시오.",
+      "observed": {},
+      "kisa_web": [],
+      "kisa_web_related": [],
+      "isms_p": [
+        "2.7.1"
+      ],
+      "remediation": "dnssec_algorithms"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "DNS-04",
+      "title": "DNS 영역 전송 제한",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 도메인의 네임서버마다 영역 전송을 한 번 요청하여 확인합니다."
+    },
+    {
+      "id": "EXP-01",
+      "title": "디렉터리 목록 노출",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-02",
+      "title": "저장소·환경 파일 노출",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-03",
+      "title": "기본 설치 페이지 노출",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-04",
+      "title": "관리자 페이지 노출",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-05",
+      "title": "기본 에러 페이지",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-06",
+      "title": "에러 페이지의 정보 노출",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-07",
+      "title": "WebDAV 활성화",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "EXP-08",
+      "title": "불필요한 HTTP 메서드",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--exposure`를 지정하면 첫 페이지 밖의 정해진 경로와 OPTIONS, TRACE 메서드로 요청을 보내 확인합니다."
+    },
+    {
+      "id": "SI",
+      "title": "SQL 인젝션",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 도메인에만 보내며, 파괴적인 요청은 보내지 않습니다."
+    },
+    {
+      "id": "XS",
+      "title": "크로스사이트 스크립트",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 도메인에만 보내며, 파괴적인 요청은 보내지 않습니다."
+    },
+    {
+      "id": "FD",
+      "title": "파일 다운로드",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 도메인에만 보내며, 파괴적인 요청은 보내지 않습니다."
+    },
+    {
+      "id": "SF",
+      "title": "서버사이드 요청 위조(SSRF)",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 도메인에만 보내며, 파괴적인 요청은 보내지 않습니다."
+    },
+    {
+      "id": "CI",
+      "title": "코드 인젝션",
+      "reason": "요청한 경우에만 실행하는 점검입니다. `webposture scan`에 `--active`를 지정하면 사이트가 노출하는 입력에 무해한 표시값을 넣어 처리 방식을 확인합니다. 인증한 도메인에만 보내며, 파괴적인 요청은 보내지 않습니다."
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 301,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "GET",
+      "url": "https://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 200,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "GET",
+      "url": "https://www.example.com/",
+      "address": "93.184.216.34",
+      "status": 200,
+      "result": null,
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.3)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.2)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "ServerHello (TLS 1.2, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.1)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert protocol_version",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (TLS 1.0)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert protocol_version",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (약한 스위트만, TLS 1.2)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (RSA 키 교환 스위트만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "ServerHello (TLS 1.2, TLS_RSA_WITH_AES_128_GCM_SHA256)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 x25519만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, x25519)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 secp256r1만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp256r1)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 secp384r1만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "HelloRetryRequest (TLS 1.3, TLS_AES_256_GCM_SHA384, secp384r1)",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 X25519MLKEM768만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 SecP256r1MLKEM768만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 SecP384r1MLKEM1024만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 MLKEM512만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 MLKEM768만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 MLKEM1024만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 SecP256r1MLKEM512만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 MLKEM512X25519만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 curveSM2MLKEM768만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 MLKEM1024X448만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 X25519Kyber768Draft00만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 ClientHello (그룹 SecP256r1Kyber768Draft00만)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "alert handshake_failure",
+      "error": null
+    },
+    {
+      "method": "TLS",
+      "url": "www.example.com:443 핸드셰이크 (인증서 검증)",
+      "address": "93.184.216.34",
+      "status": null,
+      "result": "성공 (TLSv1.3)",
+      "error": null
+    }
+  ],
+  "notes": [
+    "폐기되었거나 다른 헤더로 대체된 응답 헤더가 있습니다: X-XSS-Protection. 판정에는 반영하지 않습니다. X-XSS-Protection의 역할은 Content-Security-Policy가 대신합니다."
+  ],
+  "cdn": null,
+  "pqc_score": 40,
+  "pqc_grade": "D",
+  "pqc_breakdown": {
+    "tls13": 10,
+    "hybrid_supported": 0,
+    "hybrid_preferred": 0,
+    "legacy_tls_disabled": 10,
+    "rsa_kex_disabled": 0,
+    "weak_suites_disabled": 5,
+    "cert_key_ok": 5,
+    "short_lived_cert": 10
+  },
+  "tls_groups": {
+    "x25519": true,
+    "secp256r1": true,
+    "secp384r1": true,
+    "X25519MLKEM768": false,
+    "SecP256r1MLKEM768": false,
+    "SecP384r1MLKEM1024": false,
+    "MLKEM512": false,
+    "MLKEM768": false,
+    "MLKEM1024": false,
+    "SecP256r1MLKEM512": false,
+    "MLKEM512X25519": false,
+    "curveSM2MLKEM768": false,
+    "MLKEM1024X448": false,
+    "X25519Kyber768Draft00": false,
+    "SecP256r1Kyber768Draft00": false
+  },
+  "tls_preferred_group": null,
+  "certificate_signature": "sha256WithRSAEncryption",
+  "certificate_lifetime_days": 90
+}

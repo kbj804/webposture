@@ -16,7 +16,7 @@ runner = CliRunner()
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("verify", "scan", "domains", "explain", "mcp"):
+    for command in ("verify", "scan", "demo", "domains", "explain", "mcp"):
         assert command in result.output
 
 
@@ -139,3 +139,31 @@ def test_unexpected_error_exits_with_scan_failed(
 
 def test_version_through_the_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _run(monkeypatch, "--version") == ExitCode.OK
+
+
+def test_demo_shows_the_example_report_with_no_domain() -> None:
+    result = runner.invoke(app, ["--lang", "en", "demo"])
+    assert result.exit_code == ExitCode.OK
+    assert "an example built from mock responses" in result.output
+    assert "www.example.com" in result.output
+    assert "Post-quantum readiness" in result.output
+
+
+def test_demo_in_korean() -> None:
+    result = runner.invoke(app, ["--lang", "ko", "demo"])
+    assert result.exit_code == ExitCode.OK
+    assert "모의 응답으로 만든 예시" in result.output
+    assert "보안 점검 결과" in result.output
+
+
+def test_demo_json_is_a_loadable_result() -> None:
+    import json
+
+    result = runner.invoke(app, ["--lang", "en", "demo", "--format", "json"])
+    assert result.exit_code == ExitCode.OK
+    data = json.loads(result.output)
+    assert data["host"] == "www.example.com"
+    assert data["language"] == "en"
+    assert data["findings"]
+    # The JSON is a plain result, with no example notice mixed in.
+    assert "mock responses" not in result.output

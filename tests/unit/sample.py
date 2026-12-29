@@ -24,7 +24,7 @@ from conftest import (
     verified_target,
 )
 
-from webposture.i18n import Language, get_language, tr
+from webposture.i18n import Language, get_language, tr, use_language
 from webposture.models import Report, RequestRecord
 from webposture.ownership.store import DomainStore
 from webposture.probes.dns import DnsObservation
@@ -32,10 +32,15 @@ from webposture.probes.http import HttpProbe
 from webposture.probes.limits import RequestBudget
 from webposture.probes.tls_wire import CLASSIC_GROUPS, INVENTORY_GROUPS, PROBED_GROUPS
 from webposture.report.html import render_html
-from webposture.report.render import render_markdown
+from webposture.report.render import render_json, render_markdown
 from webposture.scan import ProbeSet, run_scan
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
+DEMO_DATA = Path(__file__).resolve().parents[2] / "src" / "webposture" / "demo_data"
+DEMO_PATHS: dict[Language, Path] = {
+    "en": DEMO_DATA / "report.en.json",
+    "ko": DEMO_DATA / "report.ko.json",
+}
 SAMPLE_PATHS: dict[Language, Path] = {
     "en": DOCS / "sample-report.md",
     "ko": DOCS / "sample-report.ko.md",
@@ -194,6 +199,12 @@ def _sample(store: DomainStore, site: Any, now: datetime) -> Report:
 def build_sample(store: DomainStore) -> str:
     """The sample report as Markdown, with the notice that says what it is."""
     return notice() + render_markdown(sample_report(store))
+
+
+def build_demo(store: DomainStore, language: Language) -> str:
+    """The bundled example result for ``webposture demo`` (see ``DEMO_PATHS``)."""
+    with use_language(language):
+        return render_json(sample_report(store))
 
 
 def build_sample_html(store: DomainStore) -> str:

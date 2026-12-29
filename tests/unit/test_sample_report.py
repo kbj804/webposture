@@ -3,10 +3,11 @@ import re
 from pathlib import Path
 
 import pytest
-from sample import SAMPLE_PATHS, build_sample, sample_report
+from sample import DEMO_PATHS, SAMPLE_PATHS, build_demo, build_sample, sample_report
 from sample_image import IMAGE_PATHS, build_image
 
 from webposture.cli import _summary_line
+from webposture.demo import demo_report
 from webposture.i18n import Language, set_language
 from webposture.ownership.store import DomainStore
 
@@ -21,6 +22,24 @@ def test_sample_report_is_up_to_date(store: DomainStore, language: Language) -> 
     assert path.read_text(encoding="utf-8") == text, (
         f"docs/{path.name} is stale. Run with WEBPOSTURE_UPDATE_SAMPLE=1 to refresh it."
     )
+
+
+@pytest.mark.parametrize("language", ["ko", "en"])
+def test_demo_report_is_up_to_date(store: DomainStore, language: Language) -> None:
+    # `webposture demo` ships this result and renders it, so it must be the same report as
+    # the sample above. A stale file would show the wrong example without a domain.
+    path = DEMO_PATHS[language]
+    text = build_demo(store, language)
+    if os.environ.get("WEBPOSTURE_UPDATE_SAMPLE"):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    assert path.read_text(encoding="utf-8") == text, (
+        f"src/webposture/demo_data/{path.name} is stale. "
+        "Run with WEBPOSTURE_UPDATE_SAMPLE=1 to refresh it."
+    )
+    loaded = demo_report(language)
+    assert loaded.language == language
+    assert loaded.host and loaded.findings
 
 
 @pytest.mark.parametrize("language", ["ko", "en"])
