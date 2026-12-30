@@ -304,6 +304,8 @@ The skill also refuses unverified domains. It includes a rule against scanning t
 
 ## MCP server
 
+<!-- mcp-name: io.github.kbj804/webposture -->
+
 `webposture mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so that an MCP client such as Claude Code or Claude Desktop can call the checks as tools. It is available from 0.4.0 and needs the `mcp` extra.
 
 ```bash

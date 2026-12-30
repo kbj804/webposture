@@ -21,7 +21,7 @@ This document is for maintainers. Pushing a tag makes GitHub Actions (`.github/w
 
 ## Steps for each release
 
-1. Raise `__version__` in `src/webposture/__init__.py`.
+1. Raise `__version__` in `src/webposture/__init__.py`, and the two `version` values in `server.json` to the same number. `server.json` is the entry for the MCP Registry, and a test fails when the numbers differ.
 2. Write a `## [version]` section in `CHANGELOG.md`. This section becomes the GitHub release notes. Write the Korean text and the English summary together.
 3. Regenerate the sample report and run all checks.
 

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.kbj804/webposture",
+  "title": "webposture",
+  "description": "Web security, post-quantum readiness and KISA server audits for hosts you have verified you own",
+  "version": "0.13.0",
+  "websiteUrl": "https://webposture.aloui.kr",
+  "repository": {
+    "url": "https://github.com/kbj804/webposture",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "webposture",
+      "version": "0.13.0",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--with",
+          "value": "mcp>=2.0,<3",
+          "description": "The MCP Python SDK, which the default installation of webposture does not include."
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "The command that runs the MCP server on standard input and output."
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "WEBPOSTURE_LANG",
+          "description": "Language of results when a call does not pass lang: ko or en.",
+          "isRequired": false,
+          "choices": ["ko", "en"]
+        },
+        {
+          "name": "WEBPOSTURE_HOME",
+          "description": "Directory of the verification record and the scan log. The default is ~/.webposture.",
+          "isRequired": false
+        },
+        {
+          "name": "WEBPOSTURE_MCP_PATHS",
+          "description": "Directories a path argument of a local tool may point into, separated like PATH. Without it every path argument is refused.",
+          "isRequired": false
+        },
+        {
+          "name": "WEBPOSTURE_MCP_DB_HOSTS",
+          "description": "Database hosts db_audit may connect to besides this machine, separated by commas, as host or host:port.",
+          "isRequired": false
+        },
+        {
+          "name": "WEBPOSTURE_DB_PASSWORD",
+          "description": "Password of the database account db_audit logs in with. It is never a tool argument.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

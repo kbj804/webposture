@@ -662,3 +662,35 @@ def test_the_exposure_numbers_match_the_probe() -> None:
     assert f"a fixed list of {len(PATHS)} paths" in english
     assert f"요청이 최대 {ceiling}회 추가됩니다" in korean
     assert f"정해진 경로 {len(PATHS)}개" in korean
+
+
+def test_the_registry_entry_matches_the_package() -> None:
+    """``server.json`` is what the MCP Registry is given. It must describe this release."""
+    from webposture import mcp_local
+    from webposture.ownership.store import HOME_ENV as home_variable
+
+    entry = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    (package,) = entry["packages"]
+    assert entry["version"] == package["version"] == __version__
+    assert (package["registryType"], package["identifier"]) == ("pypi", "webposture")
+    assert package["transport"] == {"type": "stdio"}
+    assert len(entry["description"]) <= 100  # the Registry refuses a longer one
+    # The Registry looks for this line in the README that PyPI shows, to confirm the owner.
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"mcp-name: {entry['name']}" in readme
+    # The command a client builds from the entry: uvx --with "mcp..." webposture mcp
+    assert package["runtimeHint"] == "uvx"
+    assert [argument["value"] for argument in package["packageArguments"]] == ["mcp"]
+    (extra,) = package["runtimeArguments"]
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert extra["name"] == "--with" and f'mcp = ["{extra["value"]}"]' in pyproject
+    variables = {variable["name"]: variable for variable in package["environmentVariables"]}
+    assert set(variables) == {
+        ENV_VAR,
+        home_variable,
+        mcp_local.PATHS_ENV,
+        mcp_local.DB_HOSTS_ENV,
+        mcp_local.DB_PASSWORD_ENV,
+    }
+    assert variables[mcp_local.DB_PASSWORD_ENV]["isSecret"] is True
+    assert not any(variable.get("isRequired") for variable in variables.values())

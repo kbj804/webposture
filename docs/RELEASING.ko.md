@@ -21,7 +21,7 @@
 
 ## 릴리스마다 수행하는 절차
 
-1. `src/webposture/__init__.py`의 `__version__`을 올립니다.
+1. `src/webposture/__init__.py`의 `__version__`을 올리고, `server.json`의 `version` 값 두 곳을 같은 번호로 올립니다. `server.json`은 MCP Registry에 등록하는 항목이며, 번호가 다르면 테스트가 실패합니다.
 2. `CHANGELOG.md`에 `## [버전]` 섹션을 작성합니다. 이 섹션이 GitHub 릴리스 노트로 사용됩니다. 한국어 내용과 영어 요약을 함께 적습니다.
 3. 예시 리포트를 다시 생성하고 전체 검사를 실행합니다.
 
