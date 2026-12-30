@@ -551,7 +551,7 @@ async def scan(
         Field(
             description=(
                 "Also run the exposure checks (EXP-01 to EXP-08). Off by default. When "
-                "true, at most 50 more requests are sent: GET requests to a fixed list of "
+                "true, at most 51 more requests are sent: GET requests to a fixed list of "
                 f"{len(EXPOSURE_PATHS)} "
                 "paths beyond the first page (such as /.git/HEAD, /.env, /server-status and "
                 "/admin/) to see whether directory listings, repository and environment "

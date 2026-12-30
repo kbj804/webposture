@@ -639,14 +639,26 @@ def test_round_trip_over_standard_input_and_output(tmp_path: Path) -> None:
 
 
 def test_the_exposure_numbers_match_the_probe() -> None:
-    """The scan tool and its documents name the number of paths the probe really asks for."""
+    """The scan tool and its documents give the numbers the probe and the command line give."""
     from webposture.probes.exposure import PATHS
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    found = re.search(
+        r"the \[exposure checks\]\(#exposure-checks\) add at most (\d+) requests", readme
+    )
+    assert found is not None
+    ceiling = int(found.group(1))
+    # Help text is built when the CLI is imported, in one language, so its source is read.
+    cli_source = (ROOT / "src/webposture/cli.py").read_text(encoding="utf-8")
+    assert f"with at most {ceiling} requests" in cli_source
 
     tools = {tool.name: tool for tool in session(lambda client: client.list_tools()).tools}
     described = tools["scan"].input_schema["properties"]["exposure"]["description"]
-    assert f"a fixed list of {len(PATHS)} paths" in described
+    assert f"at most {ceiling} more requests" in described
     assert "the nine checks" in described
     english = (ROOT / "docs/mcp.md").read_text(encoding="utf-8")
     korean = (ROOT / "docs/mcp.ko.md").read_text(encoding="utf-8")
+    assert f"at most {ceiling} more requests are sent" in english
     assert f"a fixed list of {len(PATHS)} paths" in english
+    assert f"요청이 최대 {ceiling}회 추가됩니다" in korean
     assert f"정해진 경로 {len(PATHS)}개" in korean
