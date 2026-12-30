@@ -530,7 +530,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       </td>
       <td><span class="badge s-fail">Fail</span></td>
     </tr>
-    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: The server product and version in the response headers of the first page are checked. When the exposure checks are run, repository and environment files and default pages on fixed paths are checked as well. Sensitive information and comments shown on pages, and backup files whose names would have to be guessed, are not checked.</td></tr>
+    <tr class="sub"><td colspan="4"><strong>What was checked and what remains</strong>: The server product and version in the response headers of the first page are checked. When the exposure checks are run, repository and environment files, default pages and the answer of a Vite development server on fixed paths are checked as well. Sensitive information and comments shown on pages, and backup files whose names would have to be guessed, are not checked.</td></tr>
     <tr>
       <td><strong>XS</strong> Cross-site scripting<br><span class="small">Web application · guide importance High · p. 711</span></td>
       <td>Good when user input is validated and filtered so that malicious scripts do not run.</td>
@@ -797,7 +797,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>IN</strong> Insufficient authorization<br><span class="small">guide importance High · p. 733</span></td>
       <td>Good when important pages verify the user, so that another user&#39;s rights cannot be taken over.</td>
       <td>Active test (needs an account)</td>
-      <td>Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account&#39;s request is replaced with the other account&#39;s. Check that attachments and downloaded files also verify the requester&#39;s authorization when reached by an identifier or URL, by swapping one account&#39;s attachment identifier for the other&#39;s; where attachments are kept in cloud storage, check that the storage object&#39;s permissions do not allow viewing without that verification.</td>
+      <td>Confirmed in vulnerability testing with two test accounts: whether access is refused when an identifier (a number, an ID) in one account&#39;s request is replaced with the other account&#39;s. Check that attachments and downloaded files also verify the requester&#39;s authorization when reached by an identifier or URL, by swapping one account&#39;s attachment identifier for the other&#39;s; where attachments are kept in cloud storage, check that the storage object&#39;s permissions do not allow viewing without that verification. Where an inquiry function can be used without logging in (looking up an order, a booking or an application, for example), check that another person&#39;s information cannot be looked up with values that are easy to guess or to enumerate, and that the answer holds nothing beyond what the page displays.</td>
     </tr>
     <tr>
       <td><strong>PR</strong> Weak password recovery<br><span class="small">guide importance High · p. 735</span></td>
@@ -839,7 +839,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>AU</strong> Automated attacks<br><span class="small">guide importance High · p. 777</span></td>
       <td>Good when repeated requests to particular processes of the web application are properly controlled.</td>
       <td>Active test (needs an account)</td>
-      <td>With a test account, check that a limit on attempts, a lockout or a CAPTCHA applies when failed logins, postings or requests that send an SMS are repeated. Testing with a real user&#39;s account can lock that account.</td>
+      <td>With a test account, check that a limit on attempts, a lockout or a CAPTCHA applies when failed logins, postings or requests that send an SMS are repeated. Check also that an inquiry function that can be used without logging in limits or blocks requests repeated with changing input values. Testing with a real user&#39;s account can lock that account.</td>
     </tr>
     <tr>
       <td><strong>WM</strong> Abuse of unnecessary HTTP methods<br><span class="small">guide importance High · p. 779</span></td>

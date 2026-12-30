@@ -11,7 +11,8 @@ What it sends, all of it to the verified host and none of it with a request body
    not there. When the answer redirects within the host, the target is requested once.
    The start of the answer is also read as the site's error page.
 2. One ``GET`` for each path in :data:`PATHS`: six directories, four repository and
-   environment files, seven default pages of server software, fourteen administrator paths.
+   environment files, seven default pages of server software and the client module of a
+   development server, fourteen administrator paths.
 3. For an administrator path that redirects within the host, the redirect target, once.
 4. Two ``OPTIONS`` requests, for ``/`` and for the path that cannot exist, and one
    ``TRACE`` request for ``/``. They ask which methods the server offers. None of the
@@ -27,7 +28,9 @@ Rules the probe keeps, on top of those of :mod:`webposture.probes.http`:
   ``TRACE``. It never sends ``PUT``, ``DELETE`` or any other method that writes.
 - No request carries a cookie. A cookie the site sets is dropped after each answer.
 - It reads the start of a response body (:data:`FILE_BYTES` for a file, :data:`PAGE_BYTES`
-  for a page) and compares it in memory with the fixed marks below. What it keeps is which
+  for a page) and compares it in memory with the fixed marks below. An error answer is read
+  only for the path that cannot exist and for the development-server path, where the refusal
+  page is itself the mark. What it keeps is which
   mark matched. The bytes themselves are never stored, printed or put in a report, so an
   exposed ``.env`` or a stack trace does not travel any further through this tool.
 """
@@ -51,7 +54,7 @@ from webposture.probes.limits import RequestBudget, RequestBudgetExceededError
 from webposture.probes.tls_cert import trusted_context
 
 MAX_REQUESTS = 52
-"""Upper bound on the requests of this probe. The paths and methods below need at most 50."""
+"""Upper bound on the requests of this probe. The paths and methods below need at most 51."""
 
 MAX_SILENT = 3
 """Unanswered requests in a row after which the probe stops."""
@@ -113,6 +116,11 @@ def _env_file(body: bytes) -> bool:
     return False
 
 
+def _vite_client(body: bytes) -> bool:
+    """True when the body is the client module of a Vite development server."""
+    return b"vite-error-overlay" in body and b"[vite] connect" in body
+
+
 MARKS: dict[str, Mark] = {
     # Apache mod_autoindex, nginx autoindex and lighttpd all title the page "Index of /path".
     "index-of": _pattern(rb"<title>\s*Index of /"),
@@ -136,6 +144,19 @@ MARKS: dict[str, Mark] = {
     ),
     "tomcat-examples": _pattern(rb"<title>\s*Apache Tomcat Examples"),
     "tomcat-docs": _pattern(rb"<title>\s*Apache Tomcat[^<]{0,60}Documentation"),
+    # The client module a Vite development server serves at /@vite/client. The name of its
+    # error overlay element and its console line are in every release from 2.9 to 8.3 that
+    # was read (the files are 19 to 43 kB, so both fall inside the part that is read). A
+    # production build has no such module.
+    "vite-dev-client": _vite_client,
+    # A Vite development server refuses a host name that is not in server.allowedHosts with
+    # this text (403). The server is still there: a request sent to its IP address is not
+    # held to that list. "preview.allowedHosts" is the preview server and is not matched.
+    "vite-blocked-host": _pattern(
+        rb"Blocked request\. This host \([^)\r\n]{1,300}\) is not allowed\."
+        rb"[\s\S]{0,400}?server\.allowedHosts",
+        ignore_case=False,
+    ),
 }
 """The fixed marks a response body is compared with. A name from here is all a report keeps."""
 
@@ -210,6 +231,8 @@ class ProbePath:
     path: str
     marks: tuple[str, ...] = ()
     body_bytes: int = PAGE_BYTES
+    error_body: bool = False
+    """Also read the start of a 4xx or 5xx answer, for a mark that sits on an error page."""
 
 
 _LISTING_MARKS = ("index-of", "directory-listing-for", "to-parent-directory", "caddy-browse")
@@ -234,6 +257,10 @@ PATHS: tuple[ProbePath, ...] = (
     ProbePath(DEFAULTS, "/manual/", ("apache-manual", "index-of")),
     ProbePath(DEFAULTS, "/examples/", ("tomcat-examples",)),
     ProbePath(DEFAULTS, "/docs/", ("tomcat-docs",)),
+    # The client module of a Vite development server. A development server reachable from
+    # outside is an attack target in itself (CVE-2026-140097 was exploited against them), and
+    # its version cannot be told from outside, so being there is what is reported.
+    ProbePath(DEFAULTS, "/@vite/client", ("vite-dev-client", "vite-blocked-host"), error_body=True),
     ProbePath(ADMIN, "/admin/"),
     ProbePath(ADMIN, "/administrator/"),
     ProbePath(ADMIN, "/manager/"),
@@ -271,7 +298,8 @@ class PathObservation(BaseModel):
     status: int | None = None
     error: str | None = None
     body_read: bool = False
-    """True when the start of a 2xx body was read and compared with the marks."""
+    """True when the start of a body was read and compared with the marks: a 2xx body, or
+    an error body for a path that asks for it."""
 
     mark: str | None = None
     """Name of the mark in :data:`MARKS` that the body matched."""
@@ -625,7 +653,7 @@ class _Run:
     def _marked(self, spec: ProbePath, record: PathObservation) -> None:
         """A path judged by a mark in its body: listings, files, default pages."""
         try:
-            fetched = self._fetch(spec.path, spec.body_bytes)
+            fetched = self._fetch(spec.path, spec.body_bytes, error_body=spec.error_body)
         except _RequestFailedError as exc:
             record.sent = True
             record.error = exc.message

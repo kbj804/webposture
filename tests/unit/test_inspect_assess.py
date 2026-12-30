@@ -245,6 +245,19 @@ def test_the_worksheet_lists_what_the_outside_checks_do_not_judge(store: DomainS
     assert len(codes) == 47 - len(judged & web_codes())
 
 
+@pytest.mark.parametrize(
+    ("lang", "phrase"),
+    [("ko", "로그인 없이 이용하는 조회 기능"), ("en", "used without logging in")],
+)
+def test_the_worksheet_asks_about_inquiries_that_need_no_login(lang: str, phrase: str) -> None:
+    """Both the authorization item and the repeated-request item ask about them."""
+    set_language(lang)
+    worksheet = yaml.safe_load(render_worksheet(None, None))
+    items = {item["code"]: item for item in worksheet["items"]}
+    for code in ("IN", "AU"):
+        assert phrase in json.dumps(items[code], ensure_ascii=False)
+
+
 @pytest.mark.parametrize("language", ["ko", "en"])
 def test_a_blank_worksheet_loads_as_no_entries(
     servers: dict[str, Path], tmp_path: Path, language: str

@@ -622,17 +622,19 @@ def scan(
         typer.Option(
             "--exposure",
             help=tr(
-                "노출 점검(EXP-01~08)을 함께 실행합니다. 요청을 최대 50회 보냅니다. 첫 페이지 "
-                "밖의 정해진 경로 31개에 GET 요청을 보내 디렉터리 목록, 저장소·환경 파일, 기본 "
-                "설치 페이지, 관리자 페이지가 외부에 응답하는지 확인하고, 존재하지 않는 경로의 "
+                "노출 점검(EXP-01~08)을 함께 실행합니다. 요청을 최대 51회 보냅니다. 첫 페이지 "
+                "밖의 정해진 경로 32개에 GET 요청을 보내 디렉터리 목록, 저장소·환경 파일, 기본 "
+                "설치 페이지와 개발 서버, 관리자 페이지가 외부에 응답하는지 확인하고, 존재하지 "
+                "않는 경로의 "
                 "에러 페이지를 확인하며, OPTIONS 요청 2개와 TRACE 요청 1개로 WebDAV와 TRACE "
                 "메서드를 확인합니다. PUT, DELETE처럼 서버의 내용을 바꾸는 요청은 보내지 "
                 "않습니다. 영역 전송 점검(DNS-04)도 실행하여 도메인의 네임서버마다 영역 전송을 "
                 "한 번 요청합니다.",
-                "Also run the exposure checks (EXP-01 to EXP-08), with at most 50 requests. "
-                "GET requests go to a fixed list of 31 paths beyond the first page, to see "
-                "whether directory listings, repository and environment files, default pages "
-                "or administrator pages answer from outside; the error page for a path that "
+                "Also run the exposure checks (EXP-01 to EXP-08), with at most 51 requests. "
+                "GET requests go to a fixed list of 32 paths beyond the first page, to see "
+                "whether directory listings, repository and environment files, default pages, "
+                "a development server or administrator pages answer from outside; the error page "
+                "for a path that "
                 "does not exist is checked; and two OPTIONS requests and one TRACE request "
                 "check WebDAV and the TRACE method. No request that changes what is on the "
                 "server, such as PUT or DELETE, is sent. The zone transfer check (DNS-04) runs "

@@ -124,5 +124,5 @@ Severity (high, medium, low) is a value set by webposture. It can differ from th
 - For the checks that map to the KISA guide, the matching guide item (purpose, threat, criterion, remediation, impact of remediation) was read and reflected. The text gives the gist and is not the guide's own wording, so check the original before quoting it in material you submit. The names of guide items in English are webposture's renderings, not official translations.
 - The explanations are simplified to aid understanding. The examples are hypothetical situations, not real incidents.
 - What browsers support and do by default was checked in December 2026 and can change afterwards.
-- Of the Korean schedule for the transition to post-quantum cryptography, the target years were confirmed from press reports; the original government documents were not confirmed.
+- Of the Korean schedule for the transition to post-quantum cryptography, the target years and the financial-sector plan of December 2026 were confirmed from press reports; the original government documents were not confirmed.
 - This guide explains the checks. It does not replace the judgment of a vulnerability analysis and assessment or of a certification audit.

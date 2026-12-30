@@ -11,6 +11,7 @@ answer.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from webposture.checks import make_finding, quote
@@ -95,13 +96,15 @@ def _marked_check(
     group: str,
     observed: ExposureObservation,
     *,
-    found: str,
+    found: str | Callable[[list[PathObservation]], str],
     clean: str,
 ) -> Finding:
     """Shared verdict for the checks that look for a mark in the body.
 
     ``found`` and ``clean`` are sentence templates in the language of the report.
-    ``found`` takes ``{paths}``, ``clean`` takes ``{count}``.
+    ``found`` takes ``{paths}``, ``clean`` takes ``{count}``. ``found`` may also be a
+    function that writes the sentence from the exposed paths, for a check whose marks do
+    not all mean the same thing.
     """
     silent = _no_answer(check_id, observed)
     if silent is not None:
@@ -112,7 +115,8 @@ def _marked_check(
     exposed = [item for item in items if states[item.path] == EXPOSED]
     unanswered = [item for item in items if states[item.path] == UNANSWERED]
     if exposed:
-        return make_finding(check_id, Status.FAIL, found.format(paths=_paths(exposed)), seen)
+        summary = found(exposed) if callable(found) else found.format(paths=_paths(exposed))
+        return make_finding(check_id, Status.FAIL, summary, seen)
     if unanswered:
         answered = len(items) - len(unanswered)
         rest = tr(
@@ -159,19 +163,62 @@ def check_repository_files(observed: ExposureObservation) -> Finding:
     )
 
 
+DEV_CLIENT_MARK = "vite-dev-client"
+DEV_BLOCKED_MARK = "vite-blocked-host"
+DEV_SERVER_MARKS = (DEV_CLIENT_MARK, DEV_BLOCKED_MARK)
+"""Marks of EXP-03 that mean a development server answered, not a page left from installation."""
+
+
+def _default_pages_found(exposed: list[PathObservation]) -> str:
+    """The summary of a failing EXP-03: default pages and a development server read differently."""
+    pages = [item for item in exposed if item.mark not in DEV_SERVER_MARKS]
+    client = [item for item in exposed if item.mark == DEV_CLIENT_MARK]
+    blocked = [item for item in exposed if item.mark == DEV_BLOCKED_MARK]
+    parts: list[str] = []
+    if pages:
+        parts.append(
+            tr(
+                "서버 소프트웨어의 상태 페이지 또는 기본 설치 페이지가 외부에 열려 있습니다: "
+                f"{_paths(pages)}.",
+                "Status pages or default pages of the server software are open to the outside: "
+                f"{_paths(pages)}.",
+            )
+        )
+    if client:
+        parts.append(
+            tr(
+                f"Vite 개발 서버의 클라이언트 모듈이 외부에 응답합니다: {_paths(client)}. "
+                "개발 서버가 외부에 열려 있습니다.",
+                "The client module of a Vite development server answers from outside: "
+                f"{_paths(client)}. The development server is open to the outside.",
+            )
+        )
+    if blocked:
+        parts.append(
+            tr(
+                "Vite 개발 서버가 이 호스트 이름의 요청을 거부하는 페이지로 응답했습니다: "
+                f"{_paths(blocked)}. 개발 서버가 외부에서 닿는 위치에 있으며, 이 제한"
+                "(server.allowedHosts)은 IP 주소로 보낸 요청에는 적용되지 않습니다.",
+                "A Vite development server answered with its page that refuses requests for "
+                f"this host name: {_paths(blocked)}. The development server can be reached "
+                "from outside, and this restriction (server.allowedHosts) does not apply to "
+                "requests sent to an IP address.",
+            )
+        )
+    return " ".join(parts)
+
+
 def check_default_pages(observed: ExposureObservation) -> Finding:
     return _marked_check(
         "EXP-03",
         DEFAULTS,
         observed,
-        found=tr(
-            "서버 소프트웨어의 상태 페이지 또는 기본 설치 페이지가 외부에 열려 있습니다: {paths}.",
-            "Status pages or default pages of the server software are open to the outside: "
-            "{paths}.",
-        ),
+        found=_default_pages_found,
         clean=tr(
-            "확인한 경로 {count}개에서 상태 페이지나 기본 설치 페이지가 표시되지 않았습니다.",
-            "None of the {count} paths checked showed a status page or a default page.",
+            "확인한 경로 {count}개에서 상태 페이지, 기본 설치 페이지, 개발 서버가 발견되지 "
+            "않았습니다.",
+            "None of the {count} paths checked showed a status page, a default page or a "
+            "development server.",
         ),
     )
 

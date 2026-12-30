@@ -164,8 +164,8 @@ ERROR_PAGE_CHECKS = ("EXP-05", "EXP-06")
 
 
 def test_the_list_is_fixed_and_small() -> None:
-    assert len(PATHS) == 31
-    assert [len(paths_of(group)) for group in GROUPS] == [6, 4, 7, 14]
+    assert len(PATHS) == 32
+    assert [len(paths_of(group)) for group in GROUPS] == [6, 4, 8, 14]
     assert len({item.path for item in PATHS}) == len(PATHS)
     for item in PATHS:
         assert item.path.startswith("/")
@@ -413,6 +413,113 @@ def test_a_default_page_fails(store: DomainStore, path: str, body: str) -> None:
     assert finding.status is Status.FAIL
     assert f"`{path}`" in finding.summary
     assert verdicts(observed) == {**ALL_PASS, "EXP-03": Status.FAIL}
+
+
+# What a Vite development server sends for /@vite/client: the start of the module, the element
+# name of its error overlay and its console line (the same in 2.9 to 8.3; the rest is left out).
+VITE_CLIENT = (
+    'import "/node_modules/vite/dist/client/env.mjs";\n'
+    'const hmrConfigName = "vite.config.ts";\n'
+    "const overlayId = 'vite-error-overlay';\n"
+    "console.debug('[vite] connecting...');\n"
+)
+# The text a Vite development server answers a host name outside server.allowedHosts with.
+VITE_BLOCKED = (
+    'Blocked request. This host ("example.com") is not allowed.\n'
+    'To allow this host, add "example.com" to `server.allowedHosts` in vite.config.js.'
+)
+
+
+def test_a_vite_development_server_fails(store: DomainStore) -> None:
+    module = raw(VITE_CLIENT.encode(), 200, {"content-type": "text/javascript"})
+    observed, _ = observe(store, site({"/@vite/client": module}))
+    finding = checks.check_default_pages(observed)
+    assert finding.status is Status.FAIL
+    assert "Vite 개발 서버의 클라이언트 모듈" in finding.summary
+    assert "`/@vite/client`" in finding.summary
+    # Nothing is said of default pages, which were not found.
+    assert "기본 설치 페이지" not in finding.summary
+    seen = {item["path"]: item for item in finding.observed["paths"]}
+    assert seen["/@vite/client"]["mark"] == "vite-dev-client"
+    assert verdicts(observed) == {**ALL_PASS, "EXP-03": Status.FAIL}
+
+
+def test_a_vite_server_that_refuses_the_host_name_still_fails(store: DomainStore) -> None:
+    """The host check of a development server holds for names, not for IP addresses."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.scheme != "https":
+            return httpx.Response(301, headers={"location": "https://example.com/"})
+        return raw(VITE_BLOCKED.encode(), 403, {"content-type": "text/plain"})
+
+    observed, _ = observe(store, handler)
+    record = next(item for item in observed.paths if item.path == "/@vite/client")
+    assert (record.status, record.body_read, record.mark) == (403, True, "vite-blocked-host")
+    finding = checks.check_default_pages(observed)
+    assert finding.status is Status.FAIL
+    assert "server.allowedHosts" in finding.summary
+    assert "IP 주소" in finding.summary
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        # A single-page application that answers every path with its start page.
+        html("<html><head><title>App</title></head><body><div id=app></div></body></html>"),
+        # A page about Vite that only names the two marks apart from each other.
+        html("<p>The overlay element is called vite-error-overlay.</p>"),
+        # The preview server serves a production build: not a development server.
+        raw(
+            b'Blocked request. This host ("example.com") is not allowed.\n'
+            b'To allow this host, add "example.com" to `preview.allowedHosts` in vite.config.js.',
+            403,
+        ),
+        raw(b"Forbidden", 403),
+    ],
+)
+def test_other_answers_at_the_vite_path_pass(store: DomainStore, response: httpx.Response) -> None:
+    observed, _ = observe(store, site({"/@vite/client": response}))
+    assert checks.check_default_pages(observed).status is Status.PASS
+
+
+def test_an_error_body_is_read_for_the_development_server_path_only(store: DomainStore) -> None:
+    bodies = {
+        item.path: Body(b"x" * 4096) for item in PATHS if item.group in (LISTING, FILES, DEFAULTS)
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.scheme != "https":
+            return httpx.Response(301, headers={"location": "https://example.com/"})
+        if request.url.path in bodies:
+            return httpx.Response(403, stream=bodies[request.url.path])
+        return httpx.Response(404, text=NOT_FOUND)
+
+    observe(store, handler)
+    read = {path for path, body in bodies.items() if body.sent}
+    assert read == {"/@vite/client"}
+
+
+def test_a_default_page_and_a_development_server_are_both_named(
+    store: DomainStore, english: None
+) -> None:
+    pages = {
+        "/info.php": html("<html><head><title>phpinfo()</title></head>"),
+        "/@vite/client": raw(VITE_CLIENT.encode()),
+    }
+    observed, _ = observe(store, site(pages))
+    summary = checks.check_default_pages(observed).summary
+    assert "default pages of the server software are open to the outside: `/info.php`." in summary
+    assert "Vite development server answers from outside: `/@vite/client`." in summary
+    assert not re.search(r"[가-힣]", summary)
+
+
+def test_the_host_refusal_summary_is_written_in_english_too(
+    store: DomainStore, english: None
+) -> None:
+    observed, _ = observe(store, site({"/@vite/client": raw(VITE_BLOCKED.encode(), 403)}))
+    summary = checks.check_default_pages(observed).summary
+    assert "refuses requests for this host name" in summary
+    assert not re.search(r"[가-힣]", summary)
 
 
 def test_a_site_with_its_own_docs_passes(store: DomainStore) -> None:

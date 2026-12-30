@@ -62,6 +62,11 @@
 #   - WEB-07(불필요한 파일 제거)의 판단 기준은 "기본으로 생성되는 불필요한 파일·디렉터리가 없음"이고
 #     사례가 Apache manual, Tomcat docs다. EXP-03이 그대로 본다. 저장소·환경 파일은 기본으로 생성되는
 #     파일이 아니므로 EXP-02는 kisa_web_related다.
+#   - EXP-03은 Vite 개발 서버의 클라이언트 모듈(/@vite/client)도 함께 본다. 가이드에는 개발 서버를
+#     다루는 항목이 없다. 개발 서버는 변환 전 소스와 프로젝트 구조를 그대로 제공하므로 IL과 같은
+#     위험이고, 운영 경로에 남은 개발용 구성요소라는 점에서 WEB-07의 취지와 같다고 본 webposture의
+#     해석이다. 근거는 Vite 공식 배포본의 클라이언트 모듈과 호스트 검증 코드(2.9~8.3.7, 2026-12-30
+#     확인), Censys 권고문(2026-12-16)이 쓰는 식별 문자열이다.
 #   - WEB-13(설정 파일 노출 제한)의 판단 기준은 DB 연결 파일의 접근 권한과 스크립트 매핑이며 서버
 #     안에서 확인하는 항목이다. .env가 열려 있으면 같은 정보가 노출되므로 EXP-02를 kisa_web_related로 잇는다.
 #   - AE(관리자 페이지 노출)의 판단 기준은 "유추하기 쉬운 URL로 관리자 페이지 접근이 불가능"이고
@@ -338,8 +343,8 @@ checks:
   - id: EXP-03
     title: 기본 설치 페이지 노출
     title_en: "Default and status pages"
-    pass_criteria: 서버 소프트웨어의 상태 페이지, phpinfo, 기본 매뉴얼과 예제가 외부에 표시되지 않습니다.
-    pass_criteria_en: "Status pages of the server software, phpinfo, and the default manual and examples are not shown to the outside."
+    pass_criteria: 서버 소프트웨어의 상태 페이지, phpinfo, 기본 매뉴얼과 예제, 개발 서버가 외부에 표시되지 않습니다.
+    pass_criteria_en: "Status pages of the server software, phpinfo, the default manual and examples, and a development server are not shown to the outside."
     severity: medium
     kisa_web: [WEB-07, IL]
     isms_p: ["2.10.3"]

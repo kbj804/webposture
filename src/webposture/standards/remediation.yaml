@@ -501,6 +501,7 @@ items:
   default_pages:
     action: >-
       서버 상태·정보 페이지는 내부에서만 열리게 하고, phpinfo 파일과 기본 매뉴얼, 예제 애플리케이션은 삭제하십시오.
+      개발 서버는 외부에 열지 말고, 빌드한 결과물을 웹 서버로 제공하십시오.
     nginx: |
       # 뒤에 있는 서버의 상태·정보 페이지와 phpinfo 파일이 밖에서 열리지 않게 합니다.
       location ~ ^/(server-status|server-info|phpinfo\.php|info\.php)$ {
@@ -522,7 +523,12 @@ items:
       nginx와 Caddy의 예시는 요청을 앞에서 막는 보완 조치입니다.
       phpinfo()를 출력하는 파일(phpinfo.php, info.php 등)은 확인이 끝나면 삭제하십시오. Apache 매뉴얼은
       manual 디렉터리나 해당 패키지를 제거하고, Tomcat은 webapps 아래의 docs와 examples를 제거하십시오.
-    action_en: "Make the server status and information pages open from inside only, and delete phpinfo files, the default manual and the example applications."
+      Vite 개발 서버가 발견되면 서버를 내리고 `vite build`의 결과물을 웹 서버로 제공하십시오. 개발 서버는
+      `--host` 옵션이나 `server.host` 설정 없이 로컬 주소에서만 열고, 컨테이너의 포트는 127.0.0.1에만
+      게시하며, 프록시나 터널로 외부에 연결하지 마십시오. `server.allowedHosts`는 IP 주소로 보낸 요청을
+      막지 않으므로 이 조치를 대신하지 못합니다. 개발 서버가 외부에서 닿던 기간이 있었다면 Vite를 수정
+      버전으로 올리고, 그 서버가 읽을 수 있던 비밀 값을 교체하십시오.
+    action_en: "Make the server status and information pages open from inside only, and delete phpinfo files, the default manual and the example applications. Do not open a development server to the outside; serve the built output from a web server."
     nginx_en: |
       # Keeps the status and information pages of the server behind nginx, and phpinfo files, from opening from outside.
       location ~ ^/(server-status|server-info|phpinfo\.php|info\.php)$ {
@@ -540,7 +546,7 @@ items:
       <Location "/server-info">
           Require local
       </Location>
-    note_en: "The nginx and Caddy examples are supplementary measures that block the requests in front. Delete files that print phpinfo() (phpinfo.php, info.php and the like) once they have served their purpose. For the Apache manual, remove the manual directory or its package. For Tomcat, remove docs and examples under webapps."
+    note_en: "The nginx and Caddy examples are supplementary measures that block the requests in front. Delete files that print phpinfo() (phpinfo.php, info.php and the like) once they have served their purpose. For the Apache manual, remove the manual directory or its package. For Tomcat, remove docs and examples under webapps. If a Vite development server is found, take it down and serve the output of `vite build` from a web server. Run a development server on a local address only, without the `--host` option or the `server.host` setting, publish a container's port on 127.0.0.1 only, and do not connect it to the outside through a proxy or a tunnel. `server.allowedHosts` does not stop requests sent to an IP address, so it does not replace these steps. If the development server could be reached from outside for some time, upgrade Vite to a fixed release and rotate the secrets that server could read."
   admin_pages:
     action: >-
       관리자 페이지는 지정한 IP에서만 접근할 수 있도록 제한하십시오. 외부에 열어야 한다면 로그인에
