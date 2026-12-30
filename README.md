@@ -311,7 +311,11 @@ The skill also refuses unverified domains. It includes a rule against scanning t
 claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 ```
 
-The server offers six tools: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. They go through the same ownership gate, request limits and scan log as the command line, and no tool or argument skips verification. The exposure checks run only when the `exposure` argument of the `scan` tool is set. The server communicates over standard input and output only and opens no network port. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
+Six tools scan a host from outside: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. They go through the same ownership gate, request limits and scan log as the command line, and no tool or argument skips verification. The exposure checks run only when the `exposure` argument of the `scan` tool is set.
+
+Eight tools offer the local checks: `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report` and `demo`. They read the machine the server runs on and return the same results as the commands of the same name, with the same masking of secrets. Because a model chooses their arguments, a path is accepted only inside a directory listed in the `WEBPOSTURE_MCP_PATHS` environment variable, `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, and the database password is read from `WEBPOSTURE_DB_PASSWORD` and is never an argument.
+
+The server communicates over standard input and output only and opens no network port. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
 
 ## Checks
 

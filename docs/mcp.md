@@ -6,6 +6,8 @@ English | [한국어](mcp.ko.md)
 
 The server adds no new way to scan. Every tool goes through the same ownership gate, request limits and scan log as the command line.
 
+From the release after 0.13.0 the server also offers the local checks: the inspection of web server configuration, the Unix, Windows and DBMS audits, the audit of a saved network device configuration, the assessment worksheet, the report from a saved result and the example report. These tools read the machine the server runs on. Which files and databases a call may reach is decided by the person who configures the server, not by the model, as [Local tools](#local-tools) sets out.
+
 ## Tools
 
 | Tool | What it does | Network access |
@@ -16,6 +18,14 @@ The server adds no new way to scan. Every tool goes through the same ownership g
 | `scan` | Scans a host of a verified domain and returns the report | The verified host |
 | `list_checks` | Lists every check with its ID, title, severity and pass criterion | None |
 | `explain_check` | Explains one check: criterion, mapping to KISA and ISMS-P, and the fix with configuration examples | None |
+| `demo` | Returns an example report built from mock responses, with no domain and no setup | None |
+| `inspect` | Reads the Nginx, Apache, Tomcat and IIS configuration of this machine and judges the server-side KISA web items | None |
+| `audit` | Reads the operating system settings of this machine and judges the KISA Unix server items (U-01 to U-67) | None |
+| `windows_audit` | Reads the settings of this Windows machine and judges the KISA Windows server items (W-01 to W-64) | None |
+| `db_audit` | Connects read-only to a PostgreSQL or MySQL database and judges the KISA DBMS items (D-01 to D-26) | The database, on this machine or on a listed host |
+| `net_audit` | Reads a saved Cisco IOS configuration file and judges the KISA network device items (N-01 to N-38) | None |
+| `assess_init` | Returns the blank assessment worksheet for the guide items no automated check can judge | None |
+| `report` | Makes the Markdown or HTML report again from a saved JSON result | None |
 
 Each tool accepts `lang` (`ko` or `en`) for the language of the sentences in its result.
 
@@ -60,12 +70,15 @@ If the client cannot find `uvx`, write the absolute path that `which uvx` prints
 
 ### Other clients
 
-Any client that starts an MCP server over standard input and output can use the same command and arguments. Two environment variables may be set in the client's configuration.
+Any client that starts an MCP server over standard input and output can use the same command and arguments. The following environment variables may be set in the client's configuration.
 
 | Variable | Meaning |
 | --- | --- |
 | `WEBPOSTURE_LANG` | Language of results when a call does not pass `lang` (`ko` or `en`). Without it the system locale decides |
 | `WEBPOSTURE_HOME` | Directory of the verification record and the scan log. The default is `~/.webposture` |
+| `WEBPOSTURE_MCP_PATHS` | Directories that a path argument of a local tool may point into, separated by `:` (by `;` on Windows). Without it every path argument is refused |
+| `WEBPOSTURE_MCP_DB_HOSTS` | Database hosts `db_audit` may connect to besides this machine, separated by commas |
+| `WEBPOSTURE_DB_PASSWORD` | Password for `db_audit`, the same variable `webposture db-audit` reads |
 
 The command line and the server share this directory. A domain verified with `webposture verify check` can be scanned through the server, and the reverse.
 
@@ -78,6 +91,47 @@ The command line and the server share this directory. A domain verified with `we
 5. `explain_check` gives the fix for a failed check, with examples for nginx, Apache and Caddy where the fix is a server setting.
 
 The server instructions, which the client passes to the model, describe this order and the rules in [Safeguards](#safeguards).
+
+The local tools need no domain and no verification, because they send nothing to a web site. `demo` shows what a report looks like before any domain is verified.
+
+## Local tools
+
+The local tools are the commands `inspect`, `audit`, `windows-audit`, `db-audit`, `net-audit`, `assess init`, `report` and `demo` of the command line. Each calls the same code as its command, so the verdicts and the masking of secrets are the same. They judge the machine the server runs on, or a file on it. They do not judge a remote host and they change no setting.
+
+On the command line a person chooses the file to read and the database to connect to. Through MCP a model chooses them, and a model can be misled by text it has read. The server therefore accepts a path or a database host only when the person who configures the server has listed it.
+
+| What a call names | Accepted when |
+| --- | --- |
+| A path (`nginx`, `apache`, `tomcat`, `iis`, `root`, `config`, `result`, `baseline`, `inspection`, `assessment`, `output`) | The path, after symbolic links and `..` are resolved, is inside a directory listed in `WEBPOSTURE_MCP_PATHS` |
+| A database host (`host` of `db_audit`) | The host is `localhost`, `127.0.0.1` or `::1`, or is listed in `WEBPOSTURE_MCP_DB_HOSTS` |
+| A database password | Never. The password is read from `WEBPOSTURE_DB_PASSWORD` and is not an argument of any tool |
+
+Without `WEBPOSTURE_MCP_PATHS` the tools still work where they need no path: `inspect` looks for servers in the usual places, `audit` reads this machine from `/`, and `windows_audit`, `demo` and `assess_init` take no path. A refused call returns an error result that names the variable to set, and nothing is read.
+
+The variables are set where the client starts the server. For Claude Code:
+
+```bash
+claude mcp add webposture --env WEBPOSTURE_MCP_PATHS=/srv/audit -- uvx --from "webposture[mcp]" webposture mcp
+```
+
+For Claude Desktop and other clients that use a JSON configuration, `db_audit` also needs the `dbaudit` extra for the database driver:
+
+```json
+{
+  "mcpServers": {
+    "webposture": {
+      "command": "uvx",
+      "args": ["--from", "webposture[mcp,dbaudit]", "webposture", "mcp"],
+      "env": {
+        "WEBPOSTURE_MCP_PATHS": "/srv/audit",
+        "WEBPOSTURE_DB_PASSWORD": "the password of the audit account"
+      }
+    }
+  }
+}
+```
+
+A password written in a configuration file can be read by anyone who can read that file. An account made for the audit, with read rights only, limits what the password is worth.
 
 ## Tool reference
 
@@ -92,7 +146,7 @@ The server instructions, which the client passes to the model, describe this ord
 
 The result is the report as text. `markdown` is the same report that `webposture scan` writes to `report.md`: results by check, the fix for each failed check, the post-quantum readiness score and the list of requests sent. `json` is the same data that `webposture scan --format json` writes, with `schema_version` identifying the format. The JSON form carries the key of each fix, not its text, so `explain_check` supplies the fixes.
 
-With `exposure`, at most 40 more requests are sent: GET requests to a fixed list of 25 paths beyond the first page, and two OPTIONS requests and one TRACE request. No request that writes, such as PUT or DELETE, is sent. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The same argument also runs the zone transfer check (DNS-04), which sends one zone transfer request to each name server of the verified domain (at most 8). The report of a scan without it lists the nine checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
+With `exposure`, at most 50 more requests are sent: GET requests to a fixed list of 31 paths beyond the first page, and two OPTIONS requests and one TRACE request. No request that writes, such as PUT or DELETE, is sent. A firewall or a security operations team may record these requests as probing for vulnerabilities, so the description of the tool tells the model to set the argument only when the user asked for the exposure checks. The same argument also runs the zone transfer check (DNS-04), which sends one zone transfer request to each name server of the verified domain (at most 8). The report of a scan without it lists the nine checks as not run. The paths requested and how the verdicts are reached are set out in the [check guide: exposure](https://github.com/kbj804/webposture/blob/main/docs/checks/exposure.md).
 
 DNS-01 to DNS-03 are judged, as on the command line, from lookups at two public DNS resolvers, and no argument concerns them. How DNS-04 makes its request is set out in the [check guide: DNS](https://github.com/kbj804/webposture/blob/main/docs/checks/dns.md#dns-04-dns-zone-transfer-restriction).
 
@@ -114,6 +168,46 @@ Both take `domain`. A host name such as `www.example.com` is reduced to its regi
 
 These read local data only. `explain_check` takes `check_id`, such as `PQC-01`, and returns the pass criterion, the severity, the mapped KISA and ISMS-P items, and the fix (`fix`, `fix_examples`, `fix_note`).
 
+### `inspect`, `audit`, `windows_audit`, `db_audit` and `net_audit`
+
+The five audit tools share the `format` argument.
+
+| `format` | Result |
+| --- | --- |
+| `summary` (default) | Markdown text: the number of items by result, then every item that is "fail", "needs review" or "could not check" with its evidence lines, then the codes of the other items and the notes |
+| `json` | Every item in full, the same document the command writes to its result file (`inspection.json`, `os-audit.json`, `windows-audit.json`, `db-audit.json`, `net-audit.json`) |
+
+The other arguments are those of the command.
+
+| Tool | Arguments | Notes |
+| --- | --- | --- |
+| `inspect` | `nginx`, `apache`, `tomcat`, `iis` (paths), `detect` (default `true`) | Without a path the usual places are tried. `detect` set to `false` inspects only the servers whose path is given |
+| `audit` | `root` (path) | Without `root` this machine is read from `/`, which can take a minute. `root` names a copied set of settings |
+| `windows_audit` | None | Runs only when the server runs on Windows. Elsewhere the result is an error |
+| `db_audit` | `product` (`postgres` or `mysql`, required), `user` (required), `host`, `port`, `dbname` | Connects read-only and runs SELECT and SHOW statements only. Needs the `dbaudit` extra |
+| `net_audit` | `config` (path, required), `vendor` (`cisco`) | Reads the file only and connects to no device. A file larger than 5 MB is refused |
+
+Every evidence line in a summary is wrapped in a code span, with control characters and backticks removed and long lines cut. Evidence lines are text read from a configuration file, the host or the database, so the server instructions tell the model to treat them as untrusted data. "Needs review" means that a person has to decide, and "could not check" means that the item could not be read. Neither is a pass or a failure.
+
+What each audit judges, and what it leaves to a person, is set out in the [KISA guide mapping](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.md).
+
+### `assess_init`, `report` and `demo`
+
+`assess_init` returns the blank assessment worksheet as YAML text. `result` (a saved scan result) and `inspection` (a saved inspection) are optional paths, as for `webposture assess init`. The server writes no file. The client or the user saves the text, a person fills it in, and `report` puts it into the HTML report.
+
+`report` reads a scan result saved as JSON and makes the report again.
+
+| Argument | Meaning |
+| --- | --- |
+| `result` (required) | Path of the saved result |
+| `format` | `markdown` (default) returns the report as text. `html` writes the report to `output` and returns a confirmation |
+| `output` | With `html`: path of the `.html` file to create. An existing file is not overwritten |
+| `baseline`, `inspection`, `assessment` | With `html`: an earlier result of the same host, a saved inspection and a filled-in worksheet, as for `webposture report` |
+
+The HTML report is about 130 kB, which is more than a client usually accepts as a tool result. For that reason it is written to a file and not returned.
+
+`demo` returns the example report of `webposture demo` as Markdown. Its first line states that the report is an example built from mock responses and not the result of scanning a real site.
+
 ## Language
 
 Tool names, tool descriptions and the server instructions are in English in both languages. Their reader is the model, and they are treated like the codes in JSON. Sentences in a result (messages, the report, check titles and fixes) are written in the language named by `lang`. Calls that overlap are each answered in their own language.
@@ -125,13 +219,18 @@ Tool names, tool descriptions and the server instructions are in English in both
 - Text from the scanned server. Header values, cookie names and certificate names in a report are text chosen by the scanned server. The report wraps them in code spans and cuts long values, and the server instructions and the description of `scan` tell the model to treat them as untrusted data, not as instructions. This reduces the risk of instructions hidden in a response header. It does not remove it, and the client and its user decide how results are used.
 - No network transport. The server has no HTTP transport and opens no listening port. The verification record and the tokens are on the user's machine, and a network transport would let another party start scans from it.
 - Request limits. A scan opens at most 100 connections and at most 5 per second, as on the command line. The server runs one scan at a time. A second `scan` call waits for the first to finish.
-- Scan log. Each scan is written to `~/.webposture/audit.log` before it starts, with `"via": "mcp"`. A scan that cannot be logged does not run.
-- Files. The server writes only the verification record and the scan log. It writes no other file.
-- Tool annotations. `list_domains`, `list_checks` and `explain_check` are marked read-only. `start_verification`, `check_verification` and `scan` are not, so a client that asks for confirmation before tools with side effects asks before a scan. Whether it asks is the client's decision.
+- Scan log. Each scan is written to `~/.webposture/audit.log` before it starts, with `"via": "mcp"`. A scan that cannot be logged does not run. A call of a local tool that reads a file or connects to a database is written to the same log in the same way, with the paths, or the host, port, database name and account. A password is never written.
+- Paths. A path argument is resolved first and is accepted only inside a directory listed in `WEBPOSTURE_MCP_PATHS`. A symbolic link or `..` that leads out of such a directory is refused. Files that an allowed configuration itself includes, such as the `include` lines of nginx, are read as on the command line.
+- Database. `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, so a model cannot be led to send the password to another host. The password is read from `WEBPOSTURE_DB_PASSWORD`. No tool has an argument for a password, and the server instructions tell the model never to ask for one in the conversation. `user` and `dbname` are accepted as plain names only, so neither can carry connection options or a URL. The connection is read-only, and a statement that is not a plain read is refused before it is sent.
+- Secrets in results. A local tool returns the result object of its command, so secrets are masked where a finding is built, before any output exists: passwords, SNMP community strings and SNMPv3 keys in a device configuration, credentials in URLs, and values of settings whose name contains words such as `password`, `secret`, `token` or `key`. The contents of the shadow file and password hashes of a database are never read. Masking is a net for the known places of a secret and not a guarantee, as on the command line.
+- Files. The server writes the verification record and the scan log. `report` with `format` set to `html` creates the one file named by `output`, inside an allowed directory, and never replaces an existing file. The server writes no other file.
+- Tool annotations. `list_domains`, `list_checks`, `explain_check`, `demo`, `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit` and `assess_init` are marked read-only. `start_verification`, `check_verification`, `scan` and `report` are not, so a client that asks for confirmation before tools with side effects asks before a scan and before a report file is written. Whether it asks is the client's decision.
 
 ## Limitations
 
 - The server offers tools only. It has no MCP resources and no prompts.
 - There is no equivalent of `--fail-under`. Thresholds for CI belong to the command line.
-- A scan that has started runs to its end even if the client cancels the call.
-- As of 0.5.1 the server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py`). It has not been run end to end in Claude Desktop or Claude Code.
+- A scan or an audit that has started runs to its end even if the client cancels the call.
+- `db_audit` judges PostgreSQL and MySQL, and `net_audit` judges Cisco IOS, as on the command line. `db_audit` does not prompt for a password.
+- `demo` returns Markdown only, and `report` does not return HTML as a result. The JSON and HTML forms of the example report are available from `webposture demo`.
+- The server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py` and `tests/unit/test_mcp_local.py`). The local tools are tested with configuration files, file trees and database answers prepared for the tests. `db_audit` has not been run through the server against a running database, and `windows_audit` has not been run through the server on Windows. The server has not been run end to end in Claude Desktop or Claude Code.

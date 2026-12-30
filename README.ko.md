@@ -311,7 +311,11 @@ cp -r webposture/skills/webposture ~/.claude/skills/
 claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 ```
 
-서버는 `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks`, `explain_check`의 여섯 가지 도구를 제공합니다. 모든 도구는 명령줄과 같은 소유 인증 관문, 요청 제한, 점검 기록을 거치며, 인증을 건너뛰는 도구나 인자는 없습니다. 노출 점검은 `scan` 도구의 `exposure` 인자를 지정한 경우에만 실행합니다. 서버는 표준 입출력으로만 통신하고 네트워크 포트를 열지 않습니다. Claude Desktop 설정, 도구별 인자, 보호 장치는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
+외부에서 호스트를 점검하는 도구는 `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks`, `explain_check`의 여섯 가지입니다. 이 도구들은 명령줄과 같은 소유 인증 관문, 요청 제한, 점검 기록을 거치며, 인증을 건너뛰는 도구나 인자는 없습니다. 노출 점검은 `scan` 도구의 `exposure` 인자를 지정한 경우에만 실행합니다.
+
+로컬 점검을 제공하는 도구는 `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`의 여덟 가지입니다. 이 도구들은 서버가 실행 중인 컴퓨터를 읽으며, 같은 이름의 명령과 동일한 결과를 동일한 비밀 값 가림 처리를 거쳐 반환합니다. 인자를 모델이 정하므로, 경로는 `WEBPOSTURE_MCP_PATHS` 환경 변수에 지정된 디렉터리 안에서만 받고, `db_audit`는 이 컴퓨터 또는 `WEBPOSTURE_MCP_DB_HOSTS`에 지정된 호스트에만 접속하며, 데이터베이스 비밀번호는 `WEBPOSTURE_DB_PASSWORD`에서 읽고 인자로 받지 않습니다.
+
+서버는 표준 입출력으로만 통신하고 네트워크 포트를 열지 않습니다. Claude Desktop 설정, 도구별 인자, 보호 장치는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
 
 ## 점검 항목
 

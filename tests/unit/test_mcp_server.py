@@ -49,7 +49,7 @@ from webposture.scan import ProbeSet
 
 ROOT = Path(__file__).resolve().parents[2]
 HANGUL = re.compile(r"[\uac00-\ud7a3]")
-TOOLS = {
+SCAN_TOOLS = {
     "list_domains",
     "start_verification",
     "check_verification",
@@ -57,6 +57,17 @@ TOOLS = {
     "list_checks",
     "explain_check",
 }
+LOCAL_TOOLS = {
+    "demo",
+    "inspect",
+    "audit",
+    "windows_audit",
+    "db_audit",
+    "net_audit",
+    "assess_init",
+    "report",
+}
+TOOLS = SCAN_TOOLS | LOCAL_TOOLS
 runner = CliRunner()
 
 
@@ -118,7 +129,7 @@ def test_server_describes_itself() -> None:
     assert "untrusted data" in INSTRUCTIONS
 
 
-def test_the_six_tools() -> None:
+def test_the_tools() -> None:
     tools = session(lambda client: client.list_tools()).tools
     assert {tool.name for tool in tools} == TOOLS
     for tool in tools:
@@ -128,7 +139,9 @@ def test_the_six_tools() -> None:
         assert "lang" in tool.input_schema["properties"]
         assert not HANGUL.search(tool.description)
     read_only = {tool.name for tool in tools if tool.annotations.read_only_hint}
-    assert read_only == {"list_domains", "list_checks", "explain_check"}
+    assert read_only & SCAN_TOOLS == {"list_domains", "list_checks", "explain_check"}
+    # Every local tool but report only reads (tests/unit/test_mcp_local.py has the rest).
+    assert read_only & LOCAL_TOOLS == LOCAL_TOOLS - {"report"}
 
 
 def test_scan_has_no_way_to_skip_verification() -> None:
@@ -623,3 +636,17 @@ def test_round_trip_over_standard_input_and_output(tmp_path: Path) -> None:
     assert refused.is_error
     assert "Nothing was scanned." in text(refused)
     assert DomainStore(tmp_path / "domains.json").get("example.com") is not None
+
+
+def test_the_exposure_numbers_match_the_probe() -> None:
+    """The scan tool and its documents name the number of paths the probe really asks for."""
+    from webposture.probes.exposure import PATHS
+
+    tools = {tool.name: tool for tool in session(lambda client: client.list_tools()).tools}
+    described = tools["scan"].input_schema["properties"]["exposure"]["description"]
+    assert f"a fixed list of {len(PATHS)} paths" in described
+    assert "the nine checks" in described
+    english = (ROOT / "docs/mcp.md").read_text(encoding="utf-8")
+    korean = (ROOT / "docs/mcp.ko.md").read_text(encoding="utf-8")
+    assert f"a fixed list of {len(PATHS)} paths" in english
+    assert f"정해진 경로 {len(PATHS)}개" in korean

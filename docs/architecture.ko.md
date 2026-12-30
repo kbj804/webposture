@@ -34,6 +34,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | --- | --- |
 | `src/webposture/cli.py` | Typer 명령 |
 | `src/webposture/mcp_server.py` | MCP 서버: `webposture mcp`의 도구 |
+| `src/webposture/mcp_local.py` | MCP 서버의 로컬 도구가 수행하는 작업과, 호출이 지정할 수 있는 경로·데이터베이스 호스트의 제한 |
 | `src/webposture/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
 | `src/webposture/audit.py` | 점검 기록 (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
@@ -150,7 +151,9 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 서버는 표준 입출력만 사용합니다. 인증 기록이 사용자의 컴퓨터에 있으므로 네트워크 전송은 제공하지 않습니다.
 - 대기가 발생하는 작업(DNS 조회, 점검)은 작업 스레드에서 실행합니다. 잠금 하나로 점검을 한 번에 하나만 허용하며, 관문보다 먼저 잠금을 획득하므로 프로브가 시작될 때 관문이 확인한 주소가 최신 상태로 유지됩니다.
 - 인증 토큰은 결과에 포함되지 않습니다. 도구는 토큰의 해시인 TXT 레코드 값을 반환합니다.
-- 호출자가 대응할 수 있는 실패(거부된 점검, 손상된 인증 기록, 존재하지 않는 항목)는 명령줄과 같은 문장을 담은 도구 오류로 반환합니다. `mcp` 패키지는 이 모듈만 임포트하므로 명령줄은 이 패키지 없이 동작합니다.
+- 호출자가 대응할 수 있는 실패(거부된 점검, 손상된 인증 기록, 존재하지 않는 항목)는 명령줄과 같은 문장을 담은 도구 오류로 반환합니다. `mcp` 패키지는 이 모듈과 `mcp_local.py`만 임포트하므로 명령줄은 이 패키지 없이 동작합니다.
+- 로컬 도구(`inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`)는 `mcp_local.py`에 있습니다. 각 도구는 해당 명령이 호출하는 함수(`run_inspection()`, `run_audit()`, `run_windows_audit()`, `run_db_audit()`, `run_net_audit()`, `render_worksheet()`, `render_html()`)를 호출하고, 결과 객체를 요약 또는 명령의 JSON 문서로 렌더링하여 반환합니다. 비밀 값은 판정을 생성하는 시점에 가려지므로, 서버가 누락할 수 있는 별도의 가림 단계는 없습니다.
+- 도구의 인자는 모델이 정하므로, `mcp_local.py`는 어떤 것도 읽기 전에 호출이 접근할 수 있는 범위를 결정합니다. `allowed_path()`는 경로를 해석한 뒤 `WEBPOSTURE_MCP_PATHS`의 디렉터리 안에 있는 경우에만 받고, `allowed_db_hosts()`는 `db_audit`의 접속 대상을 이 컴퓨터와 `WEBPOSTURE_MCP_DB_HOSTS`의 호스트로 제한하며, 데이터베이스 비밀번호는 `connect_database()` 안에서 환경 변수로부터 읽어 드라이버에만 전달합니다. 파일을 읽거나 접속하는 호출은 먼저 점검 기록에 남깁니다.
 - 도구의 사용 방법은 [mcp.ko.md](mcp.ko.md)에 정리했습니다.
 
 ## 새 프로브 추가 절차
