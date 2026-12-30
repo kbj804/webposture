@@ -317,6 +317,10 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 서버는 표준 입출력으로만 통신하고 네트워크 포트를 열지 않습니다. 0.14.0부터 각 릴리스를 공식 [MCP Registry](https://registry.modelcontextprotocol.io/)에 `io.github.kbj804/webposture`라는 이름으로 등록합니다. Claude Desktop 설정, 도구별 인자, 보호 장치는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
 
+서버는 [Glama MCP 서버 목록](https://glama.ai/mcp/servers/kbj804/webposture)에도 등록되어 있습니다. 해당 페이지에서 도구별 정의와 Glama가 서버에 부여한 품질 점수를 확인할 수 있습니다.
+
+[![kbj804/webposture MCP server](https://glama.ai/mcp/servers/kbj804/webposture/badges/score.svg)](https://glama.ai/mcp/servers/kbj804/webposture)
+
 ## 점검 항목
 
 기본 점검은 25개 항목입니다. 22개 항목은 TLS 핸드셰이크와 첫 페이지 요청만으로 판정하고, DNS 항목 3개는 공개 DNS 리졸버에 조회하여 판정합니다. 노출 점검 8개 항목과 영역 전송 점검 1개 항목은 요청한 경우에만(`--exposure`) 실행하며, 첫 페이지 밖의 정해진 경로와 도메인의 네임서버에 요청을 보내고 OPTIONS와 TRACE 메서드의 요청을 보냅니다. 능동 점검 5개 항목은 요청한 경우에만(`--active`), 소유를 인증한 도메인에 사이트가 드러내는 입력(홈 페이지와 거기서 링크된 같은 호스트 페이지 몇 개)으로 무해한 표시값을 보내 판정합니다. TLS-09와 EXP-05부터 EXP-08까지는 0.5.0부터 제공합니다. 전체 목록과 기준 대응은 [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml)에 있습니다. [점검 항목 해설](https://github.com/kbj804/webposture/blob/main/docs/checks/README.ko.md)은 각 항목을 보안 전문 지식이 없는 독자도 이해할 수 있도록 설명합니다. 해당 설정이 무엇인지, 왜 필요한지, 조치가 무엇에 영향을 줄 수 있는지와 보고서에 옮겨 쓸 수 있는 문장을 담았습니다.

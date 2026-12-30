@@ -319,6 +319,10 @@ Eight tools, available from 0.14.0, offer the local checks: `inspect`, `audit`, 
 
 The server communicates over standard input and output only and opens no network port. Releases from 0.14.0 are registered on the official [MCP Registry](https://registry.modelcontextprotocol.io/) under the name `io.github.kbj804/webposture`. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
 
+The server is also listed in the [Glama MCP server directory](https://glama.ai/mcp/servers/kbj804/webposture). The listing shows the definition of each tool and the quality score that Glama assigns to the server.
+
+[![kbj804/webposture MCP server](https://glama.ai/mcp/servers/kbj804/webposture/badges/score.svg)](https://glama.ai/mcp/servers/kbj804/webposture)
+
 ## Checks
 
 The default scan has 25 checks. Twenty-two are decided from TLS handshakes and requests for the first page only, and the three DNS checks from lookups at public DNS resolvers. The eight exposure checks and the zone transfer check run only when asked for (`--exposure`) and send requests to a fixed list of paths beyond the first page, with the OPTIONS and TRACE methods, and to the name servers of the domain. The five active checks run only when asked for (`--active`), against a verified domain, sending a benign marker into the inputs the site exposes on the home page and a few same-host pages it links to. TLS-09 and EXP-05 to EXP-08 are available from 0.5.0. The full list and the mapping to standards are in [`checks.yaml`](https://github.com/kbj804/webposture/blob/main/src/webposture/standards/checks.yaml). The [check guide](https://github.com/kbj804/webposture/blob/main/docs/checks/README.md) explains each check for readers without specialist security knowledge: what the setting is, why it is needed, what the fix can affect, and wording that can be carried into a report.
