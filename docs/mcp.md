@@ -135,6 +135,45 @@ For Claude Desktop and other clients that use a JSON configuration, `db_audit` a
 
 A password written in a configuration file can be read by anyone who can read that file. An account made for the audit, with read rights only, limits what the password is worth.
 
+## Running in a container
+
+The repository holds a `Dockerfile` that builds an image of the server. No image is published to a registry, so the image is built from the repository. The build installs the dependency versions recorded in `uv.lock`, and the server runs in the container under an account without root rights.
+
+```bash
+docker build -t webposture-mcp .
+```
+
+The client starts the container in place of `uvx`. The `-i` option keeps standard input open, which the server communicates over. The volume keeps the verification record and the scan log, which are otherwise lost when the container ends.
+
+```json
+{
+  "mcpServers": {
+    "webposture": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "webposture-data:/home/webposture/.webposture", "webposture-mcp"]
+    }
+  }
+}
+```
+
+A container has its own file system, which changes what the local tools can reach.
+
+| Tools | In a container |
+| --- | --- |
+| `list_domains`, `start_verification`, `check_verification`, `scan` | The same as outside a container. Without the volume a domain has to be verified again at every start |
+| `list_checks`, `explain_check`, `demo`, `assess_init` without a path | The same as outside a container |
+| `inspect`, `audit`, `net_audit` and `assess_init` with a path, `report` | Read only directories that are mounted into the container and listed in `WEBPOSTURE_MCP_PATHS`. The HTML report needs a directory that is mounted writable |
+| `audit` without `root`, `inspect` without a path | `audit` reads the file system of the container, not of the host, so its result says nothing about a server. `inspect` finds no web server and returns an error |
+| `db_audit`, `windows_audit` | Not available. The image does not include the database drivers, and it is a Linux image |
+
+The following command mounts a configuration directory of the host read-only and allows the tools to read it.
+
+```bash
+docker run -i --rm -v /etc/nginx:/audit/nginx:ro -e WEBPOSTURE_MCP_PATHS=/audit webposture-mcp
+```
+
+The image was built and its tools were called with the client of the MCP Python SDK. It has not been run from Claude Desktop or Claude Code.
+
 ## Tool reference
 
 ### `scan`

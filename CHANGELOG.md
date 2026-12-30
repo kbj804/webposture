@@ -6,6 +6,14 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 추가
+- MCP 서버의 컨테이너 이미지를 빌드하는 `Dockerfile`을 추가했습니다. 이미지는 `uv.lock`에 기록된 버전의 의존성을 설치하고, 루트 권한이 없는 계정으로 `webposture mcp`를 실행합니다. 레지스트리에 게시하는 이미지는 없으며 저장소에서 빌드합니다. 컨테이너에서 각 도구가 접근할 수 있는 범위는 MCP 문서의 "컨테이너에서 실행" 절에 기술했습니다. CI가 이미지를 빌드하고 컨테이너에서 서버를 시작하여 도구 목록을 확인합니다.
+- MCP 서버 목록 Glama가 저장소 관리자를 확인할 때 읽는 `glama.json`을 추가했습니다.
+
+### English summary
+
+Added a `Dockerfile` that builds a container image of the MCP server. The image installs the dependency versions recorded in `uv.lock` and runs `webposture mcp` under an account without root rights. No image is published to a registry; it is built from the repository. What each tool can reach from inside a container is set out in the section "Running in a container" of the MCP document. CI builds the image, starts the server in a container and checks its list of tools. Added `glama.json`, the file that the MCP server directory Glama reads to confirm the maintainers of a repository.
+
 ## [0.14.0] - 2026-12-30
 
 ### 추가

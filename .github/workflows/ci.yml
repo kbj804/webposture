@@ -54,6 +54,35 @@ jobs:
           uvx --from "$wheel" webposture mcp < /dev/null && exit 1 || test "$?" -eq 3
           uvx --from "webposture[mcp] @ file://$wheel" python -c "from webposture.mcp_server import build_server; build_server()"
 
+  container:
+    # The image a container-based MCP client or a server directory builds from the
+    # Dockerfile. The job builds it and checks that the server in it starts and lists its tools.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: docker build -t webposture-mcp .
+      - name: Start the server in a container and list its tools
+        # Standard input is held open for a few seconds, because a server whose input has
+        # ended may stop before it has written its answers. The container has no network.
+        run: |
+          {
+            printf '%s\n' \
+              '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+            sleep 10
+          } | docker run -i --rm --network none webposture-mcp > answers.jsonl
+          python3 - <<'EOF'
+          import json
+
+          answers = {answer.get("id"): answer for answer in map(json.loads, open("answers.jsonl"))}
+          names = {tool["name"] for tool in answers[2]["result"]["tools"]}
+          assert {"scan", "demo", "inspect"} <= names, names
+          print(len(names), "tools:", ", ".join(sorted(names)))
+          EOF
+
   windows:
     # The Windows audit reads the live host, so it is exercised on a real Windows runner
     # (no separate server needed). The unit tests use a fake collector and run everywhere.

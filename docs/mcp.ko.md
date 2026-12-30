@@ -135,6 +135,45 @@ Claude Desktop 등 JSON 설정을 사용하는 클라이언트의 경우는 다�
 
 설정 파일에 기재한 비밀번호는 그 파일을 읽을 수 있는 모든 사용자가 읽을 수 있습니다. 읽기 권한만 가진 점검 전용 계정을 사용하면 비밀번호가 노출되었을 때의 영향을 줄일 수 있습니다.
 
+## 컨테이너에서 실행
+
+저장소에는 서버 이미지를 빌드하는 `Dockerfile`이 있습니다. 레지스트리에 게시된 이미지는 없으므로 이미지는 저장소에서 빌드합니다. 빌드는 `uv.lock`에 기록된 버전의 의존성을 설치하며, 서버는 컨테이너 안에서 루트 권한이 없는 계정으로 실행됩니다.
+
+```bash
+docker build -t webposture-mcp .
+```
+
+클라이언트는 `uvx` 대신 컨테이너를 실행합니다. `-i` 옵션은 서버가 통신에 사용하는 표준 입력을 열어 둡니다. 볼륨은 인증 기록과 점검 기록을 보존하며, 볼륨이 없으면 이 기록은 컨테이너가 종료될 때 사라집니다.
+
+```json
+{
+  "mcpServers": {
+    "webposture": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "webposture-data:/home/webposture/.webposture", "webposture-mcp"]
+    }
+  }
+}
+```
+
+컨테이너는 자체 파일 시스템을 가지므로 로컬 도구가 접근할 수 있는 범위가 달라집니다.
+
+| 도구 | 컨테이너에서의 동작 |
+| --- | --- |
+| `list_domains`, `start_verification`, `check_verification`, `scan` | 컨테이너 밖에서와 같습니다. 볼륨이 없으면 실행할 때마다 도메인을 다시 인증해야 합니다 |
+| `list_checks`, `explain_check`, `demo`, 경로를 지정하지 않은 `assess_init` | 컨테이너 밖에서와 같습니다 |
+| 경로를 지정한 `inspect`, `audit`, `net_audit`, `assess_init`, 그리고 `report` | 컨테이너에 마운트하고 `WEBPOSTURE_MCP_PATHS`에 지정한 디렉터리만 읽습니다. HTML 리포트에는 쓰기 가능하게 마운트한 디렉터리가 필요합니다 |
+| `root`를 지정하지 않은 `audit`, 경로를 지정하지 않은 `inspect` | `audit`는 호스트가 아닌 컨테이너의 파일 시스템을 읽으므로 그 결과는 서버에 대한 판정이 아닙니다. `inspect`는 웹 서버를 찾지 못하여 오류를 반환합니다 |
+| `db_audit`, `windows_audit` | 사용할 수 없습니다. 이미지에는 데이터베이스 드라이버가 포함되지 않으며, 이미지는 Linux 이미지입니다 |
+
+다음 명령은 호스트의 설정 디렉터리를 읽기 전용으로 마운트하고 도구가 그 디렉터리를 읽도록 허용합니다.
+
+```bash
+docker run -i --rm -v /etc/nginx:/audit/nginx:ro -e WEBPOSTURE_MCP_PATHS=/audit webposture-mcp
+```
+
+이미지는 빌드한 뒤 MCP 파이썬 SDK의 클라이언트로 도구를 호출하여 확인했습니다. Claude Desktop과 Claude Code에서는 실행해 보지 않았습니다.
+
 ## 도구 설명
 
 ### `scan`
