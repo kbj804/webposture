@@ -20,6 +20,7 @@ from test_netaudit import HARDENED, WEAK
 from test_winaudit import good
 from typer.testing import CliRunner
 
+import webposture.osaudit.run as audit_module
 import webposture.serverside.run as run_module
 from webposture import mcp_local
 from webposture.audit import audit_path
@@ -686,7 +687,12 @@ def test_inspect_with_a_path_runs_no_server_program(
     assert how[0]["run_binary"] is False and how[0]["auto"] is False
 
 
-def test_audit_does_not_follow_links_out_of_the_tree(allowed: Path, tmp_path: Path) -> None:
+def test_audit_does_not_follow_links_out_of_the_tree(
+    allowed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The audit reads the tree only for a Unix family; on any other system (macOS, Windows)
+    # it reads nothing and the refusal below would never be reached.
+    monkeypatch.setattr(audit_module.platform, "system", lambda: "Linux")
     outside = tmp_path / "elsewhere"
     write(outside / "passwd", "OUTSIDEMARKER:x:0:0::/root:/bin/bash\n", mode=0o644)
     write(outside / "sshd_config", "PermitRootLogin OUTSIDEMARKER\n", mode=0o644)
