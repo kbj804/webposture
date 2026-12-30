@@ -15,6 +15,9 @@ INSPECTION_KIND: Final = "webposture-inspection"
 INSPECTION_SCHEMA_VERSION: Final = "0.1"
 
 MAX_EVIDENCE: Final = 12
+MAX_EVIDENCE_CHARACTERS: Final = 2000
+"""An evidence line longer than this is cut. No configuration line worth quoting is longer,
+and a result must stay small enough to read."""
 """Evidence lines kept for one verdict. The rest is counted, not listed."""
 
 
@@ -153,15 +156,23 @@ def combine(statuses: list[ItemStatus]) -> ItemStatus:
 
 
 _USERINFO: Final = re.compile(r"(://)[^/]{0,200}@")
-_QUERY: Final = re.compile(r"(://[^\s?]*\?)\S*")
+_QUERY: Final = re.compile(r"(://[^\s?]{0,2000}\?)\S*")
 _SECRET_WORD: Final = r"(?:secret|passw(?:or)?d|pwd|token|key|auth|credential)"
 _VALUE: Final = r"(\"[^\"]*\"|'[^']*'|[^\s,\]\"']+)"
-_ASSIGNED: Final = re.compile(rf"([\w.-]*{_SECRET_WORD}[\w.-]*\s*=\s*){_VALUE}", re.IGNORECASE)
-_FLAGGED: Final = re.compile(
-    rf"((?:--?[\w-]*{_SECRET_WORD}[\w-]*|(?i:authorization))\s+){_VALUE}", re.IGNORECASE
+# The repeats before a secret word are bounded. Unbounded, a line of some ten thousand
+# characters with no secret in it takes these patterns seconds: every position is tried as
+# a start and each try runs to the end of the line.
+_ASSIGNED: Final = re.compile(
+    rf"([\w.-]{{0,64}}{_SECRET_WORD}[\w.-]{{0,64}}\s*=\s*){_VALUE}", re.IGNORECASE
 )
-_VARIABLE: Final = re.compile(rf"(\b[A-Z0-9_]*(?:{_SECRET_WORD.upper()})[A-Z0-9_]*\s+){_VALUE}")
-_ENVIRONMENT: Final = re.compile(r"\b((?:E|env)=[^:,\]\s]+:)[^,\]\s]+", re.IGNORECASE)
+_FLAGGED: Final = re.compile(
+    rf"((?:--?[\w-]{{0,64}}{_SECRET_WORD}[\w-]{{0,64}}|(?i:authorization))\s+){_VALUE}",
+    re.IGNORECASE,
+)
+_VARIABLE: Final = re.compile(
+    rf"(\b[A-Z0-9_]{{0,64}}(?:{_SECRET_WORD.upper()})[A-Z0-9_]{{0,64}}\s+){_VALUE}"
+)
+_ENVIRONMENT: Final = re.compile(r"\b((?:E|env)=[^:,\]\s]{1,256}:)[^,\]\s]+", re.IGNORECASE)
 _PIPED: Final = re.compile(r"(\"?\|\s*\$?\s*[^\s\"]+)[^\"]*")
 
 
@@ -193,7 +204,14 @@ def cut(lines: list[str]) -> tuple[str, ...]:
 
     Credentials inside a URL are replaced on the way.
     """
-    lines = [redact(line) for line in lines]
+    # A line is cut before it is masked: a secret past the cut is gone with the rest, and
+    # one that the cut goes through still follows its name and is masked.
+    lines = [
+        redact(
+            line if len(line) <= MAX_EVIDENCE_CHARACTERS else line[:MAX_EVIDENCE_CHARACTERS] + "…"
+        )
+        for line in lines
+    ]
     if len(lines) <= MAX_EVIDENCE:
         return tuple(lines)
     left = len(lines) - MAX_EVIDENCE

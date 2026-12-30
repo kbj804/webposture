@@ -77,7 +77,7 @@ Any client that starts an MCP server over standard input and output can use the 
 | `WEBPOSTURE_LANG` | Language of results when a call does not pass `lang` (`ko` or `en`). Without it the system locale decides |
 | `WEBPOSTURE_HOME` | Directory of the verification record and the scan log. The default is `~/.webposture` |
 | `WEBPOSTURE_MCP_PATHS` | Directories that a path argument of a local tool may point into, separated by `:` (by `;` on Windows). Without it every path argument is refused |
-| `WEBPOSTURE_MCP_DB_HOSTS` | Database hosts `db_audit` may connect to besides this machine, separated by commas |
+| `WEBPOSTURE_MCP_DB_HOSTS` | Database hosts `db_audit` may connect to besides this machine, separated by commas. An entry is `host` or `host:port` |
 | `WEBPOSTURE_DB_PASSWORD` | Password for `db_audit`, the same variable `webposture db-audit` reads |
 
 The command line and the server share this directory. A domain verified with `webposture verify check` can be scanned through the server, and the reverse.
@@ -96,17 +96,17 @@ The local tools need no domain and no verification, because they send nothing to
 
 ## Local tools
 
-The local tools are the commands `inspect`, `audit`, `windows-audit`, `db-audit`, `net-audit`, `assess init`, `report` and `demo` of the command line. Each calls the same code as its command, so the verdicts and the masking of secrets are the same. They judge the machine the server runs on, or a file on it. They do not judge a remote host and they change no setting.
+The local tools are the commands `inspect`, `audit`, `windows-audit`, `db-audit`, `net-audit`, `assess init`, `report` and `demo` of the command line. Each calls the same code as its command, so the verdicts and the masking of secrets are the same. `inspect`, `audit`, `windows_audit` and `net_audit` judge the machine the server runs on, or a file on it, and `db_audit` judges the database it connects to. None of them changes a setting.
 
 On the command line a person chooses the file to read and the database to connect to. Through MCP a model chooses them, and a model can be misled by text it has read. The server therefore accepts a path or a database host only when the person who configures the server has listed it.
 
 | What a call names | Accepted when |
 | --- | --- |
 | A path (`nginx`, `apache`, `tomcat`, `iis`, `root`, `config`, `result`, `baseline`, `inspection`, `assessment`, `output`) | The path, after symbolic links and `..` are resolved, is inside a directory listed in `WEBPOSTURE_MCP_PATHS` |
-| A database host (`host` of `db_audit`) | The host is `localhost`, `127.0.0.1` or `::1`, or is listed in `WEBPOSTURE_MCP_DB_HOSTS` |
+| A database host (`host` of `db_audit`) | The host is `localhost`, `127.0.0.1` or `::1`, or is listed in `WEBPOSTURE_MCP_DB_HOSTS`. On a listed host the port must be the one listed with it (`host:port`) or the default port of the product |
 | A database password | Never. The password is read from `WEBPOSTURE_DB_PASSWORD` and is not an argument of any tool |
 
-Without `WEBPOSTURE_MCP_PATHS` the tools still work where they need no path: `inspect` looks for servers in the usual places, `audit` reads this machine from `/`, and `windows_audit`, `demo` and `assess_init` take no path. A refused call returns an error result that names the variable to set, and nothing is read.
+Without `WEBPOSTURE_MCP_PATHS` the tools still work where they need no path: `inspect` looks for servers in the usual places, `audit` reads this machine from `/`, and `windows_audit`, `demo` and `assess_init` take no path. A refused call returns an error result that names the variable to set, and no file is opened. An entry of `WEBPOSTURE_MCP_PATHS` that is not an absolute path is ignored, because it would depend on the directory the client starts the server in.
 
 The variables are set where the client starts the server. For Claude Code:
 
@@ -181,13 +181,13 @@ The other arguments are those of the command.
 
 | Tool | Arguments | Notes |
 | --- | --- | --- |
-| `inspect` | `nginx`, `apache`, `tomcat`, `iis` (paths), `detect` (default `true`) | Without a path the usual places are tried. `detect` set to `false` inspects only the servers whose path is given |
-| `audit` | `root` (path) | Without `root` this machine is read from `/`, which can take a minute. `root` names a copied set of settings |
+| `inspect` | `nginx`, `apache`, `tomcat`, `iis` (paths) | Without a path the servers of this machine are found in the usual places, and `nginx -v` or the Apache control program is run for the installed version. With a path only the configuration named is inspected and no program is run |
+| `audit` | `root` (path) | Without `root` this machine is read from `/`, which can take a minute. `root` names a directory that holds a copied set of settings |
 | `windows_audit` | None | Runs only when the server runs on Windows. Elsewhere the result is an error |
-| `db_audit` | `product` (`postgres` or `mysql`, required), `user` (required), `host`, `port`, `dbname` | Connects read-only and runs SELECT and SHOW statements only. Needs the `dbaudit` extra |
+| `db_audit` | `product` (`postgres` or `mysql`, required), `user` (required), `host`, `port`, `dbname` | The session is read-only and only statements that read, such as SELECT and SHOW, are run. Needs the `dbaudit` extra |
 | `net_audit` | `config` (path, required), `vendor` (`cisco`) | Reads the file only and connects to no device. A file larger than 5 MB is refused |
 
-Every evidence line in a summary is wrapped in a code span, with control characters and backticks removed and long lines cut. Evidence lines are text read from a configuration file, the host or the database, so the server instructions tell the model to treat them as untrusted data. "Needs review" means that a person has to decide, and "could not check" means that the item could not be read. Neither is a pass or a failure.
+Every evidence line in a summary is wrapped in a code span, with control characters and backticks removed and long lines cut. The sentence of an item and the notes can quote a name or a value that was read, so they are put on one line with control characters and backticks removed, and cannot start a heading or a list of their own. Both are text read from a configuration file, the host or the database, so the server instructions tell the model to treat them as untrusted data. "Needs review" means that a person has to decide, and "could not check" means that the item could not be read. Neither is a pass or a failure.
 
 What each audit judges, and what it leaves to a person, is set out in the [KISA guide mapping](https://github.com/kbj804/webposture/blob/main/docs/kisa-guide.md).
 
@@ -220,8 +220,8 @@ Tool names, tool descriptions and the server instructions are in English in both
 - No network transport. The server has no HTTP transport and opens no listening port. The verification record and the tokens are on the user's machine, and a network transport would let another party start scans from it.
 - Request limits. A scan opens at most 100 connections and at most 5 per second, as on the command line. The server runs one scan at a time. A second `scan` call waits for the first to finish.
 - Scan log. Each scan is written to `~/.webposture/audit.log` before it starts, with `"via": "mcp"`. A scan that cannot be logged does not run. A call of a local tool that reads a file or connects to a database is written to the same log in the same way, with the paths, or the host, port, database name and account. A password is never written.
-- Paths. A path argument is resolved first and is accepted only inside a directory listed in `WEBPOSTURE_MCP_PATHS`. A symbolic link or `..` that leads out of such a directory is refused. Files that an allowed configuration itself includes, such as the `include` lines of nginx, are read as on the command line.
-- Database. `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, so a model cannot be led to send the password to another host. The password is read from `WEBPOSTURE_DB_PASSWORD`. No tool has an argument for a password, and the server instructions tell the model never to ask for one in the conversation. `user` and `dbname` are accepted as plain names only, so neither can carry connection options or a URL. The connection is read-only, and a statement that is not a plain read is refused before it is sent.
+- Paths. A path argument is resolved first and is accepted only inside a directory listed in `WEBPOSTURE_MCP_PATHS`. A symbolic link or `..` that leads out of such a directory is refused, and the refusal repeats the path as it was given, not where it leads. A check that was given a path stays confined while it runs: a file that the configuration includes (the `include` lines of nginx and Apache, the application directory of Tomcat, the site directories of IIS), or that a link inside a copied tree points to, is read only when it is inside an allowed directory too. Otherwise it is reported as not read and the items that depend on it are "could not check". The permission bits and owner of such a path are not read either. This limit covers what the checks read and is not a sandbox: a directory that other tools can write to should not be listed.
+- Database. `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, and on a listed host only to the port listed with it or the default port of the product, so a model cannot be led to send the password to another host or to another service of a listed host. On this machine any port is accepted. The password is read from `WEBPOSTURE_DB_PASSWORD`. When that variable is not set, no password is passed and the driver's own defaults apply, which for PostgreSQL include `PGPASSWORD`, a password file and peer or trust authentication. No tool has an argument for a password, and the server instructions tell the model never to ask for one in the conversation. `user` and `dbname` are accepted as plain names only, so neither can carry connection options or a URL. The session is set read-only, and a statement that is not a plain read is refused before it is sent.
 - Secrets in results. A local tool returns the result object of its command, so secrets are masked where a finding is built, before any output exists: passwords, SNMP community strings and SNMPv3 keys in a device configuration, credentials in URLs, and values of settings whose name contains words such as `password`, `secret`, `token` or `key`. The contents of the shadow file and password hashes of a database are never read. Masking is a net for the known places of a secret and not a guarantee, as on the command line.
 - Files. The server writes the verification record and the scan log. `report` with `format` set to `html` creates the one file named by `output`, inside an allowed directory, and never replaces an existing file. The server writes no other file.
 - Tool annotations. `list_domains`, `list_checks`, `explain_check`, `demo`, `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit` and `assess_init` are marked read-only. `start_verification`, `check_verification`, `scan` and `report` are not, so a client that asks for confirmation before tools with side effects asks before a scan and before a report file is written. Whether it asks is the client's decision.

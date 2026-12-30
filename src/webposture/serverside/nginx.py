@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.serverside import files
 from webposture.serverside.model import (
@@ -231,6 +232,7 @@ class _Scanner:
 
 def _read(path: Path) -> str:
     try:
+        confine.check(path)
         if path.stat().st_size > MAX_BYTES:
             raise ConfigError(f"{path}: file is too large to be a configuration file")
         return path.read_text("utf-8", errors="replace")
@@ -284,7 +286,11 @@ class Config:
             )
         if closed and not glob.has_magic(str(pattern.parent)):
             return []
-        return [Path(name) for name in sorted(glob.glob(str(pattern)))]
+        names = sorted(glob.glob(str(pattern)))
+        if any(not confine.inside(name) for name in names):
+            self.gaps.append(f"include {pattern}: {confine.refusal()}")
+            names = [name for name in names if confine.inside(name)]
+        return [Path(name) for name in names]
 
     def _expand(
         self, parsed: list[Directive] | tuple[Directive, ...], depth: int

@@ -13,6 +13,7 @@ import re
 import stat as stat_module
 from pathlib import Path
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
 from webposture.osaudit.files import SCAN_CAP, _display, _is_root, perm_over
@@ -141,7 +142,7 @@ def u67_log_perms(facts: Facts) -> OsFinding:
     examined = 0
     capped = False
     for base in dirs:
-        for dirpath, _dirs, filenames in os.walk(base, followlinks=False):
+        for dirpath, _dirs, filenames in confine.walk(base, followlinks=False):
             for name in filenames:
                 if examined >= SCAN_CAP:
                     capped = True

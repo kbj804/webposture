@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.serverside.model import ItemStatus, ServerInfo, ServerKind, Verdict, cut, hold_back
 from webposture.serverside.processes import Process
@@ -128,6 +129,7 @@ class Installation:
 
 def _parse(path: Path) -> ElementTree.Element:
     try:
+        confine.check(path)
         size = path.stat().st_size
     except OSError as exc:
         raise ConfigError(str(exc)) from exc

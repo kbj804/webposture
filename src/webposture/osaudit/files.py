@@ -17,6 +17,7 @@ import os
 import stat as stat_module
 from collections.abc import Callable
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts, StatInfo
 from webposture.osaudit.model import OsFamily, OsFinding, finding, review
@@ -451,7 +452,7 @@ def u26_dev_files(facts: Facts) -> OsFinding:
     root_dev = str(base)
     extra = []
     examined = 0
-    for dirpath, dirnames, filenames in os.walk(base, topdown=True, followlinks=False):
+    for dirpath, dirnames, filenames in confine.walk(base, topdown=True, followlinks=False):
         if dirpath == root_dev:
             # These are tmpfs mounts that legitimately hold regular files (shared memory,
             # message queues, huge pages, the pts terminals), not stale device files.
@@ -690,7 +691,7 @@ def _collect(
     matches: list[tuple[str, os.stat_result]] = []
     examined = 0
     capped = False
-    for dirpath, dirnames, filenames in os.walk(base, topdown=True, followlinks=False):
+    for dirpath, dirnames, filenames in confine.walk(base, topdown=True, followlinks=False):
         # Prune the pseudo/volatile trees only where they sit at the scan root, so a project
         # directory named "run" or "proc" deeper in the tree is not skipped.
         if dirpath == root_str:
@@ -718,7 +719,7 @@ def _ownerless(facts: Facts, uids: set[int], gids: set[int]) -> tuple[list[str],
     root_str = str(base)
     matches: list[str] = []
     examined = 0
-    for dirpath, dirnames, filenames in os.walk(base, topdown=True, followlinks=False):
+    for dirpath, dirnames, filenames in confine.walk(base, topdown=True, followlinks=False):
         if dirpath == root_str:
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in (*dirnames, *filenames):

@@ -8,6 +8,8 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
+from webposture import confine
+
 POSIX = os.name == "posix"
 """Permission bits mean what the guide means by them only on a POSIX system."""
 
@@ -58,6 +60,7 @@ def entry(path: Path | str) -> Entry | None:
     not take a file it was not allowed to see for a file that is fine.
     """
     try:
+        confine.check(path)
         info = os.stat(path)
     except (FileNotFoundError, NotADirectoryError, ValueError):
         return None

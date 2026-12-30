@@ -35,6 +35,7 @@ scoring, report  (post-quantum readiness score, report in Korean or English, JSO
 | `src/webposture/cli.py` | Typer commands |
 | `src/webposture/mcp_server.py` | MCP server: the tools of `webposture mcp` |
 | `src/webposture/mcp_local.py` | What the local tools of the MCP server do, and the limits on the paths and database hosts a call may name |
+| `src/webposture/confine.py` | Keeps the files a local check reads inside chosen directories, for checks started through the MCP server |
 | `src/webposture/scan.py` | Runs probes, decides, assembles the report (`run_scan`) |
 | `src/webposture/audit.py` | Scan log (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
@@ -153,7 +154,9 @@ Server configuration examples exist only for checks that can be fixed in server 
 - A verification token never appears in a result. Tools return the TXT record value, which is the digest of the token.
 - Failures the caller can act on (a refused scan, a broken store, an unknown check) are returned as tool errors with the same sentences as the command line. The `mcp` package is imported only by this module and `mcp_local.py`, so the command line works without it.
 - The local tools (`inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`) are in `mcp_local.py`. Each calls the function its command calls (`run_inspection()`, `run_audit()`, `run_windows_audit()`, `run_db_audit()`, `run_net_audit()`, `render_worksheet()`, `render_html()`) and returns the result object rendered as a summary or as the JSON document of the command. Secrets are masked where a finding is built, so no second masking step exists that the server could miss.
-- A model chooses the arguments of a tool, so `mcp_local.py` decides what a call may reach before anything is read: `allowed_path()` resolves a path and accepts it only inside a directory of `WEBPOSTURE_MCP_PATHS`, `allowed_db_hosts()` limits `db_audit` to this machine and the hosts of `WEBPOSTURE_MCP_DB_HOSTS`, and the database password is read from the environment inside `connect_database()` and passed to the driver only. Each call that reads a file or connects is written to the scan log first.
+- A model chooses the arguments of a tool, so `mcp_local.py` decides what a call may reach before anything is read: `allowed_path()` resolves a path and accepts it only inside a directory of `WEBPOSTURE_MCP_PATHS`, `allowed_db_target()` limits `db_audit` to this machine and the hosts and ports of `WEBPOSTURE_MCP_DB_HOSTS`, and the database password is read from the environment inside `connect_database()` and passed to the driver only. Each call that reads a file or connects is written to the scan log first.
+- A check that was given a path runs inside `confine.confined()`. The modules that read configuration call `confine.check()` where they open a file or list a directory (`_read()` in `nginx.py` and `apache.py`, the XML readers of `tomcat.py` and `iis.py`, `files.entry()`, `Facts.text()` and `Facts.stat()`, and `confine.walk()` in place of `os.walk()`), so a file an `include` line names or a link points to outside the allowed directories is reported as not read, in the way a permission error is. Nothing is confined on the command line.
+- In a summary, evidence lines go through `span()` and the sentences and notes through `plain()`, because both can carry text that was read. Messages of the file loaders go through `file_problem()`, which keeps the first line only, so a parser's quotation of the file is not passed on.
 - How the tools are used is described in [mcp.md](mcp.md).
 
 ## Adding a probe

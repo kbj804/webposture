@@ -35,6 +35,7 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 | `src/webposture/cli.py` | Typer 명령 |
 | `src/webposture/mcp_server.py` | MCP 서버: `webposture mcp`의 도구 |
 | `src/webposture/mcp_local.py` | MCP 서버의 로컬 도구가 수행하는 작업과, 호출이 지정할 수 있는 경로·데이터베이스 호스트의 제한 |
+| `src/webposture/confine.py` | MCP 서버를 통해 시작한 로컬 점검이 읽는 파일을 지정된 디렉터리 안으로 제한 |
 | `src/webposture/scan.py` | 프로브 실행, 판정, 리포트 조립 (`run_scan`) |
 | `src/webposture/audit.py` | 점검 기록 (`~/.webposture/audit.log`) |
 | `src/webposture/models.py` | Target, Observation, Finding, Report |
@@ -153,7 +154,9 @@ scoring, report  (양자내성 준비도 점수, 한국어 또는 영어 리포�
 - 인증 토큰은 결과에 포함되지 않습니다. 도구는 토큰의 해시인 TXT 레코드 값을 반환합니다.
 - 호출자가 대응할 수 있는 실패(거부된 점검, 손상된 인증 기록, 존재하지 않는 항목)는 명령줄과 같은 문장을 담은 도구 오류로 반환합니다. `mcp` 패키지는 이 모듈과 `mcp_local.py`만 임포트하므로 명령줄은 이 패키지 없이 동작합니다.
 - 로컬 도구(`inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`)는 `mcp_local.py`에 있습니다. 각 도구는 해당 명령이 호출하는 함수(`run_inspection()`, `run_audit()`, `run_windows_audit()`, `run_db_audit()`, `run_net_audit()`, `render_worksheet()`, `render_html()`)를 호출하고, 결과 객체를 요약 또는 명령의 JSON 문서로 렌더링하여 반환합니다. 비밀 값은 판정을 생성하는 시점에 가려지므로, 서버가 누락할 수 있는 별도의 가림 단계는 없습니다.
-- 도구의 인자는 모델이 정하므로, `mcp_local.py`는 어떤 것도 읽기 전에 호출이 접근할 수 있는 범위를 결정합니다. `allowed_path()`는 경로를 해석한 뒤 `WEBPOSTURE_MCP_PATHS`의 디렉터리 안에 있는 경우에만 받고, `allowed_db_hosts()`는 `db_audit`의 접속 대상을 이 컴퓨터와 `WEBPOSTURE_MCP_DB_HOSTS`의 호스트로 제한하며, 데이터베이스 비밀번호는 `connect_database()` 안에서 환경 변수로부터 읽어 드라이버에만 전달합니다. 파일을 읽거나 접속하는 호출은 먼저 점검 기록에 남깁니다.
+- 도구의 인자는 모델이 정하므로, `mcp_local.py`는 어떤 것도 읽기 전에 호출이 접근할 수 있는 범위를 결정합니다. `allowed_path()`는 경로를 해석한 뒤 `WEBPOSTURE_MCP_PATHS`의 디렉터리 안에 있는 경우에만 받고, `allowed_db_target()`은 `db_audit`의 접속 대상을 이 컴퓨터와 `WEBPOSTURE_MCP_DB_HOSTS`의 호스트·포트로 제한하며, 데이터베이스 비밀번호는 `connect_database()` 안에서 환경 변수로부터 읽어 드라이버에만 전달합니다. 파일을 읽거나 접속하는 호출은 먼저 점검 기록에 남깁니다.
+- 경로를 지정한 점검은 `confine.confined()` 안에서 실행합니다. 설정을 읽는 모듈은 파일을 열거나 디렉터리를 나열하는 지점에서 `confine.check()`를 호출합니다(`nginx.py`와 `apache.py`의 `_read()`, `tomcat.py`와 `iis.py`의 XML 판독 함수, `files.entry()`, `Facts.text()`와 `Facts.stat()`, `os.walk()`를 대신하는 `confine.walk()`). 따라서 `include` 줄이 가리키거나 링크가 가리키는 파일이 허용된 디렉터리 밖에 있으면 권한 오류와 같은 방식으로 읽지 않은 것으로 기재합니다. 명령줄에서는 제한하지 않습니다.
+- 요약에서 근거 줄은 `span()`을, 설명 문장과 참고 사항은 `plain()`을 거칩니다. 두 가지 모두 읽은 글을 담을 수 있기 때문입니다. 파일 판독 함수의 메시지는 첫 줄만 남기는 `file_problem()`을 거치므로, 파서가 인용한 파일의 내용은 전달되지 않습니다.
 - 도구의 사용 방법은 [mcp.ko.md](mcp.ko.md)에 정리했습니다.
 
 ## 새 프로브 추가 절차

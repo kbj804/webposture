@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Final
 from xml.etree import ElementTree
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.serverside import files
 from webposture.serverside.model import (
@@ -78,6 +79,7 @@ def read_xml(path: Path) -> ElementTree.Element:
     older applications have, is accepted: the parser does not fetch the DTD.
     """
     try:
+        confine.check(path)
         if path.stat().st_size > MAX_BYTES:
             raise ConfigError(f"{path}: file is too large to be a configuration file")
         data = path.read_bytes()
@@ -358,6 +360,7 @@ def load(base: Path) -> Installation:
     apps: list[Path] = []
     for app_base in found.app_bases():
         try:
+            confine.check(app_base)
             entries = sorted(app_base.iterdir())
         except (FileNotFoundError, NotADirectoryError):
             continue

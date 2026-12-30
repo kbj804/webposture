@@ -14,9 +14,9 @@ community strings are secret-like: their values are never copied into the eviden
 
 from __future__ import annotations
 
-import os
 import re
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
 from webposture.osaudit.files import _is_root, perm_over
@@ -47,7 +47,7 @@ def _systemd_enabled(facts: Facts, unit: str) -> bool:
         return False
     if not exists:
         return False
-    for dirpath, _dirs, files in os.walk(base, followlinks=False):
+    for dirpath, _dirs, files in confine.walk(base, followlinks=False):
         if dirpath.endswith(".wants") and unit in files:
             return True
     return False

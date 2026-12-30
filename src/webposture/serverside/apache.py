@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.serverside import files
 from webposture.serverside.model import (
@@ -121,6 +122,7 @@ def read_envvars(path: Path) -> dict[str, str]:
     """The variables a Debian-style ``envvars`` file exports, as far as they are literal."""
     values: dict[str, str] = {}
     try:
+        confine.check(path)
         text = path.read_text("utf-8", errors="replace")
     except OSError:
         return values
@@ -136,6 +138,7 @@ def read_envvars(path: Path) -> dict[str, str]:
 
 def _read(path: Path) -> str:
     try:
+        confine.check(path)
         if path.stat().st_size > MAX_BYTES:
             raise ConfigError(f"{path}: file is too large to be a configuration file")
         return path.read_text("utf-8", errors="replace")
@@ -227,9 +230,14 @@ class Config:
         if closed and not glob.has_magic(str(target.parent)):
             return []
         if target.is_dir():
-            names = sorted(str(path) for path in target.rglob("*") if path.is_file())
+            # A directory that may not be read is not walked at all.
+            walk = target.rglob("*") if confine.inside(target) else iter([target])
+            names = sorted(str(path) for path in walk if path.is_file() or path == target)
         else:
             names = sorted(glob.glob(str(target)))
+        if any(not confine.inside(name) for name in names):
+            self.gaps.append(f"{where} Include {pattern}: {confine.refusal()}")
+            names = [name for name in names if confine.inside(name)]
         found: list[Node] = []
         for name in names:
             path = Path(name)

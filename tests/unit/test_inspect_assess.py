@@ -616,3 +616,24 @@ def test_a_worksheet_with_values_that_cannot_be_printed_is_refused(
     path = write(tmp_path / "assessment.yaml", text)
     with pytest.raises(AssessmentFileError):
         load_assessment(path)
+
+
+def test_masking_a_long_line_takes_no_time_to_speak_of() -> None:
+    """A line of tens of thousands of characters must not stall the masking patterns."""
+    import time
+
+    from webposture.serverside.model import redact
+
+    started = time.perf_counter()
+    for line in ("A" * 40_000, "-" * 40_000, "KEY" * 13_000, "://" * 13_000, "E=" * 20_000):
+        redact(" transport input telnet " + line)
+    assert time.perf_counter() - started < 20  # it took minutes before the repeats were bounded
+    assert redact("db.password          = hunter2") == "db.password          = ***"
+
+
+def test_a_very_long_evidence_line_is_cut() -> None:
+    from webposture.serverside.model import MAX_EVIDENCE_CHARACTERS, cut
+
+    (line,) = cut(["ServerTokens Full " + "x" * 1_000_000])
+    assert len(line) == MAX_EVIDENCE_CHARACTERS + 1 and line.endswith("…")
+    assert cut(["password = " + "s" * 5000]) == ("password = ***",)

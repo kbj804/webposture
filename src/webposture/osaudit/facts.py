@@ -13,6 +13,7 @@ import stat as stat_module
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from webposture import confine
 from webposture.osaudit.model import OsFamily
 
 
@@ -64,6 +65,7 @@ class Facts:
         path = self._resolve(relpath)
         value: str | None = None
         try:
+            confine.check(path)
             value = path.read_text(encoding="utf-8", errors="replace")
         except FileNotFoundError:
             value = None
@@ -84,6 +86,7 @@ class Facts:
         points at, not the link's own mode. A broken link reads as absent."""
         path = self._resolve(relpath)
         try:
+            confine.check(path)
             info = path.stat()
         except (FileNotFoundError, NotADirectoryError):
             return None

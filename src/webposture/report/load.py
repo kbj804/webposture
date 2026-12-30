@@ -67,7 +67,9 @@ def load_result(path: Path) -> Report:
         ) from exc
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
+        # ValueError covers JSON that does not parse and numbers too long to be read;
+        # RecursionError a file nested deeper than any result is.
         raise ResultFileError(
             tr(
                 f"{path}은(는) JSON 파일이 아닙니다. "

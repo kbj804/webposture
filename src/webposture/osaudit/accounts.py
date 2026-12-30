@@ -13,6 +13,7 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
+from webposture import confine
 from webposture.i18n import tr
 from webposture.osaudit.facts import Facts
 from webposture.osaudit.model import OsFamily, OsFinding, finding, review
@@ -895,6 +896,7 @@ def _u13_linux(facts: Facts) -> OsFinding:
 def _profile_d(facts: Facts) -> list[str]:
     directory = facts.root / "etc/profile.d"
     try:
+        confine.check(directory)
         return sorted(p.name for p in directory.iterdir() if p.suffix == ".sh")
     except OSError:
         return []
