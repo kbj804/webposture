@@ -313,9 +313,9 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 외부에서 호스트를 점검하는 도구는 `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks`, `explain_check`의 여섯 가지입니다. 이 도구들은 명령줄과 같은 소유 인증 관문, 요청 제한, 점검 기록을 거치며, 인증을 건너뛰는 도구나 인자는 없습니다. 노출 점검은 `scan` 도구의 `exposure` 인자를 지정한 경우에만 실행합니다.
 
-로컬 점검을 제공하는 도구는 `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`의 여덟 가지입니다. 이 도구들은 서버가 실행 중인 컴퓨터, 그 컴퓨터의 파일 또는 데이터베이스를 읽으며, 같은 이름의 명령과 동일한 결과를 동일한 비밀 값 가림 처리를 거쳐 반환합니다. 인자를 모델이 정하므로, 경로는 `WEBPOSTURE_MCP_PATHS` 환경 변수에 지정된 디렉터리 안에서만 받고 경로를 지정한 점검은 그 디렉터리 밖의 파일을 읽지 않으며, `db_audit`는 이 컴퓨터 또는 `WEBPOSTURE_MCP_DB_HOSTS`에 지정된 호스트에만 접속하며, 데이터베이스 비밀번호는 `WEBPOSTURE_DB_PASSWORD`에서 읽고 인자로 받지 않습니다.
+로컬 점검을 제공하는 도구는 `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report`, `demo`의 여덟 가지이며 0.14.0부터 제공합니다. 이 도구들은 서버가 실행 중인 컴퓨터, 그 컴퓨터의 파일 또는 데이터베이스를 읽으며, 같은 이름의 명령과 동일한 결과를 동일한 비밀 값 가림 처리를 거쳐 반환합니다. 인자를 모델이 정하므로, 경로는 `WEBPOSTURE_MCP_PATHS` 환경 변수에 지정된 디렉터리 안에서만 받고 경로를 지정한 점검은 그 디렉터리 밖의 파일을 읽지 않으며, `db_audit`는 이 컴퓨터 또는 `WEBPOSTURE_MCP_DB_HOSTS`에 지정된 호스트에만 접속하며, 데이터베이스 비밀번호는 `WEBPOSTURE_DB_PASSWORD`에서 읽고 인자로 받지 않습니다.
 
-서버는 표준 입출력으로만 통신하고 네트워크 포트를 열지 않습니다. Claude Desktop 설정, 도구별 인자, 보호 장치는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
+서버는 표준 입출력으로만 통신하고 네트워크 포트를 열지 않습니다. 0.14.0부터 각 릴리스를 공식 [MCP Registry](https://registry.modelcontextprotocol.io/)에 `io.github.kbj804/webposture`라는 이름으로 등록합니다. Claude Desktop 설정, 도구별 인자, 보호 장치는 [docs/mcp.ko.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.ko.md)에 정리했습니다.
 
 ## 점검 항목
 
@@ -371,7 +371,7 @@ webposture는 KISA 가이드의 다음 장을 다룹니다. 웹 점검은 운영
 
 ## 알려진 한계
 
-v0.13.0 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
+v0.14.0 기준으로 확인하지 못했거나 지원하지 않는 사항입니다.
 
 - 실제 서비스 점검 사례가 적습니다. 판정은 OpenSSL 3.5 서버와 nginx, Apache, Caddy를 여러 설정으로 구동하여 확인했습니다. 실제 도메인은 CDN 뒤에 있는 한 곳에서 소유 인증부터 리포트 생성까지 수행했습니다. 방화벽이나 CDN 뒤에 있는 서버에서는 "점검 불가" 판정이 늘어날 수 있습니다.
 - 하이브리드 키 교환 설정 예시는 nginx 1.29(OpenSSL 3.5.5)에서만 확인했습니다. Apache와 Caddy 예시는 OpenSSL 3.5 이상, Caddy 2.10 이상이 필요하여 실제 서버에서 확인하지 못했습니다.
@@ -416,6 +416,7 @@ v0.13.0 기준으로 확인하지 못했거나 지원하지 않는 사항입니�
 | v0.11 | 저장한 Cisco IOS 설정에서 KISA 네트워크 장비 장(N-01~N-38)을 판정하는 새 로컬 점검(`webposture net-audit`) | 공개 |
 | v0.12 | 매일의 보안 리서치를 점검에 반영: 노출 점검(EXP-04)에 Movable Type 관리자·설치 마법사 경로를 더하고, 확인 기록지에 첨부 단위 권한 검증 질문을 추가 | 공개 |
 | v0.13 | 도메인도 설정도 없이 전체 예시 리포트를 출력하는 `webposture demo` 명령. 사이트를 인증하기 전에 도구를 체험 | 공개 |
+| v0.14 | MCP 서버에서 로컬 점검 제공(도구 8개 추가, 모두 14개. 접근 범위는 서버 설정으로 제한), 공식 MCP Registry 등록 항목, EXP-03의 Vite 개발 서버 확인, 확인 기록지의 로그인 없는 조회 기능 질문 | 공개 |
 
 변경 내역은 [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md)에 기록합니다.
 

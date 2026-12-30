@@ -6,7 +6,7 @@ English | [한국어](mcp.ko.md)
 
 The server adds no new way to scan. Every tool goes through the same ownership gate, request limits and scan log as the command line.
 
-From the release after 0.13.0 the server also offers the local checks: the inspection of web server configuration, the Unix, Windows and DBMS audits, the audit of a saved network device configuration, the assessment worksheet, the report from a saved result and the example report. These tools read the machine the server runs on. Which files and databases a call may reach is decided by the person who configures the server, not by the model, as [Local tools](#local-tools) sets out.
+From 0.14.0 the server also offers the local checks: the inspection of web server configuration, the Unix, Windows and DBMS audits, the audit of a saved network device configuration, the assessment worksheet, the report from a saved result and the example report. These tools read the machine the server runs on. Which files and databases a call may reach is decided by the person who configures the server, not by the model, as [Local tools](#local-tools) sets out.
 
 ## Tools
 
@@ -40,6 +40,8 @@ pipx install "webposture[mcp]"                 # with pipx
 ```
 
 Without the extra, `webposture mcp` prints the installation command and exits with code 3.
+
+Releases from 0.14.0 are registered on the official [MCP Registry](https://registry.modelcontextprotocol.io/) under the name `io.github.kbj804/webposture`. The entry is `server.json` in the repository. It tells a client to start the server with `uvx`, with the MCP Python SDK added (`--with`), which is the first command above in another form. A client that ignores that part of the entry and runs the package on its own gets the installation message and exit code 3.
 
 The server communicates over standard input and output only. It is started by the client, not by hand: when it is run in a terminal it waits for MCP messages until it is stopped with Ctrl+C.
 

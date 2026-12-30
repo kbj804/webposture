@@ -315,9 +315,9 @@ claude mcp add webposture -- uvx --from "webposture[mcp]" webposture mcp
 
 Six tools scan a host from outside: `list_domains`, `start_verification`, `check_verification`, `scan`, `list_checks` and `explain_check`. They go through the same ownership gate, request limits and scan log as the command line, and no tool or argument skips verification. The exposure checks run only when the `exposure` argument of the `scan` tool is set.
 
-Eight tools offer the local checks: `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report` and `demo`. They read the machine the server runs on, a file on it or a database, and return the same results as the commands of the same name, with the same masking of secrets. Because a model chooses their arguments, a path is accepted only inside a directory listed in the `WEBPOSTURE_MCP_PATHS` environment variable and a check that was given a path reads nothing outside those directories, `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, and the database password is read from `WEBPOSTURE_DB_PASSWORD` and is never an argument.
+Eight tools, available from 0.14.0, offer the local checks: `inspect`, `audit`, `windows_audit`, `db_audit`, `net_audit`, `assess_init`, `report` and `demo`. They read the machine the server runs on, a file on it or a database, and return the same results as the commands of the same name, with the same masking of secrets. Because a model chooses their arguments, a path is accepted only inside a directory listed in the `WEBPOSTURE_MCP_PATHS` environment variable and a check that was given a path reads nothing outside those directories, `db_audit` connects only to this machine or to a host listed in `WEBPOSTURE_MCP_DB_HOSTS`, and the database password is read from `WEBPOSTURE_DB_PASSWORD` and is never an argument.
 
-The server communicates over standard input and output only and opens no network port. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
+The server communicates over standard input and output only and opens no network port. Releases from 0.14.0 are registered on the official [MCP Registry](https://registry.modelcontextprotocol.io/) under the name `io.github.kbj804/webposture`. The configuration for Claude Desktop, the arguments of each tool and the safeguards are described in [docs/mcp.md](https://github.com/kbj804/webposture/blob/main/docs/mcp.md).
 
 ## Checks
 
@@ -373,7 +373,7 @@ webposture covers the chapters of the KISA guide listed below. The web checks ru
 
 ## Known limitations
 
-Not verified or not supported as of v0.13.0:
+Not verified or not supported as of v0.14.0:
 
 - Few real services have been scanned. Verdicts were checked against OpenSSL 3.5 servers and against nginx, Apache and Caddy started in several configurations. One real domain, behind a CDN, was run from ownership verification through to the report. For servers behind a firewall or CDN, more "could not check" verdicts are likely.
 - The hybrid key exchange configuration example was confirmed on nginx 1.29 (OpenSSL 3.5.5) only. The Apache and Caddy examples need OpenSSL 3.5 or later and Caddy 2.10 or later, and have not been confirmed on a running server.
@@ -418,6 +418,7 @@ Not verified or not supported as of v0.13.0:
 | v0.11 | A new local network-device audit (`webposture net-audit`) that judges the KISA network-device chapter (N-01 to N-38) from a saved Cisco IOS configuration | Released |
 | v0.12 | Applying daily security research to the checks: Movable Type administrator and install-wizard paths in the exposure check (EXP-04), and an attachment-level authorization question in the assessment worksheet | Released |
 | v0.13 | A `webposture demo` command that prints a full example report with no domain and no setup, so the tool can be tried before verifying a site | Released |
+| v0.14 | The local checks through the MCP server (eight more tools, 14 in all) within limits set by the server's configuration, an entry on the official MCP Registry, a Vite development server check in EXP-03, and worksheet questions on inquiry functions that need no login | Released |
 
 Changes are recorded in [CHANGELOG.md](https://github.com/kbj804/webposture/blob/main/CHANGELOG.md).
 

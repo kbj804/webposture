@@ -1,7 +1,9 @@
 name: Release
 
 # Pushing a tag such as v0.1.0 builds the package, publishes it to PyPI with Trusted
-# Publishing (no token is stored in this repository) and then creates the GitHub release.
+# Publishing (no token is stored in this repository), and then creates the GitHub release
+# and registers the version on the official MCP Registry (mcp-registry.yml). The last two
+# do not depend on each other: a failed registration leaves the release as it is.
 # One-time setup on PyPI is described in docs/RELEASING.md.
 
 on:
@@ -58,6 +60,13 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  mcp-registry:
+    needs: publish
+    permissions:
+      id-token: write # passed on to the called workflow for the Registry login
+      contents: read
+    uses: ./.github/workflows/mcp-registry.yml
 
   github-release:
     needs: publish
