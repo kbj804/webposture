@@ -1476,7 +1476,7 @@ SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1</code></pre>
 tls {
     curves x25519mlkem768 x25519 secp256r1
 }</code></pre>
-        <p class="small">Check which OpenSSL the server was built with, using nginx -V or Apache&#39;s startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange.</p>
+        <p class="small">Check which OpenSSL the server was built with, using nginx -V or Apache&#39;s startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an <code>SSLOpenSSLConfCmd Curves</code> line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later.</p>
       </dd>
     </dl>
   </div>

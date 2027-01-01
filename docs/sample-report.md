@@ -177,7 +177,7 @@ tls {
 }
 ```
 
-Check which OpenSSL the server was built with, using nginx -V or Apache's startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange.
+Check which OpenSSL the server was built with, using nginx -V or Apache's startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an `SSLOpenSSLConfCmd Curves` line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later.
 
 ### [TLS-04] Forward secrecy
 

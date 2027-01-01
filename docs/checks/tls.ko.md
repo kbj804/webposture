@@ -132,6 +132,8 @@ TLS-01부터 TLS-09까지의 아홉 항목은 방문자의 브라우저와 서�
 
 **조치와 영향.** 새 키를 생성하여 인증서를 다시 발급받습니다. 기존 인증서의 키 길이는 변경할 수 없습니다. 재발급에 따른 서비스 영향은 일반적으로 없습니다.
 
+새 키의 종류와 길이는 인증서를 발급받는 도구의 기본값으로 정해지는 경우가 많으며, 2026년 12월에 이 기본값과 권고가 상향되었습니다. Certbot은 5.11.0(2026년 12월 8일)부터 ECDSA 키의 기본 곡선을 P-384(`secp384r1`)로 변경했고, 변경 내역에서 그 이유로 P-256을 더 이상 권고하지 않는다는 미국 국가안보국(NSA)의 권고문을 들었습니다. 변경 내역에 따르면 대부분의 사용자는 새로 발급하는 인증서와 갱신하는 인증서부터 P-384 키를 사용하게 됩니다. 다만 `--reuse-key`로 발급한 인증서는 갱신할 때 기존 키를 다시 사용하므로, P-384로 옮기려면 `--new-key`와 곡선을 지정하여 갱신해야 합니다. P-256 키를 유지해야 하는 경우에는 `--elliptic-curve secp256r1`을 지정합니다. Let's Encrypt는 2026년 12월 3일에 ACME 클라이언트가 ECDSA 인증서는 384비트 키를, RSA 인증서는 3072비트 키를 기본값으로 요청할 것을 권고했으며, 같은 글에서 256비트와 384비트의 ECDSA 키를 모두 지원한다고 기재했습니다. 변경된 것은 도구의 기본값과 인증기관의 권고이며, 이 항목의 양호 기준과 점수는 변경되지 않았습니다. RSA 2048비트 키와 P-256 키의 서버 인증서는 계속 양호로 판정합니다. 자동 갱신을 사용하는 서버는 도구를 업데이트한 뒤의 갱신에서 키가 달라질 수 있으므로, 서버 인증서의 공개키를 고정(pinning)해 둔 클라이언트가 있으면 갱신 전에 확인해야 합니다. P-384와 RSA 3072비트도 양자내성 방식은 아닙니다.
+
 **보고서용 문장.**
 
 > 해당 서버의 인증서는 현재의 업계 기준(RSA 2048비트 이상 또는 ECDSA P-256 이상)에 미치지 못하는 키를 사용하고 있습니다. 키가 약하면 제3자가 서버를 사칭할 가능성이 생기므로, 기준을 충족하는 새 키로 인증서를 다시 발급받아야 합니다.
@@ -215,5 +217,6 @@ Microsoft는 두 가지 날짜를 공지했으며, Windows에 적용되는 날�
 - [Sweet32](https://www.sweet32.info/), [CERT/CC VU#243585(FREAK)](https://kb.cert.org/vuls/id/243585), [Logjam](https://weakdh.org/): 약한 암호 스위트에 대한 공격
 - [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797): HTTP Strict Transport Security, [HSTS preload 목록의 요건](https://hstspreload.org/)
 - [CA/Browser Forum Baseline Requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/): 인증서 키의 요건과 최대 유효기간 일정
+- 인증서 키의 기본값과 권고의 변경: [Certbot 변경 내역](https://raw.githubusercontent.com/certbot/certbot/main/certbot/CHANGELOG.md)(5.11.0, 2026년 12월 8일), [Let's Encrypt의 공지](https://letsencrypt.org/2026/12/03/crypto-algorithms)(2026년 12월 3일). Certbot이 이유로 든 NSA의 권고문 원문은 확인하지 못했습니다
 - 브라우저의 TLS 1.0, 1.1 지원 종료: [Firefox 78 릴리스 노트](https://www.firefox.com/en-US/firefox/78.0/releasenotes/), [Microsoft Edge 일정 공지](https://blogs.windows.com/msedgedev/2020/03/31/tls-1-0-tls-1-1-schedule-update-edge-ie11/), [Chrome 84 제거 항목](https://developer.chrome.com/blog/chrome-84-deps-rems/)
 - ECDSA P-256 CA 키의 신뢰 중단: [Google 보안 블로그의 공지](https://blog.google/security/keeping-https-connections-safe-in-chrome/)(2026년 12월 3일, 12월 11일 갱신), [Chrome Root Program의 공지](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)(2026년 12월 4일), [Mozilla의 공지](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c)(2026년 12월 10일), [Microsoft Trusted Root Program의 공지](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md)(2026년 12월 4일, "Microsoft to Remove Trust in ECDSA P-256 Root Certificates"), [Microsoft Edge 팀의 공지](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/)(2026년 12월 4일), [Google Trust Services의 전환 계획](https://developers.google.com/public-key-infrastructure/updates/december2026-issuing-ca-defaults)(2026년 12월)

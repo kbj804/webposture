@@ -177,7 +177,7 @@ tls {
 }
 ```
 
-nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하십시오. 3.5보다 낮으면 위 설정에서 오류가 납니다. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보십시오.
+nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하십시오. 3.5보다 낮으면 위 설정에서 오류가 납니다. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보십시오. Apache가 Certbot이 설치한 options-ssl-apache.conf를 포함하고 있다면 그 파일에 `SSLOpenSSLConfCmd Curves` 줄이 있는지 확인하십시오. Certbot 5.11.0까지의 파일에는 하이브리드 그룹이 없는 Curves 줄이 있고, 5.12.0 이상은 OpenSSL 3.5 이상으로 빌드한 Apache에 이 줄이 없는 파일을 설치합니다.
 
 ### [TLS-04] 전방향 안전성
 
