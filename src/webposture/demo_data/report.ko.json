@@ -1,7 +1,7 @@
 {
   "schema_version": "0.6",
   "language": "ko",
-  "tool_version": "0.14.0",
+  "tool_version": "0.15.0",
   "standards_version": "0.5",
   "host": "www.example.com",
   "domain": "example.com",

@@ -109,6 +109,7 @@ webposture report result.json --inspection inspection.json --assessment assessme
 - 애플리케이션이 자체 설정 파일에 두는 DB 접속 정보, 업로드 경로, 인증 설정은 읽지 않습니다.
 - 파일 권한은 POSIX 권한 비트로만 판정합니다. ACL과 SELinux 설정은 반영하지 않으며, Windows에서는 권한 항목을 점검 불가로 판정합니다.
 - IIS는 사이트의 `web.config`가 서버 전체 `system.webServer` 설정을 재정의할 수 있습니다. 점검은 각 사이트의 `web.config`를 사이트의 실제 경로에서, 그리고 지정한 디렉터리 아래에서 읽습니다. 사이트는 자신의 `web.config`를 읽었을 때에만 "확인됨"으로 간주하며, 지정한 디렉터리 아래에서 찾은 `web.config`는 설정을 읽어 약화된 부분은 잡아내지만 어느 사이트의 것인지는 연결하지 못합니다. 어떤 사이트가 확인되지 않으면(실 서버에서는 사이트 경로가 다른 곳에 있어 보통 그러하며, 실제 경로가 해석되지 않을 때도 마찬가지입니다) 사이트가 재정의할 수 있는 항목(WEB-06, WEB-08, WEB-10, WEB-13, WEB-15, WEB-19)의 서버 전체 양호 판정은 양호가 아니라 확인 필요로 보고합니다. 여러 IIS 항목은 Windows 파일 권한이나 IIS 관리자 계정에 달려 있어 이 파일에 없으므로 항상 확인 필요입니다(WEB-02, WEB-03, WEB-12, WEB-14, WEB-24). 문서 형식(DTD)을 선언한 `applicationHost.config`나 `web.config`는 읽지 않으므로 엔티티 기반 공격은 들어올 수 없습니다. IIS 판정은 테스트용 설정과 IIS 설정 레퍼런스의 문서화된 기본값으로 확인했으며, 실행 중인 IIS 서버에서는 확인하지 않았습니다.
+- IIS의 WEB-25는 버전을 근거로 제시하지 않고 "확인 필요"로 판정합니다. `applicationHost.config`와 `web.config`에는 설치된 업데이트가 기록되지 않기 때문입니다. ASP.NET 애플리케이션을 운영하는 서버는 Windows와 IIS의 업데이트와 함께 .NET Framework의 보안 업데이트도 확인해야 합니다. Microsoft가 2026년 12월 8일에 업데이트를 배포한 CVE-2026-142748이 그 이유를 보여 줍니다. 이 취약점은 .NET Framework 3.5와 4.x의 ASP.NET 런타임 컴파일 과정에 있는 결함으로, 로그인하지 않은 사용자의 요청으로 코드가 실행될 수 있고, .NET Framework의 보안 업데이트로 수정되며, Microsoft와 Rapid7, Unit 42는 2026년 12월부터 실제 공격에 악용되고 있다고 보고했습니다. Microsoft의 2026년 12월 11일 안내에 따르면, 업데이트 후에는 IIS를 다시 시작하거나 애플리케이션 풀을 재활용하는 것으로는 충분하지 않고 서버를 다시 시작해야 하며, 침해가 의심되거나 확인된 서버는 ASP.NET 머신 키를 교체해야 합니다. 패치만으로는 탈취된 키로 얻은 접근이 제거되지 않기 때문입니다. Rapid7과 Unit 42는 공격자가 침입한 서버에서 머신 키를 수집한 사례를 보고했으며, Unit 42는 이에 더하여 머신 키의 교체를 권고합니다. webposture는 설치된 .NET Framework의 빌드와 머신 키를 읽지 않으며, Windows 점검도 패치 항목(W-38)을 "확인 필요"로 남기므로, 이 사항은 운영자가 Microsoft의 공지로 확인하여 확인 기록지에 기록합니다.
 - JEUS와 WebtoB는 아직 점검하지 않습니다. 설정 형식은 알려져 있으나(JEUS는 `domain.xml`과 `jeus-web-dd.xml`, WebtoB는 `http.m`), 판정의 근거가 되는 기본값까지 담긴 TmaxSoft의 디렉티브 수준 레퍼런스를 공개 자료로 안정적으로 확인하기 어렵고, 검증 가능한 점검을 만들려면 판정을 대조할 실제 샘플(실제 `http.m`과 `domain.xml`, 제품 버전 포함)이 필요합니다. 그때까지 이 서버의 항목은 확인 기록지로 기록합니다.
 
 ## Unix 서버 점검
@@ -203,6 +204,8 @@ items:
 | CC | 쿠키 변조 | 능동 시험(계정 필요) |
 | AU | 자동화 공격 | 능동 시험(계정 필요) |
 
+확인 기록지는 항목마다 확인 방법을 짧게 안내합니다. FU(악성 파일 업로드)의 안내는 가이드의 두 가지(실행 가능한 확장자의 파일이 거부되는지, 올라간 파일이 업로드 경로에서 실행되지 않는지)에 더하여, 확장자 검증을 서버에서 허용 목록으로 수행하며 우회되지 않는지, 업로드 디렉터리에서 웹 서버가 스크립트를 실행하지 않도록 설정되어 있는지, 업로드한 파일을 웹 문서 경로 밖에 저장하거나 서버가 정한 이름으로 저장하는지, 업로드를 받는 기능을 모두 확인했는지를 묻습니다. 2026년 12월에 공개된 사고가 이 항목이 다루는 유형의 사례입니다. 노컷뉴스의 2026년 12월 29일 보도에 따르면, 교육부 관계자는 공격자가 12월 24일에 보안 취약점을 이용하여 한국교육학술정보원(KERIS)이 운영하는 학술연구정보서비스(RISS) 홈페이지에 웹 셸을 업로드했으며 회원 약 55만 명의 개인정보가 유출되었다고 설명했습니다. 보도는 어떤 기능의 어떤 취약점이 이용되었는지 밝히지 않았고, 기관의 공지 원문은 이 문서를 작성하면서 확인하지 못했습니다.
+
 ## 리포트에 반영
 
 `webposture report result.json --inspection inspection.json --assessment assessment.yaml`은 HTML 리포트의 "KISA 가이드 항목별 결과"에 다음 내용을 추가합니다. 두 옵션은 각각 단독으로 지정할 수 있으며 HTML 형식에서만 사용합니다.
@@ -223,7 +226,7 @@ items:
 - Ubuntu 패키지의 기본 설정(`/etc/nginx`, `/etc/apache2`)을 오류 없이 읽는 것을 확인했습니다. RHEL 계열의 배치(`/etc/httpd`)와 소스 설치의 배치는 테스트용 설정으로만 확인했습니다.
 - Tomcat의 판정은 테스트용 설정을 사용한 단위 테스트로 확인했습니다. Tomcat 10.1 소스 저장소의 기본 설정 파일(`conf/server.xml`, `conf/web.xml`, `conf/tomcat-users.xml`, `conf/context.xml`)은 점검을 직접 실행하여 확인했으며, 이 실행은 테스트 묶음에 포함되어 있지 않습니다. 실행 중인 Tomcat에서는 확인하지 못했습니다.
 - Apache의 `LimitRequestBody` 기본값이 2.4.54에서 0에서 1GiB로 바뀐 것은 Red Hat의 안내 문서와 해당 수정(CVE-2022-29404)으로 확인했으며, 실행 중인 서버에서 기본값을 측정하지는 않았습니다.
-- 능동 점검(`scan --active`)은 메모리 내 전송을 사용한 단위 테스트로 확인했습니다. 링크된 같은 호스트 페이지의 입력까지 찾아 시험하는지, 크롤이 다른 호스트로 나가지 않고 정적 파일 링크를 따라가지 않는지, 인증한 호스트에만 GET으로 보내고 본문을 저장하지 않는지, 데이터베이스 오류·반사·경로 조작·계산된 수식을 취약으로 판정하는지, 반사된 비밀 값을 저장하지 않는지, 서버가 429로 멈추면 양호로 판정하지 않는지를 대조합니다. 운영 중인 서비스를 대상으로 실행한 사례는 아직 없습니다.
+- 능동 점검(`scan --active`)은 메모리 내 전송을 사용한 단위 테스트로 확인했습니다. 링크된 같은 호스트 페이지의 입력까지 찾아 시험하는지, 크롤이 다른 호스트로 나가지 않고 정적 파일 링크를 따라가지 않는지, 인증한 호스트에만 GET으로 보내고 본문을 저장하지 않는지, 데이터베이스 오류·반사·경로 조작·계산된 수식을 취약으로 판정하는지, 반사된 비밀 값을 저장하지 않는지, 서버가 429로 멈추면 양호로 판정하지 않는지, 읽은 페이지에 있는 POST 제출 폼과 Livewire 컴포넌트를 요청을 추가로 보내지 않고 "확인했으나 시험하지 않음"으로 기재하는지를 대조합니다. 운영 중인 서비스를 대상으로 실행한 사례는 아직 없습니다.
 - 운영 중인 서비스의 서버에서 실행한 사례는 아직 없습니다.
 
 ## 참고 자료
@@ -233,3 +236,5 @@ items:
 - Apache HTTP Server 문서: [core](https://httpd.apache.org/docs/2.4/mod/core.html)(`Options`, `LimitRequestBody`, `AllowOverride`)
 - Apache Tomcat 10.1 문서: [The HTTP Connector](https://tomcat.apache.org/tomcat-10.1-doc/config/http.html)(`maxPostSize`), [The Resources Component](https://tomcat.apache.org/tomcat-10.1-doc/config/resources.html)(`allowLinking`)
 - Red Hat, [A new default for the LimitRequestBody directive in httpd configuration](https://access.redhat.com/node/6975397)
+- CVE-2026-142748(IIS의 WEB-25): [Microsoft 보안 블로그의 안내](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/)(2026년 12월 11일, 12월 17일 갱신), [Rapid7의 분석](https://www.rapid7.com/blog/post/etr-nemesiis-cve-2026-142748-critical-unauthenticated-remote-code-execution-in-microsoft-net-framework/)(2026년 12월 9일, 12월 22일 갱신), [Unit 42의 분석](https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/)(2026년 12월 11일, 12월 17일 갱신). Microsoft 보안 업데이트 가이드의 해당 CVE 항목은 확인하지 못했습니다
+- RISS 사고(FU): [노컷뉴스 보도](https://m.nocutnews.co.kr/news/amp/6628515)(2026년 12월 29일). 언론 보도로만 확인했습니다

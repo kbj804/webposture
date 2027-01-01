@@ -8,7 +8,7 @@ English | [한국어](sample-report.ko.md)
 - Scanned at: 2027-01-04 01:45 (UTC)
 - Ownership verification: DNS TXT confirmed (2027-01-04 01:30 UTC)
 - Post-quantum readiness: 40 points (grade D)
-- Tool: webposture 0.14.0 (check criteria 0.5)
+- Tool: webposture 0.15.0 (check criteria 0.5)
 
 > This is a self-assessment made with an automated tool. It does not replace a certification audit, and there may be problems that automated checks cannot find.
 
@@ -131,7 +131,7 @@ Support for each group below is checked with one TLS 1.3 ClientHello per group. 
 
 ### Migration timeline
 
-The timeline is as of 2026-12-24. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
+The timeline is as of 2027-01-01. In the "Confirmed" column, "original" means the publishing body's own document was read, and "press" means the announcement was confirmed only through news coverage. Check the original before citing. The English names of Korean documents are webposture's translations.
 
 | Source | Published | Content | Confirmed |
 | --- | --- | --- | --- |
@@ -142,6 +142,7 @@ The timeline is as of 2026-12-24. In the "Confirmed" column, "original" means th
 | NIST IR 8547, final | 2026-10 | Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035 | original |
 | Google security blog, 'Keeping HTTPS Connections Safe in Chrome' | 2026-12-03 | Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC) | original |
 | Microsoft Trusted Root Program, announcement 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' | 2026-12-04 | Microsoft plans to remove trust in root certificates with ECDSA P-256 keys on Windows on February 23, 2027, and in Microsoft Edge on March 15, 2027 | original |
+| Five US agencies (ODNI, ONCD, NSA, CISA, NIST), 'USG Follow-Up Joint Statement on Post Quantum Cryptography' | 2026-12-30 | Recommends an accelerated migration to NIST's post-quantum standards. DSA, deprecated Diffie-Hellman groups and pairing-based elliptic-curve cryptography are to be mitigated immediately, and cryptography on prime-field elliptic curves other than P-384 and P-521 (such as ECDH and ECDSA on P-256, and Ed25519) is to be transitioned quickly. No deadline is set | original |
 
 ## Fixes
 
@@ -177,7 +178,7 @@ tls {
 }
 ```
 
-Check which OpenSSL the server was built with, using nginx -V or Apache's startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an `SSLOpenSSLConfCmd Curves` line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later.
+Check which OpenSSL the server was built with, using nginx -V or Apache's startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an `SSLOpenSSLConfCmd Curves` line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later. Supported devices running Android 12 and higher are moving to prefer X25519MLKEM768 through January 2027 (Android Developers Blog, 2026-12-29). After enabling a hybrid group, check as well that the firewalls and bot protection in front of the server handle a ClientHello split across several TCP segments.
 
 ### [TLS-04] Forward secrecy
 
@@ -426,7 +427,7 @@ Notes on applying the examples:
 
 ### Requests sent
 
-Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.14.0 (+https://github.com/kbj804/webposture)`. The lookups of the DNS checks went to public DNS resolvers and are not in this table.
+Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server's first answer was read and the connection was closed. The HTTP requests can be found in the server's access log by the User-Agent `webposture/0.15.0 (+https://github.com/kbj804/webposture)`. The lookups of the DNS checks went to public DNS resolvers and are not in this table.
 
 | No. | Request | Address | Result |
 | --- | --- | --- | --- |

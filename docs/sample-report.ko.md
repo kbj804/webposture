@@ -8,7 +8,7 @@
 - 점검 일시: 2027-01-04 10:45 (KST)
 - 소유 인증: DNS TXT 확인됨 (2027-01-04 10:30 KST)
 - 양자내성 준비도: 40점 (D 등급)
-- 도구: webposture 0.14.0 (점검 기준 0.5)
+- 도구: webposture 0.15.0 (점검 기준 0.5)
 
 > 자동 점검 도구로 수행한 자가 점검 결과입니다. 인증 심사를 대체하지 않으며, 자동 점검으로 확인할 수 없는 문제가 있을 수 있습니다.
 
@@ -131,7 +131,7 @@
 
 ### 전환 일정
 
-2026-12-24 기준으로 정리한 일정입니다. "확인" 열의 "원문"은 발표 기관의 문서를 직접 확인했음을, "보도"는 해당 발표를 다룬 기사로만 확인했음을 뜻합니다. 인용하기 전에 원문을 확인하십시오.
+2027-01-01 기준으로 정리한 일정입니다. "확인" 열의 "원문"은 발표 기관의 문서를 직접 확인했음을, "보도"는 해당 발표를 다룬 기사로만 확인했음을 뜻합니다. 인용하기 전에 원문을 확인하십시오.
 
 | 출처 | 발표 | 내용 | 확인 |
 | --- | --- | --- | --- |
@@ -142,6 +142,7 @@
 | NIST IR 8547 최종본 | 2026-10 | RSA, ECDSA, EdDSA, DH·ECDH·MQV 같은 양자에 취약한 공개키 암호는 2030년 이후 사용 자제(deprecated), 2035년 이후 금지(disallowed) | 원문 |
 | Google 보안 블로그 'Keeping HTTPS Connections Safe in Chrome' | 2026-12-03 | Chrome은 2027년 3월 15일부터 공인 인증서 체인에서 ECDSA P-256 키의 CA 인증서를 신뢰하지 않을 계획. 인증서의 양자내성 전환은 Merkle Tree Certificates(MTC)로 진행할 예정 | 원문 |
 | Microsoft Trusted Root Program 공지 'Microsoft to Remove Trust in ECDSA P-256 Root Certificates' | 2026-12-04 | Microsoft는 ECDSA P-256 키의 루트 인증서의 신뢰를 Windows에서 2027년 2월 23일에, Microsoft Edge에서 2027년 3월 15일에 제거할 계획 | 원문 |
+| 미국 5개 기관(ODNI, ONCD, NSA, CISA, NIST) 후속 공동 성명 'USG Follow-Up Joint Statement on Post Quantum Cryptography' | 2026-12-30 | NIST의 양자내성암호 표준으로 전환을 앞당기도록 권고. DSA, 사용 중단된 Diffie-Hellman 그룹, 페어링 기반 타원곡선 암호는 즉시 완화하고, P-384·P-521 외의 소수체 타원곡선 암호(P-256의 ECDH·ECDSA, Ed25519 등)는 신속히 전환하도록 함. 기한은 제시하지 않음 | 원문 |
 
 ## 조치 방법
 
@@ -177,7 +178,7 @@ tls {
 }
 ```
 
-nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하십시오. 3.5보다 낮으면 위 설정에서 오류가 납니다. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보십시오. Apache가 Certbot이 설치한 options-ssl-apache.conf를 포함하고 있다면 그 파일에 `SSLOpenSSLConfCmd Curves` 줄이 있는지 확인하십시오. Certbot 5.11.0까지의 파일에는 하이브리드 그룹이 없는 Curves 줄이 있고, 5.12.0 이상은 OpenSSL 3.5 이상으로 빌드한 Apache에 이 줄이 없는 파일을 설치합니다.
+nginx -V 나 Apache의 시작 로그로 서버가 어떤 OpenSSL로 빌드됐는지 확인하십시오. 3.5보다 낮으면 위 설정에서 오류가 납니다. CDN이나 로드밸런서를 쓰면 그쪽에서 양자내성 키 교환을 켜는 설정을 찾아보십시오. Apache가 Certbot이 설치한 options-ssl-apache.conf를 포함하고 있다면 그 파일에 `SSLOpenSSLConfCmd Curves` 줄이 있는지 확인하십시오. Certbot 5.11.0까지의 파일에는 하이브리드 그룹이 없는 Curves 줄이 있고, 5.12.0 이상은 OpenSSL 3.5 이상으로 빌드한 Apache에 이 줄이 없는 파일을 설치합니다. Android 12 이상의 지원 기기는 2027년 1월까지 X25519MLKEM768을 우선 사용하도록 변경됩니다(Android 개발자 블로그, 2026-12-29). 하이브리드 그룹을 켠 뒤에는 여러 TCP 세그먼트로 나뉜 ClientHello를 서버 앞단의 방화벽과 봇 차단 장비가 처리하는지도 확인하십시오.
 
 ### [TLS-04] 전방향 안전성
 
@@ -426,7 +427,7 @@ DNS 서비스에서 DNSSEC 서명을 켜고, 도메인 등록업체를 통해 �
 
 ### 전송한 요청
 
-HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 User-Agent `webposture/0.14.0 (+https://github.com/kbj804/webposture)`로 찾을 수 있습니다. DNS 항목의 조회는 공개 DNS 리졸버로 보냈으며 이 표에 포함되지 않습니다.
+HTTP는 읽기 전용 GET 요청만 전송했으며 응답 본문은 읽지 않았습니다. TLS는 핸드셰이크를 시작한 뒤 서버의 첫 응답을 받고 연결을 종료했습니다. HTTP 요청은 서버 접속 기록에서 User-Agent `webposture/0.15.0 (+https://github.com/kbj804/webposture)`로 찾을 수 있습니다. DNS 항목의 조회는 공개 DNS 리졸버로 보냈으며 이 표에 포함되지 않습니다.
 
 | 순서 | 요청 | 접속한 주소 | 결과 |
 | --- | --- | --- | --- |

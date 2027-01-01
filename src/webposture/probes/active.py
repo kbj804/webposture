@@ -19,7 +19,11 @@ What it does, and the rules it keeps, on top of those of :mod:`webposture.probes
   page and on the verified host.
 - Every request is a ``GET`` with no body and no cookie. It never logs in, never submits a
   form, never sends a method that writes, and never sends a request to any host but the
-  verified one.
+  verified one. Input that a page sends by ``POST`` is therefore not tested. So that a
+  clean result is not read as covering it, the probe counts the forms submitted by ``POST``
+  on the pages it read, and notes whether a page carries Livewire components, whose update
+  requests are sent by ``POST`` as well. Both come from pages already read; no request is
+  sent for them.
 - The markers are inert. The SQL marker is a single quote; the reflection marker is a
   random token in angle brackets; the path marker is a short ``../`` sequence; the
   server-request and evaluation markers name a reserved example host and a harmless sum.
@@ -116,6 +120,10 @@ class ActiveObservation(BaseModel):
     parameters_tested: int = 0
     pages_read: int = 0
     """Same-host pages, beyond the home page, read to find more inputs."""
+    post_forms_seen: int = 0
+    """Forms submitted by POST on the pages read. Their inputs are not tested."""
+    livewire_seen: bool = False
+    """A page read carries Livewire components. Their update requests are not tested."""
     stopped_early: bool = False
     code_injection: ItemResult = Field(default_factory=ItemResult)
     sql_injection: ItemResult = Field(default_factory=ItemResult)
@@ -180,6 +188,36 @@ def _text_parameters(name: bytes) -> str | None:
     if decoded and len(decoded) <= 64 and re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+", decoded):
         return decoded
     return None
+
+
+# --- input the probe sees but does not test -----------------------------------------------
+
+_FORM_TAG = re.compile(rb"<form\b[^>]*>", re.IGNORECASE)
+_POST_METHOD = re.compile(rb"""\smethod\s*=\s*["']?\s*post\b""", re.IGNORECASE)
+
+# Attributes Livewire writes on the root element of every component it renders
+# (``HandleComponents`` in the Livewire source, checked at version 4.4.14).
+_LIVEWIRE_SIGNS = (b"wire:snapshot=", b"wire:id=")
+
+
+def count_post_forms(body: bytes) -> int:
+    """How many forms in ``body`` are submitted by POST.
+
+    The probe sends GET only, so the inputs of these forms are never tested. The count is
+    reported with the verdicts so that a clean result is not read as covering them.
+    """
+    return sum(1 for tag in _FORM_TAG.findall(body) if _POST_METHOD.search(tag))
+
+
+def shows_livewire(body: bytes) -> bool:
+    """Whether ``body`` carries a Livewire component.
+
+    A Livewire component talks to the server through its own update requests, sent by POST,
+    which the probe does not send. The installed version is not written in the page (the
+    script address carries a build hash), so this is only a lead to check the version on the
+    server.
+    """
+    return any(sign in body for sign in _LIVEWIRE_SIGNS)
 
 
 @dataclass(frozen=True)
@@ -275,6 +313,13 @@ def page_links(host: str, body: bytes) -> list[str]:
     return paths
 
 
+def _note_untested(body: bytes, observed: ActiveObservation) -> None:
+    """Record, from a page already read, the input the probe will not test."""
+    observed.post_forms_seen += count_post_forms(body)
+    if shows_livewire(body):
+        observed.livewire_seen = True
+
+
 def _with_value(path: str, parameter: str, value: str) -> str:
     """``path`` with ``parameter`` set to ``value`` and the other query values kept."""
     parts = urlsplit(path)
@@ -350,6 +395,7 @@ class _Run:
         points: list[InputPoint] = []
         seen: set[tuple[str, str]] = set()
         _gather(host, body, points, seen)
+        _note_untested(body, observed)
         tested: set[str] = set()
         try:
             self._crawl(body, points, seen, observed)
@@ -383,6 +429,7 @@ class _Run:
             observed.pages_read += 1
             if page is not None and page.body:
                 _gather(host, page.body, points, seen)
+                _note_untested(page.body, observed)
 
     def _page(self, path: str) -> Fetched | None:
         """One GET of a linked page to look for inputs, under the cap and the shared budget."""

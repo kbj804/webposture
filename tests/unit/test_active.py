@@ -29,8 +29,10 @@ from webposture.probes.active import (
     MAX_PAGES,
     ActiveObservation,
     ActiveProbe,
+    count_post_forms,
     find_inputs,
     page_links,
+    shows_livewire,
 )
 from webposture.probes.limits import RequestBudget
 from webposture.report.html import render_html
@@ -509,3 +511,129 @@ def test_the_crawl_is_bounded(store: DomainStore) -> None:
 
     observed = observe(store, handler)
     assert observed.pages_read == MAX_PAGES
+
+
+# --- input that is seen but not tested ---------------------------------------------------
+
+
+def test_only_forms_submitted_by_post_are_counted() -> None:
+    body = (
+        b'<form method="post" action="/search"><input name="q"></form>'
+        b"<form action='/login' METHOD='POST'><input name=\"id\"></form>"
+        b"<form method=post><input name=a></form>"
+        b'<form method="get" action="/find"><input name="q"></form>'  # GET: not counted
+        b'<form action="/find"><input name="q"></form>'  # no method means GET
+        b'<form data-method="post" action="/x"></form>'  # another attribute, not the method
+        b'<a href="/x?method=post">a link, not a form</a>'
+    )
+    assert count_post_forms(body) == 3
+
+
+def test_livewire_is_recognised_by_the_attributes_of_its_components() -> None:
+    assert shows_livewire(b'<div wire:snapshot="{}" wire:effects="{}" wire:id="abc"></div>')
+    assert shows_livewire(b'<div wire:id="abc">old markup</div>')
+    assert not shows_livewire(b"<p>This page explains what Livewire is.</p>")
+    assert not shows_livewire(b'<script src="/livewire/livewire.js"></script>')
+
+
+def test_a_post_form_is_reported_as_seen_and_not_tested(store: DomainStore) -> None:
+    """The probe sends GET only, so a clean result must not be read as covering a form that
+    is submitted by POST. The form is counted from the page already read and the summary of
+    every item says so; the verdict is what it would be without the form, and no request is
+    sent for it."""
+    home = (
+        b"<html><body>"
+        b'<a href="/search?q=hello">search</a>'
+        b'<form method="post" action="/lookup"><input name="phone"></form>'
+        b"</body></html>"
+    )
+    methods: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.post_forms_seen == 1
+    assert set(methods) == {"GET"}  # the form was never submitted
+    for check in (
+        checks.check_sql_injection,
+        checks.check_cross_site_scripting,
+        checks.check_file_download,
+        checks.check_code_injection,
+        checks.check_server_side_request,
+    ):
+        finding = check(observed)
+        assert finding.status is Status.PASS
+        assert "POST" in finding.summary
+
+
+def test_a_page_with_only_a_post_form_says_so_in_could_not_check(store: DomainStore) -> None:
+    """A page whose only input is a POST form field gives the probe a name to try with GET,
+    which is not what the form does. A page with no input at all stays "could not check",
+    and the note about the POST form is added to that verdict too."""
+    home = b'<html><body><form method="post" action="/lookup"></form></body></html>'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=home)
+
+    observed = observe(store, handler)
+    finding = checks.check_sql_injection(observed)
+    assert observed.parameters_found == 0
+    assert finding.status is Status.UNKNOWN
+    assert "POST" in finding.summary
+
+
+def test_without_a_post_form_the_summaries_are_unchanged(store: DomainStore) -> None:
+    observed = observe(store, home_only)
+    assert observed.post_forms_seen == 0
+    assert observed.livewire_seen is False
+    assert "POST" not in checks.check_sql_injection(observed).summary
+    assert "Livewire" not in checks.check_code_injection(observed).summary
+
+
+def test_post_forms_on_a_linked_page_are_counted(store: DomainStore) -> None:
+    home = b'<html><body><a href="/board">board</a></body></html>'
+    board = (
+        b'<html><body><a href="/board?page=2">next</a>'
+        b'<form method="post" action="/board/search"><input name="keyword"></form>'
+        b"</body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        if request.url.path == "/board" and not request.url.query:
+            return httpx.Response(200, content=board)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.pages_read == 1
+    assert observed.post_forms_seen == 1
+
+
+def test_livewire_on_a_page_is_noted_on_code_injection_only(store: DomainStore) -> None:
+    """Livewire components send their own update requests by POST, which the probe does not
+    send. Seeing one adds a sentence to the code injection item that says to check the
+    installed version; it changes no verdict and is not added to the other items."""
+    home = (
+        b"<html><body>"
+        b'<a href="/posts?page=2">next</a>'
+        b'<div wire:snapshot="{}" wire:effects="{}" wire:id="k3"></div>'
+        b"</body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/" and not request.url.query:
+            return httpx.Response(200, content=home)
+        return httpx.Response(200, content=b"<html><body>ok</body></html>")
+
+    observed = observe(store, handler)
+    assert observed.livewire_seen is True
+    code = checks.check_code_injection(observed)
+    assert code.status is Status.PASS
+    assert "Livewire" in code.summary
+    assert "Livewire" not in checks.check_sql_injection(observed).summary
+    assert "Livewire" not in checks.check_cross_site_scripting(observed).summary

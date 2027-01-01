@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="generator" content="webposture 0.14.0">
+<meta name="generator" content="webposture 0.15.0">
 <title>Web security check report for www.example.com</title>
 <style>:root {
   color-scheme: light;
@@ -201,7 +201,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <header class="cover">
   <p class="kind">Web security and post-quantum readiness self-assessment</p>
   <h1>Web security check report for www.example.com</h1>
-  <p class="small">Scanned at 2027-01-04 01:45 (UTC) · webposture 0.14.0</p>
+  <p class="small">Scanned at 2027-01-04 01:45 (UTC) · webposture 0.15.0</p>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -224,7 +224,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
     <tr><th scope="row">Target</th><td><code>www.example.com</code> (verified domain <code>example.com</code>)</td></tr>
     <tr><th scope="row">Scanned at</th><td>2027-01-04 01:45 (UTC)</td></tr>
     <tr><th scope="row">Ownership verification</th><td>DNS TXT record confirmed (2027-01-04 01:30 UTC)</td></tr>
-    <tr><th scope="row">Tool</th><td>webposture 0.14.0 (check criteria 0.5)</td></tr>
+    <tr><th scope="row">Tool</th><td>webposture 0.15.0 (check criteria 0.5)</td></tr>
     <tr><th scope="row">Method</th><td>A remote automated check from outside, without logging in. 3 HTTP GET requests and 22 TLS handshakes were sent, and response bodies were not read. Every request sent is listed in Appendix A. The DNS checks (DNS-01 to DNS-03) were made by lookups at two public DNS resolvers (Cloudflare, Google), and no request was sent to the scanned server for them.</td></tr>
     <tr><th scope="row">Checks</th><td>25 (TLS, security headers, cookies, post-quantum, DNS), 14 not run</td></tr>
     <tr><th scope="row">Reference documents</th><td>KISA &#34;2026 Detailed Guide to Technical Vulnerability Analysis and Assessment for Critical Information Infrastructure&#34;; ISMS-P certification criteria</td></tr>
@@ -277,7 +277,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
 <p class="small">Sorted by severity. Fixes are given with the detailed results, and the table for the remediation plan is in section 7.</p>
 
 <h2 id="comparison">3. Comparison with the earlier scan</h2>
-<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.14.0 (check criteria 0.5).</p>
+<p>Compared with the earlier scan made at 2026-12-21 01:30 (UTC). The earlier scan was made with webposture 0.15.0 (check criteria 0.5).</p>
 <div class="tiles">
   <div class="tile t-pass"><div class="value">3</div><div class="label">Fixed (fail to pass)</div></div>
   <div class="tile t-fail"><div class="value">13</div><div class="label">Still failing</div></div>
@@ -737,7 +737,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>WEB-25</strong> Apply security patches and vendor recommendations regularly<br><span class="small">guide importance High · p. 347</span></td>
       <td>Good when the latest security patches are applied and patches are managed regularly under an established patching policy.</td>
       <td>Check inside the server</td>
-      <td>On the server, check the version of the web server (for example, nginx -v, httpd -v) against the latest patched version the vendor has announced; the operator also checks the patching policy and its records.</td>
+      <td>On the server, check the version of the web server (for example, nginx -v, httpd -v) against the latest patched version the vendor has announced; the operator also checks the patching policy and its records. For IIS, check the Windows update history; on a server that runs ASP.NET applications, also check that the security updates of .NET Framework are installed and that the server was restarted after the update.</td>
     </tr>
     <tr>
       <td><strong>WEB-26</strong> Log directory and file permissions<br><span class="small">guide importance Medium · p. 350</span></td>
@@ -815,7 +815,7 @@ footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line);
       <td><strong>FU</strong> Malicious file upload<br><span class="small">guide importance High · p. 744</span></td>
       <td>Good when the extension of uploaded files is validated. Vulnerable when it is not and a file runs from the upload path.</td>
       <td>Active test (needs an account)</td>
-      <td>Confirmed in vulnerability testing in a test environment: whether the upload function refuses a file with an executable extension, and whether an uploaded file does not run from the upload path.</td>
+      <td>Confirmed in vulnerability testing in a test environment: whether the upload function refuses a file with an executable extension, and whether an uploaded file does not run from the upload path. Check that the extension is validated on the server against an allowlist, and that the validation is not bypassed by an extension in another letter case, a double extension, a trailing dot or space in the file name, or a request sent without going through the browser&#39;s validation. Check that the web server is configured not to execute scripts in the upload directory (WEB-24). Check that uploaded files are stored outside the document path or under a name the server chooses, so that a file cannot be requested directly at an address made from the name it was uploaded with. Check every function that accepts uploads, such as a bulletin board, a profile picture and the attachments of an editor.</td>
     </tr>
     <tr>
       <td><strong>FD</strong> File download<br><span class="small">guide importance High · p. 753</span></td>
@@ -1476,7 +1476,7 @@ SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1</code></pre>
 tls {
     curves x25519mlkem768 x25519 secp256r1
 }</code></pre>
-        <p class="small">Check which OpenSSL the server was built with, using nginx -V or Apache&#39;s startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an <code>SSLOpenSSLConfCmd Curves</code> line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later.</p>
+        <p class="small">Check which OpenSSL the server was built with, using nginx -V or Apache&#39;s startup log. With a version older than 3.5 the settings above produce an error. If you use a CDN or load balancer, look for its setting that enables post-quantum key exchange. If Apache includes the options-ssl-apache.conf installed by Certbot, check whether that file has an <code>SSLOpenSSLConfCmd Curves</code> line. The file installed up to Certbot 5.11.0 has a Curves line without a hybrid group, and 5.12.0 and later install a file without the line on Apache built with OpenSSL 3.5 or later. Supported devices running Android 12 and higher are moving to prefer X25519MLKEM768 through January 2027 (Android Developers Blog, 2026-12-29). After enabling a hybrid group, check as well that the firewalls and bot protection in front of the server handle a ClientHello split across several TCP segments.</p>
       </dd>
     </dl>
   </div>
@@ -1767,7 +1767,7 @@ tls {
 </table>
 <p class="small">One TLS 1.3 ClientHello is sent per group to see whether it is supported. PQC-01 and the score count only the three hybrid groups of RFC 10024. The other post-quantum groups are shown for reference. Code points are the decimal values of the IANA &#34;TLS Supported Groups&#34; registry.</p>
 <h3>Migration timeline</h3>
-<p class="small">The timeline as of 2026-12-24. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
+<p class="small">The timeline as of 2027-01-01. In the &#34;Checked in&#34; column, &#34;original&#34; means the publishing body&#39;s own document was read, and &#34;press&#34; means only news coverage of the announcement was read. Check the original before citing.</p>
 <table>
   <thead><tr><th>Source</th><th class="nowrap">Published</th><th>Summary</th><th class="nowrap">Checked in</th></tr></thead>
   <tbody>
@@ -1778,12 +1778,13 @@ tls {
     <tr><td>NIST IR 8547, final</td><td class="nowrap">2026-10</td><td>Quantum-vulnerable public-key cryptography such as RSA, ECDSA, EdDSA and DH, ECDH and MQV is deprecated after 2030 and disallowed after 2035</td><td class="nowrap">original</td></tr>
     <tr><td>Google security blog, &#39;Keeping HTTPS Connections Safe in Chrome&#39;</td><td class="nowrap">2026-12-03</td><td>Chrome plans to stop trusting CA certificates with ECDSA P-256 keys in public certificate chains from March 15, 2027. The post-quantum transition of certificates is to proceed with Merkle Tree Certificates (MTC)</td><td class="nowrap">original</td></tr>
     <tr><td>Microsoft Trusted Root Program, announcement &#39;Microsoft to Remove Trust in ECDSA P-256 Root Certificates&#39;</td><td class="nowrap">2026-12-04</td><td>Microsoft plans to remove trust in root certificates with ECDSA P-256 keys on Windows on February 23, 2027, and in Microsoft Edge on March 15, 2027</td><td class="nowrap">original</td></tr>
+    <tr><td>Five US agencies (ODNI, ONCD, NSA, CISA, NIST), &#39;USG Follow-Up Joint Statement on Post Quantum Cryptography&#39;</td><td class="nowrap">2026-12-30</td><td>Recommends an accelerated migration to NIST&#39;s post-quantum standards. DSA, deprecated Diffie-Hellman groups and pairing-based elliptic-curve cryptography are to be mitigated immediately, and cryptography on prime-field elliptic curves other than P-384 and P-521 (such as ECDH and ECDSA on P-256, and Ed25519) is to be transitioned quickly. No deadline is set</td><td class="nowrap">original</td></tr>
   </tbody>
 </table>
 
 <h2 id="appendix">9. Appendix</h2>
 <h3 id="appendix-requests">A. Requests sent</h3>
-<p>Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server&#39;s first answer was read and the connection was closed. The HTTP requests can be found in the server&#39;s access log by this User-Agent. <code>webposture/0.14.0 (+https://github.com/kbj804/webposture)</code> The lookups of the DNS checks went to public DNS resolvers and are not in this table.</p>
+<p>Over HTTP only read-only GET requests were sent, and response bodies were not read. For TLS, each handshake was started, the server&#39;s first answer was read and the connection was closed. The HTTP requests can be found in the server&#39;s access log by this User-Agent. <code>webposture/0.15.0 (+https://github.com/kbj804/webposture)</code> The lookups of the DNS checks went to public DNS resolvers and are not in this table.</p>
 <table>
   <thead><tr><th class="num">No.</th><th>Request</th><th class="nowrap">Address</th><th>Result</th></tr></thead>
   <tbody>
@@ -1860,7 +1861,7 @@ tls {
 </ul>
 
 <footer class="small">
-  <p>Generated with webposture 0.14.0. This file loads no external resource and contains no script.</p>
+  <p>Generated with webposture 0.15.0. This file loads no external resource and contains no script.</p>
 </footer>
 </main>
 </body>

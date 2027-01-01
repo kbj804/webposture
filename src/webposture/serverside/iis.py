@@ -758,9 +758,14 @@ def _patch() -> Verdict:
         "WEB-25",
         tr(
             "보안 패치 적용 여부는 설정 파일로 판정할 수 없습니다. Windows Update와 IIS 보안 "
-            "공지로 운영자가 확인하십시오.",
+            "공지로 운영자가 확인하십시오. ASP.NET 애플리케이션을 운영하는 서버는 .NET "
+            "Framework의 보안 업데이트가 설치되어 있는지도 확인하십시오. 업데이트에 따라서는 "
+            "서버를 다시 시작해야 적용됩니다.",
             "Whether security patches are applied cannot be judged from configuration files. "
-            "The operator confirms it with Windows Update and the IIS security advisories.",
+            "The operator confirms it with Windows Update and the IIS security advisories. "
+            "On a server that runs ASP.NET applications, confirm as well that the security "
+            "updates of .NET Framework are installed. Some updates take effect only after "
+            "the server is restarted.",
         ),
     )
 

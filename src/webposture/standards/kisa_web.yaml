@@ -426,8 +426,8 @@ details:
     criterion: 최신 보안 패치가 적용되어 있고, 패치 적용 정책을 수립하여 주기적으로 패치를 관리하면 양호입니다.
     criterion_en: "Good when the latest security patches are applied and patches are managed regularly under an established patching policy."
     method: inside
-    how: "서버에서 웹 서버의 버전을 확인하여(예: nginx -v, httpd -v) 제조사가 공지한 최신 패치 버전과 비교하고, 패치 적용 정책과 적용 이력을 운영자가 확인합니다."
-    how_en: "On the server, check the version of the web server (for example, nginx -v, httpd -v) against the latest patched version the vendor has announced; the operator also checks the patching policy and its records."
+    how: "서버에서 웹 서버의 버전을 확인하여(예: nginx -v, httpd -v) 제조사가 공지한 최신 패치 버전과 비교하고, 패치 적용 정책과 적용 이력을 운영자가 확인합니다. IIS는 Windows 업데이트 이력으로 확인하며, ASP.NET 애플리케이션을 운영하는 서버는 .NET Framework의 보안 업데이트가 설치되어 있는지와 업데이트 후 서버를 다시 시작했는지를 함께 확인합니다."
+    how_en: "On the server, check the version of the web server (for example, nginx -v, httpd -v) against the latest patched version the vendor has announced; the operator also checks the patching policy and its records. For IIS, check the Windows update history; on a server that runs ASP.NET applications, also check that the security updates of .NET Framework are installed and that the server was restarted after the update."
   WEB-26:
     page: 350
     criterion: 로그 디렉터리와 파일에 일반 사용자의 접근 권한이 없으면 양호입니다.
@@ -547,8 +547,8 @@ details:
     criterion: 업로드되는 파일의 확장자를 검증하면 양호입니다. 검증하지 않아 업로드 경로에서 파일이 실행되면 취약입니다.
     criterion_en: "Good when the extension of uploaded files is validated. Vulnerable when it is not and a file runs from the upload path."
     method: account
-    how: 시험 환경에서 업로드 기능에 실행 가능한 확장자의 파일을 올려 거부되는지, 올라간 파일이 업로드 경로에서 실행되지 않는지 취약점 진단에서 확인합니다.
-    how_en: "Confirmed in vulnerability testing in a test environment: whether the upload function refuses a file with an executable extension, and whether an uploaded file does not run from the upload path."
+    how: 시험 환경에서 업로드 기능에 실행 가능한 확장자의 파일을 올려 거부되는지, 올라간 파일이 업로드 경로에서 실행되지 않는지 취약점 진단에서 확인합니다. 확장자 검증은 서버에서 허용 목록으로 수행하는지, 대소문자를 바꾼 확장자·이중 확장자·파일 이름 끝의 점이나 공백·브라우저의 검증을 거치지 않고 보낸 요청으로 우회되지 않는지 확인합니다. 업로드 디렉터리에는 웹 서버가 스크립트를 실행하지 않도록 설정되어 있는지 확인합니다(WEB-24). 업로드한 파일은 웹 문서 경로 밖에 저장하거나 서버가 정한 이름으로 저장하여, 올린 이름 그대로의 주소로 직접 요청할 수 없는지 확인합니다. 게시판, 프로필 사진, 편집기의 첨부처럼 업로드를 받는 기능마다 확인합니다.
+    how_en: "Confirmed in vulnerability testing in a test environment: whether the upload function refuses a file with an executable extension, and whether an uploaded file does not run from the upload path. Check that the extension is validated on the server against an allowlist, and that the validation is not bypassed by an extension in another letter case, a double extension, a trailing dot or space in the file name, or a request sent without going through the browser's validation. Check that the web server is configured not to execute scripts in the upload directory (WEB-24). Check that uploaded files are stored outside the document path or under a name the server chooses, so that a file cannot be requested directly at an address made from the name it was uploaded with. Check every function that accepts uploads, such as a bulletin board, a profile picture and the attachments of an editor."
   FD:
     page: 753
     criterion: 입력값을 검증하여 허용된 경로와 파일만 내려받을 수 있고, 경로 조작으로 임의의 파일을 내려받을 수 없으면 양호입니다.

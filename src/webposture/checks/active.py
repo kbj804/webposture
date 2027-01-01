@@ -7,6 +7,10 @@ the sign is specific (SQL injection, cross-site scripting, file download) and fo
 evaluation; for a server-side-request lead, where the probe can only tell that a parameter
 is URL-shaped, the verdict is 점검 불가 with a note to confirm by hand. When the home page
 exposes no input to test, the verdict is 점검 불가, because nothing was tested, never 양호.
+
+The probe sends GET only. When the pages it read have forms submitted by POST, or Livewire
+components (whose update requests are sent by POST), the summary ends with a sentence saying
+that this input was seen and not tested. The sentence changes no verdict.
 """
 
 from __future__ import annotations
@@ -28,6 +32,36 @@ def _parameters(item: ItemResult) -> str:
     return ", ".join(quote(f"{hit.parameter} ({hit.path})") for hit in item.hits)
 
 
+def _untested(check_id: str, observed: ActiveObservation) -> str:
+    """What the probe saw on the pages it read but does not test, to end a summary with.
+
+    The probe sends GET only. A clean result therefore says nothing about input a page sends
+    by POST, and the summary says so when such input was seen: forms submitted by POST, for
+    every item, and Livewire components, whose update requests are sent by POST, for the
+    code injection item. Nothing is added when neither was seen or the probe did not run.
+    """
+    if not observed.ran:
+        return ""
+    notes = ""
+    if observed.post_forms_seen:
+        notes += tr(
+            " 읽은 페이지에서 POST로 제출하는 폼이 {count}개 확인되었습니다. 이 점검은 POST로 "
+            "보내는 입력을 시험하지 않으므로 해당 입력은 취약점 진단에서 확인하십시오.",
+            " Forms submitted by POST seen on the pages read: {count}. This check does not "
+            "test input sent by POST, so confirm those inputs in vulnerability testing.",
+        ).format(count=observed.post_forms_seen)
+    if check_id == "CI" and observed.livewire_seen:
+        notes += tr(
+            " 읽은 페이지에 Livewire 컴포넌트가 있습니다. 이 점검은 Livewire의 갱신 요청(POST)을 "
+            "시험하지 않으며 설치된 버전은 페이지에 나타나지 않으므로, 서버에서 버전을 확인하여 "
+            "Livewire의 보안 권고와 대조하십시오.",
+            " A page read carries Livewire components. This check does not test Livewire's "
+            "update requests (POST), and the installed version is not shown in the page, so "
+            "check the version on the server against Livewire's security advisories.",
+        )
+    return notes
+
+
 def _not_run(check_id: str, observed: ActiveObservation) -> Finding | None:
     """The verdict when the probe tested nothing, or ``None`` when it did test."""
     if observed.ran and observed.parameters_found:
@@ -43,7 +77,7 @@ def _not_run(check_id: str, observed: ActiveObservation) -> Finding | None:
             "No input to test (a query parameter or a form field) was found on the home "
             "page. Test on a page that takes input yourself.",
         )
-    return make_finding(check_id, Status.UNKNOWN, reason)
+    return make_finding(check_id, Status.UNKNOWN, reason + _untested(check_id, observed))
 
 
 def _active_finding(
@@ -60,6 +94,7 @@ def _active_finding(
         " The server stopped the requests, so only part was tested.",
     )
     tail = early if observed.stopped_early else ""
+    untested = _untested(check_id, observed)
     not_run = _not_run(check_id, observed)
     if not_run is not None:
         return not_run
@@ -67,7 +102,7 @@ def _active_finding(
         return make_finding(
             check_id,
             indicator_status,
-            found.format(parameters=_parameters(item)) + tail,
+            found.format(parameters=_parameters(item)) + tail + untested,
         )
     if item.verdict == CLEAR:
         if observed.stopped_early:
@@ -81,12 +116,13 @@ def _active_finding(
                     "없었습니다. 전체를 확인하려면 직접 시험하십시오.",
                     "The server stopped the requests, so only some inputs were tested; no "
                     "sign appeared in those. Test the rest yourself to confirm.",
-                ),
+                )
+                + untested,
             )
         return make_finding(
             check_id,
             Status.PASS,
-            clean.format(count=observed.parameters_tested),
+            clean.format(count=observed.parameters_tested) + untested,
         )
     # NO_INPUTS for this item although other items had inputs, or any other label.
     return make_finding(
@@ -95,7 +131,8 @@ def _active_finding(
         tr(
             "이 항목으로 시험할 입력을 찾지 못했습니다. 직접 확인하십시오.",
             "No input to test for this item was found. Confirm it yourself.",
-        ),
+        )
+        + untested,
     )
 
 
