@@ -6,6 +6,17 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 추가
+- 저장소에서 현재 버전을 적는 곳이 서로 일치하는지 확인하는 `scripts/check_versions.py`를 추가했습니다. 패키지의 버전을 기준으로 `pyproject.toml`, `server.json`의 두 값, `CHANGELOG.md`의 최신 항목과 형식 및 링크, README(영어·한국어)의 한계 목록 문장과 로드맵 행, 예시 리포트 4개 파일, `webposture demo`의 데이터 2개 파일을 대조하고, 영어와 한국어로 관리하는 모든 문서에 적힌 버전 번호가 두 언어에서 같은지 확인합니다. `--tag` 옵션은 푸시할 태그가 패키지의 버전과 같은지 확인합니다. 표준 라이브러리만 사용하며 네트워크에 접속하지 않습니다. CI가 `main`에 대한 푸시와 풀 리퀘스트마다 실행하고, 같은 검사가 테스트에도 포함됩니다.
+
+### 문서
+- 릴리스 절차 문서(영어·한국어)에 README의 버전 표기를 수정하는 단계와 버전 표기 검사를 추가하고, 검사가 확인하는 위치와 확인하지 않는 사항, 태그를 푸시하면 공개되는 곳(PyPI, GitHub 릴리스, MCP Registry)과 이 워크플로가 갱신하지 않는 곳(Glama 목록)을 정리했습니다.
+- 변경 내역 끝의 링크 목록에 빠져 있던 0.14.0과 0.15.0의 링크를 추가했습니다. 위 검사가 찾아낸 누락입니다.
+
+### English summary
+
+Added `scripts/check_versions.py`, which checks that the places in the repository that name the current version agree. Against the version of the package it compares `pyproject.toml`, the two values in `server.json`, the newest entry of `CHANGELOG.md` with the form and links of its entries, the sentence above the list of limitations and the roadmap row in the README (English and Korean), the four sample report files and the two data files of `webposture demo`, and it checks that every document kept in English and Korean names the same version numbers in both languages. The `--tag` option checks a tag that is about to be pushed against the version of the package. The script uses the standard library only and opens no network connection. CI runs it on every push to `main` and on every pull request, and the test suite runs the same checks. The release procedure (English and Korean) now has a step for the version text in the README and a step for this check, lists what the check covers and what it does not, and sets out what a pushed tag publishes (PyPI, the GitHub release, the MCP Registry) and what the workflow does not update (the Glama listing). Added the links of 0.14.0 and 0.15.0, which were missing from the list at the end of the changelog; the new check found the omission.
+
 ## [0.15.0] - 2027-01-01
 
 ### 추가
@@ -484,6 +495,8 @@ Wording and documentation release. Report text, command output, error messages a
 
 First public release. webposture scans only domains whose ownership was verified with a DNS TXT record, runs 18 read-only checks (TLS, security headers, cookies, hybrid ML-KEM key exchange), computes a post-quantum readiness score, and writes a Korean report mapped to KISA and ISMS-P items with fixes for nginx, Apache and Caddy. Includes a JSON output with `--fail-under` for CI and a Claude skill.
 
+[0.15.0]: https://github.com/kbj804/webposture/releases/tag/v0.15.0
+[0.14.0]: https://github.com/kbj804/webposture/releases/tag/v0.14.0
 [0.13.0]: https://github.com/kbj804/webposture/releases/tag/v0.13.0
 [0.12.0]: https://github.com/kbj804/webposture/releases/tag/v0.12.0
 [0.11.1]: https://github.com/kbj804/webposture/releases/tag/v0.11.1

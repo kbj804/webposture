@@ -21,31 +21,68 @@
 
 ## 릴리스마다 수행하는 절차
 
-1. `src/webposture/__init__.py`의 `__version__`을 올리고, `server.json`의 `version` 값 두 곳을 같은 번호로 올립니다. `server.json`은 MCP Registry에 등록하는 항목이며, 번호가 다르면 테스트가 실패합니다.
-2. `CHANGELOG.md`에 `## [버전]` 섹션을 작성합니다. 이 섹션이 GitHub 릴리스 노트로 사용됩니다. 한국어 내용과 영어 요약을 함께 적습니다.
-3. 예시 리포트를 다시 생성하고 전체 검사를 실행합니다.
+1. `src/webposture/__init__.py`의 `__version__`을 올리고, `server.json`의 `version` 값 두 곳을 같은 번호로 올립니다. `server.json`은 MCP Registry에 등록하는 항목입니다.
+2. `CHANGELOG.md`의 `## [Unreleased]` 아래에 `## [버전] - 날짜` 섹션을 작성하고, 파일 끝의 목록에 해당 버전의 링크를 추가합니다. 이 섹션이 GitHub 릴리스 노트로 사용됩니다. 한국어 내용과 영어 요약을 함께 적습니다.
+3. `README.md`와 `README.ko.md`에서 한계 목록 위 문장의 버전을 올리고, 로드맵 표에 해당 버전의 행을 추가하거나 수정하여 상태를 `Released`(`공개`)로 적습니다. 그 밖의 문서도 릴리스의 변경 사항에 맞추어 두 언어를 함께 수정합니다.
+4. 예시 리포트를 다시 생성하고 전체 검사를 실행합니다. 마지막 명령은 [버전 표기](#버전-표기)에서 설명합니다.
 
    ```bash
    WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py tests/unit/test_html_report.py
    uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
+   uv run python scripts/check_versions.py
    ```
 
-4. `main`에 푸시하고 CI 통과를 확인합니다.
-5. 태그를 만들어 푸시합니다.
+5. `main`에 푸시하고 CI 통과를 확인합니다.
+6. 태그가 패키지의 버전을 가리키는지 확인한 뒤 태그를 만들어 푸시합니다.
 
    ```bash
+   uv run python scripts/check_versions.py --tag v0.2.0
    git tag v0.2.0
    git push origin v0.2.0
    ```
 
-6. Actions의 Release 실행이 끝나면 새 환경에서 확인합니다. 두 번째 명령은 MCP Registry의 등록 항목을 보여 주며, 새 버전이 표시되어야 합니다.
+7. Actions의 Release 실행이 끝나면 새 환경에서 확인합니다. 두 번째 명령은 MCP Registry의 등록 항목을 보여 주며, 새 버전이 표시되어야 합니다. 확인할 곳은 [태그로 공개되는 것](#태그로-공개되는-것)에 정리되어 있습니다.
 
    ```bash
    uvx webposture@latest --version
    curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.kbj804/webposture"
    ```
 
-PyPI에 배포한 버전은 삭제한 뒤 같은 번호로 다시 배포할 수 없습니다. 문제가 있으면 버전을 올려 다시 릴리스합니다.
+PyPI에 게시한 버전은 삭제한 뒤 같은 번호로 다시 게시할 수 없습니다. 문제가 있으면 버전을 올려 다시 릴리스합니다.
+
+## 버전 표기
+
+버전은 `src/webposture/__init__.py`의 `__version__` 한 곳에서 정의하며, `pyproject.toml`은 패키지를 빌드할 때 이 값을 읽습니다. 다른 파일은 이 값을 옮겨 적습니다. `scripts/check_versions.py`는 그 파일들을 읽어 하나라도 다르면 실패합니다. Python 3.11 이상이면 실행되고 설치된 패키지가 필요하지 않으며, 네트워크에 접속하지 않습니다. CI는 `main`에 대한 푸시와 풀 리퀘스트마다 이 스크립트를 실행합니다. `tests/unit/test_version_text.py`는 같은 검사를 테스트와 함께 실행하며, Release 워크플로는 빌드에 앞서 테스트를 실행합니다.
+
+| 위치 | 스크립트가 확인하는 내용 |
+| --- | --- |
+| `pyproject.toml` | 버전을 직접 적지 않고 패키지에서 읽는지 여부 |
+| `server.json` | `version` 값 두 곳이 패키지의 버전과 같은지 여부 |
+| `CHANGELOG.md` | `## [Unreleased]`가 맨 앞에 있고 그 아래 첫 항목이 패키지의 버전인지 여부. 모든 항목이 `## [버전] - 날짜` 형식이고 날짜가 실제로 존재하는지, 항목이 최신순인지, 항목마다 파일 끝에 링크가 있는지 여부 |
+| `README.md`, `README.ko.md` | 한계 목록 위 문장이 해당 버전을 가리키는지, 로드맵 표에 해당 버전의 행이 있고 상태가 `Released`(`공개`)인지 여부 |
+| `docs/sample-report`(4개 파일), `src/webposture/demo_data`(2개 파일) | 리포트에 작성 도구로 적힌 버전이 패키지의 버전과 같은지 여부 |
+| 영어와 한국어로 관리하는 모든 문서 | 두 언어의 문서에 적힌 버전 번호가 같은지 여부(webposture와 다른 소프트웨어의 버전 포함) |
+| 태그(`--tag` 지정 시) | 태그가 `v`와 패키지의 버전으로 이루어졌는지 여부 |
+
+스크립트가 확인하지 않는 사항은 다음과 같습니다.
+
+- 내용의 정확성. 변경 내역 항목의 내용, 로드맵 표의 범위 열, "from 0.14.0"과 같은 기술은 두 언어 사이에서만 비교하며 코드와 대조하지 않습니다.
+- 현재 버전을 적지 않는 파일. `Dockerfile`, `glama.json`, `uv.lock`, 스킬이 이에 해당합니다. 이러한 파일에 버전을 적게 되면 스크립트에 해당 파일을 추가합니다.
+- 저장소 밖의 사항. 태그, PyPI의 패키지, GitHub 릴리스, Registry 항목이 이미 존재하는지 여부와 버전을 인용한 다른 곳의 페이지는 확인하지 않습니다.
+- 예시 리포트가 현재 코드의 출력과 같은지 여부. 이는 `tests/unit/test_sample_report.py`가 확인합니다.
+
+## 태그로 공개되는 것
+
+`v`와 버전으로 이루어진 태그를 푸시하면 Release 워크플로가 시작됩니다. 첫 작업은 테스트를 실행하며, 빌드한 파일의 버전이 태그와 다르거나 `CHANGELOG.md`에 해당 항목이 없으면 릴리스를 중단합니다.
+
+| 위치 | 공개되는 내용 | 방법 |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/project/webposture/) | 해당 버전의 wheel과 소스 배포본 | `publish` 작업(Trusted Publishing 사용) |
+| [GitHub 릴리스](https://github.com/kbj804/webposture/releases) | 버전 이름의 릴리스. `CHANGELOG.md`의 해당 항목이 릴리스 노트가 되고 파일 두 개가 첨부됩니다 | `github-release` 작업 |
+| [MCP Registry](https://registry.modelcontextprotocol.io/) | 해당 버전의 등록 항목인 `server.json` | `mcp-registry` 작업(아래에서 설명) |
+| [Glama MCP 서버 목록](https://glama.ai/mcp/servers/kbj804/webposture) | 이 워크플로가 보내는 것은 없습니다. 서버의 빌드와 등록 페이지의 버전은 Glama에서 관리합니다. 이 저장소에는 Glama가 관리자를 확인할 때 읽는 `glama.json`이 있습니다 | 등록 페이지에 새 버전이 표시되는지 확인합니다 |
+
+워크플로는 컨테이너 이미지를 게시하지 않으며, 위에 적은 곳 외의 페이지를 변경하지 않습니다. 버전이나 문서를 인용한 다른 곳의 페이지는 별도로 갱신합니다.
 
 ## MCP Registry 등록
 
