@@ -163,6 +163,11 @@ def _changelog(root: Path, result: Result) -> None:
         result.problem(name, "no release entry was found")
         return
     result.place(f"{name} newest entry", releases[0][0])
+    # The newest entry becomes the notes of the release, so it must say something.
+    headings = [match for match in ENTRY.finditer(text) if match.group(1) != "Unreleased"]
+    end = headings[1].start() if len(headings) > 1 else len(text)
+    if not LINK.sub("", text[headings[0].end() : end]).strip():
+        result.problem(name, f"the entry {releases[0][0]} is empty")
     versions: list[str] = []
     for title, rest in releases:
         dated = DATED.match(rest)

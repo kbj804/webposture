@@ -1,8 +1,10 @@
-"""Every place that names the current version must agree (``scripts/check_versions.py``).
+"""Every place that names the current version must agree (``scripts/check_versions.py``),
+and ``scripts/bump_version.py`` raises the version in those same places.
 
-The first test runs the check on the repository. The others copy the files the check reads,
-change one place at a time and expect the check to fail, so that a rule which no longer
-fails on anything is noticed.
+The first test runs the check on the repository. The next ones copy the files the check
+reads, change one place at a time and expect the check to fail, so that a rule which no
+longer fails on anything is noticed. The last ones raise the version in such a copy and
+expect the check to pass on what the command wrote.
 """
 
 from __future__ import annotations
@@ -21,12 +23,11 @@ import pytest
 from webposture import __version__
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "check_versions.py"
 OTHER = "9.9.9"
 
 
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("check_versions", SCRIPT)
+def _load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses look the module up while it is loading
@@ -34,7 +35,8 @@ def _load() -> ModuleType:
     return module
 
 
-checker = _load()
+checker = _load("check_versions")
+bump = _load("bump_version")
 
 
 @pytest.fixture
@@ -110,6 +112,13 @@ def _changelog_link(root: Path) -> None:
     _replace(root / "CHANGELOG.md", f"[{__version__}]: https://", f"[{OTHER}]: https://")
 
 
+def _changelog_empty_entry(root: Path) -> None:
+    path = root / "CHANGELOG.md"
+    text = path.read_text(encoding="utf-8")
+    first, second = [m for m in checker.ENTRY.finditer(text) if m.group(1) != "Unreleased"][:2]
+    path.write_text(text[: first.end()] + "\n\n" + text[second.start() :], encoding="utf-8")
+
+
 def _limitations(name: str) -> Callable[[Path], None]:
     return lambda root: _replace(root / name, f"v{__version__}", f"v{OTHER}")
 
@@ -165,6 +174,7 @@ CHANGES: list[tuple[Callable[[Path], None], str]] = [
     (_changelog_without_unreleased, "CHANGELOG.md: the first"),
     (_changelog_date, "CHANGELOG.md: the entry"),
     (_changelog_link, "CHANGELOG.md: the entry"),
+    (_changelog_empty_entry, "CHANGELOG.md: the entry"),
     (_limitations("README.md"), "README.md limitations"),
     (_limitations("README.ko.md"), "README.ko.md limitations"),
     (_roadmap_row("README.md"), "README.md: the roadmap has no row"),
@@ -217,3 +227,160 @@ def test_the_command_reports_and_fails(copy: Path, capsys: pytest.CaptureFixture
 def test_ci_runs_the_command() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "uv run python scripts/check_versions.py" in workflow
+
+
+# --- scripts/bump_version.py -------------------------------------------------------------
+
+DAY = "2027-02-03"
+NOTES = "### 추가\n- 시험용 항목입니다.\n\n### English summary\n\nAn entry for the tests.\n"
+IGNORED = shutil.ignore_patterns(
+    ".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist"
+)
+
+
+def _unreleased(root: Path, notes: str) -> None:
+    """Set what stands under ``## [Unreleased]``, whatever the repository has there today."""
+    path = root / "CHANGELOG.md"
+    text = path.read_text(encoding="utf-8")
+    start = text.index(bump.UNRELEASED) + len(bump.UNRELEASED)
+    following = checker.ENTRY.search(text, start)
+    assert following is not None
+    body = f"\n{notes}\n" if notes else "\n"
+    path.write_text(text[:start] + body + text[following.start() :], encoding="utf-8")
+
+
+def _next(step: str) -> str:
+    return str(bump.next_version(__version__, step))
+
+
+def _snapshot(root: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def test_the_next_version() -> None:
+    assert bump.next_version("0.15.3", "patch") == "0.15.4"
+    assert bump.next_version("0.15.3", "minor") == "0.16.0"
+    assert bump.next_version("0.15.3", "major") == "1.0.0"
+    assert bump.next_version("0.15.3", "0.15.10") == "0.15.10"
+    for refused in ("0.15.3", "0.15.2", "0.9.0", "v0.16.0", "0.16", "next"):
+        with pytest.raises(bump.Refused):
+            bump.next_version("0.15.3", refused)
+
+
+def test_a_patch_release_is_written_in_every_place_but_the_samples(copy: Path) -> None:
+    _unreleased(copy, NOTES)
+    registry_before = (copy / "server.json").read_text(encoding="utf-8")
+    new = _next("patch")
+
+    assert bump.main(["patch", "--date", DAY, "--no-samples", "--root", str(copy)]) == 1
+
+    # Only the reports that the tool writes itself are left, and the command says so.
+    problems = checker.check(copy).problems
+    assert len(problems) == len(checker.SAMPLES) + len(checker.DEMO_DATA)
+    assert all(
+        problem.startswith(("docs/sample-report", "src/webposture/demo_data"))
+        for problem in problems
+    )
+    changelog = (copy / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert f"## [Unreleased]\n\n## [{new}] - {DAY}\n\n### 추가\n- 시험용 항목입니다." in changelog
+    assert (
+        f"[{new}]: https://github.com/kbj804/webposture/releases/tag/v{new}\n[{__version__}]: "
+        in changelog
+    )
+    assert f"as of v{new}" in (copy / "README.md").read_text(encoding="utf-8")
+    assert f"v{new} 기준" in (copy / "README.ko.md").read_text(encoding="utf-8")
+    # The layout of server.json is kept; only the two values change.
+    registry = (copy / "server.json").read_text(encoding="utf-8")
+    assert registry == registry_before.replace(f'"{__version__}"', f'"{new}"')
+    assert registry.count(f'"version": "{new}"') == 2
+
+
+def test_a_minor_release_gets_its_roadmap_rows(copy: Path) -> None:
+    _unreleased(copy, NOTES)
+    major, minor, _ = _next("minor").split(".")
+    arguments = ["minor", "--date", DAY, "--no-samples", "--root", str(copy)]
+    bump.main([*arguments, "--scope-en", "A new check", "--scope-ko", "새 점검"])
+    assert f"| v{major}.{minor} | A new check | Released |" in (copy / "README.md").read_text(
+        "utf-8"
+    )
+    assert f"| v{major}.{minor} | 새 점검 | 공개 |" in (copy / "README.ko.md").read_text("utf-8")
+    assert not [problem for problem in checker.check(copy).problems if "roadmap" in problem]
+
+
+def test_a_roadmap_row_written_beforehand_is_marked_released(copy: Path) -> None:
+    _unreleased(copy, NOTES)
+    major, minor, _ = _next("minor").split(".")
+    for name, status in (("README.md", "Planned"), ("README.ko.md", "예정")):
+        text = (copy / name).read_text(encoding="utf-8")
+        last = list(checker.ROADMAP_ROW.finditer(text))[-1]
+        row = f"\n| v{major}.{minor} | Scope | {status} |"
+        (copy / name).write_text(text[: last.end()] + row + text[last.end() :], encoding="utf-8")
+    assert checker.check(copy).problems == []  # a row ahead of the package may be planned
+
+    bump.main(["minor", "--date", DAY, "--no-samples", "--root", str(copy)])
+    assert f"| v{major}.{minor} | Scope | Released |" in (copy / "README.md").read_text("utf-8")
+    assert f"| v{major}.{minor} | Scope | 공개 |" in (copy / "README.ko.md").read_text("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("notes", "arguments", "reason"),
+    [
+        ("", ["patch"], 'nothing is written under "## [Unreleased]"'),
+        (NOTES, ["minor"], "the roadmap has no row"),
+        (
+            NOTES,
+            ["minor", "--scope-en", "Only one language"],
+            "README.ko.md: the roadmap has no row",
+        ),
+        (NOTES, ["patch", "--scope-en", "x", "--scope-ko", "y"], "already has a row"),
+        (NOTES, ["minor", "--scope-en", "a | b", "--scope-ko", "y"], "cannot hold |"),
+        (NOTES, [__version__], "is not above the current version"),
+    ],
+)
+def test_a_refused_run_writes_nothing(
+    copy: Path, capsys: pytest.CaptureFixture[str], notes: str, arguments: list[str], reason: str
+) -> None:
+    _unreleased(copy, notes)
+    before = _snapshot(copy)
+    assert bump.main([*arguments, "--root", str(copy)]) == 1
+    assert _snapshot(copy) == before
+    error = capsys.readouterr().err
+    assert error.startswith("Nothing was changed.") and reason in error
+
+
+def test_a_dry_run_writes_nothing(copy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _unreleased(copy, NOTES)
+    before = _snapshot(copy)
+    assert bump.main(["patch", "--dry-run", "--root", str(copy)]) == 0
+    assert _snapshot(copy) == before
+    assert f"{__version__} -> {_next('patch')}" in capsys.readouterr().out
+
+
+def test_a_whole_release_is_prepared_by_one_command(tmp_path: Path) -> None:
+    """On a full copy the command also has the tool write its sample reports again."""
+    root = tmp_path / "repository"
+    shutil.copytree(ROOT, root, ignore=IGNORED)
+    _unreleased(root, NOTES)
+    new = _next("minor")
+
+    done = bump.main(
+        [
+            "minor",
+            "--date",
+            DAY,
+            "--scope-en",
+            "A new check",
+            "--scope-ko",
+            "새 점검",
+            "--root",
+            str(root),
+        ]
+    )
+
+    result = checker.check(root, tag=f"v{new}")
+    assert result.problems == []
+    assert done == 0
+    assert result.version == new
+    assert {found for _, found in result.places} == {new}
+    # The repository the tests run in was not touched.
+    assert checker.check(ROOT).version == __version__

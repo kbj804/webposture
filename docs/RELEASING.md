@@ -21,13 +21,17 @@ This document is for maintainers. Pushing a tag makes GitHub Actions (`.github/w
 
 ## Steps for each release
 
-1. Raise `__version__` in `src/webposture/__init__.py`, and the two `version` values in `server.json` to the same number. `server.json` is the entry for the MCP Registry.
-2. In `CHANGELOG.md`, write a `## [version] - date` section below `## [Unreleased]`, and add the link of the version to the list at the end of the file. This section becomes the GitHub release notes. Write the Korean text and the English summary together.
-3. In `README.md` and `README.ko.md`, raise the version in the sentence above the list of limitations, and add or update the roadmap row of the version with the status `Released` (`공개`). Bring the other documents in line with the changes of the release, in both languages.
-4. Regenerate the sample report and run all checks. The last command is described in [Version text](#version-text).
+1. Write the changes of the release under `## [Unreleased]` in `CHANGELOG.md`, the Korean text and the English summary together. This section becomes the entry of the version and the GitHub release notes.
+2. Raise the version with `scripts/bump_version.py`. Give the new version, or `major`, `minor` or `patch`. A version whose minor number is new needs a roadmap row in the README, and the two options give its scope in each language. [Version text](#version-text) lists what the command writes.
 
    ```bash
-   WEBPOSTURE_UPDATE_SAMPLE=1 uv run pytest tests/unit/test_sample_report.py tests/unit/test_html_report.py
+   uv run python scripts/bump_version.py minor --scope-en "Scope of the release" --scope-ko "릴리스의 범위"
+   ```
+
+3. Bring the other documents in line with the changes of the release, in both languages.
+4. Run all checks. The last command is described in [Version text](#version-text).
+
+   ```bash
    uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
    uv run python scripts/check_versions.py
    ```
@@ -52,22 +56,28 @@ A version published to PyPI cannot be deleted and published again under the same
 
 ## Version text
 
-The version is defined once, as `__version__` in `src/webposture/__init__.py`, and `pyproject.toml` reads it from there when the package is built. Other files repeat it. `scripts/check_versions.py` reads those files and fails when one of them disagrees. It needs Python 3.11 or later and no installed package, and it opens no network connection. CI runs it on every push to `main` and on every pull request, and `tests/unit/test_version_text.py` runs the same checks with the test suite, which the Release workflow runs before it builds.
+The version is defined once, as `__version__` in `src/webposture/__init__.py`, and `pyproject.toml` reads it from there when the package is built. Other files repeat it. Two scripts keep them together, and the second takes its places and patterns from the first.
 
-| Place | What the script checks |
-| --- | --- |
-| `pyproject.toml` | It names no version of its own and reads the version from the package |
-| `server.json` | Both `version` values equal the version of the package |
-| `CHANGELOG.md` | `## [Unreleased]` comes first and the newest entry below it is the version of the package. Every entry has the form `## [version] - date` with a date that exists, entries run newest first, and each has its link at the end of the file |
-| `README.md`, `README.ko.md` | The sentence above the list of limitations names the version, and the roadmap has a row for it with the status `Released` (`공개`) |
-| `docs/sample-report` (four files), `src/webposture/demo_data` (two files) | The reports name the version of the package as the tool that wrote them |
-| Every document kept in English and Korean | The two versions name the same version numbers, of webposture and of other software |
-| The tag, with `--tag` | The tag is `v` followed by the version of the package |
+- `scripts/check_versions.py` reads those files and fails when one of them disagrees. It needs Python 3.11 or later and no installed package, and it opens no network connection. CI runs it on every push to `main` and on every pull request, and `tests/unit/test_version_text.py` runs the same checks with the test suite, which the Release workflow runs before it builds.
+- `scripts/bump_version.py` writes the new version into those files and then runs the check. It changes files only: it makes no commit, creates no tag and pushes nothing. `--dry-run` shows the changes and writes nothing.
 
-The script does not check the following.
+| Place | What `check_versions.py` checks | What `bump_version.py` writes |
+| --- | --- | --- |
+| `src/webposture/__init__.py` | The line `__version__` exists once; it is the value the other places are compared with | The new version |
+| `pyproject.toml` | It names no version of its own and reads the version from the package | Nothing |
+| `server.json` | Both `version` values equal the version of the package | Both values |
+| `CHANGELOG.md` | `## [Unreleased]` comes first and the newest entry below it is the version of the package and is not empty. Every entry has the form `## [version] - date` with a date that exists, entries run newest first, and each has its link at the end of the file | The section under `## [Unreleased]` becomes the entry of the new version, dated today (`--date` sets another date), an empty `## [Unreleased]` stays above it, and the link is added. The text of the entry is not written by the command |
+| `README.md`, `README.ko.md` | The sentence above the list of limitations names the version, and the roadmap has a row for it with the status `Released` (`공개`) | The version in that sentence. A roadmap row that exists gets the status; a new row is added from `--scope-en` and `--scope-ko` |
+| `docs/sample-report` (four files), `src/webposture/demo_data` (two files) | The reports name the version of the package as the tool that wrote them | The files are written again by the tests that keep them up to date, which needs the project environment (`uv run`). `--no-samples` leaves them as they are |
+| Every document kept in English and Korean | The two versions name the same version numbers, of webposture and of other software | Nothing |
+| The tag, with `--tag` | The tag is `v` followed by the version of the package | Nothing |
 
-- Whether the text is right. The content of a changelog entry, the scope column of the roadmap and a statement such as "from 0.14.0" are compared between the two languages only, not with the code.
-- Files that name no version today, such as `Dockerfile`, `glama.json`, `uv.lock` and the skill. When a version is written into such a file, add the file to the script.
+`bump_version.py` stops and writes nothing when the new version is not above the current one, when nothing is written under `## [Unreleased]`, or when the roadmap has no row for the new version and no scope was given. When it has written the files and something remains, such as sample reports it could not regenerate, it lists what is left and ends with an error.
+
+Neither script covers the following.
+
+- Whether the text is right. The content of a changelog entry, the scope column of the roadmap and a statement such as "from 0.14.0" are compared between the two languages only, not with the code, and the command writes none of them apart from the scope it is given.
+- Files that name no version today, such as `Dockerfile`, `glama.json`, `uv.lock` and the skill. When a version is written into such a file, add the file to the check.
 - Anything outside the repository: whether a tag, a package on PyPI, a GitHub release or a Registry entry already exists, and pages elsewhere that quote the version.
 - Whether the sample reports match what the current code writes. `tests/unit/test_sample_report.py` checks that.
 
