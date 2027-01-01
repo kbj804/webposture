@@ -135,6 +135,14 @@ For Claude Desktop and other clients that use a JSON configuration, `db_audit` a
 
 A password written in a configuration file can be read by anyone who can read that file. An account made for the audit, with read rights only, limits what the password is worth.
 
+In Claude Code the extra is named in the same way, in the command that adds the server:
+
+```bash
+claude mcp add webposture --env WEBPOSTURE_MCP_PATHS=/srv/audit -- uvx --from "webposture[mcp,dbaudit]" webposture mcp
+```
+
+A server that was started without the extra returns an error result from `db_audit` before any connection is made. The result says that the database driver is not installed and names `pip install 'webposture[dbaudit]'`. That command applies to an installation made with `pip`. When the client starts the server with `uvx`, the extra is added by changing the `--from` argument as above and adding the server again.
+
 ## Running in a container
 
 The repository holds a `Dockerfile` that builds an image of the server. No image is published to a registry, so the image is built from the repository. The build installs the dependency versions recorded in `uv.lock`, and the server runs in the container under an account without root rights.
@@ -223,7 +231,7 @@ The other arguments are those of the command.
 | Tool | Arguments | Notes |
 | --- | --- | --- |
 | `inspect` | `nginx`, `apache`, `tomcat`, `iis` (paths) | Without a path the servers of this machine are found in the usual places, and `nginx -v` or the Apache control program is run for the installed version. With a path only the configuration named is inspected and no program is run |
-| `audit` | `root` (path) | Without `root` this machine is read from `/`, which can take a minute. `root` names a directory that holds a copied set of settings |
+| `audit` | `root` (path) | Without `root` this machine is read from `/`, which can take a minute. `root` names a directory that holds a copied set of settings. The audit applies the rules of the operating system the server runs on and does not detect the operating system of the copy. A copy is therefore judged only when the server runs on Linux, Solaris, AIX or HP-UX, and it should come from the same operating system. On any other operating system, macOS included, every item is "could not check", also for a copy taken from a Linux server |
 | `windows_audit` | None | Runs only when the server runs on Windows. Elsewhere the result is an error |
 | `db_audit` | `product` (`postgres` or `mysql`, required), `user` (required), `host`, `port`, `dbname` | The session is read-only and only statements that read, such as SELECT and SHOW, are run. Needs the `dbaudit` extra |
 | `net_audit` | `config` (path, required), `vendor` (`cisco`) | Reads the file only and connects to no device. A file larger than 5 MB is refused |
@@ -236,7 +244,7 @@ What each audit judges, and what it leaves to a person, is set out in the [KISA 
 
 `assess_init` returns the blank assessment worksheet as YAML text. `result` (a saved scan result) and `inspection` (a saved inspection) are optional paths, as for `webposture assess init`. The server writes no file. The client or the user saves the text, a person fills it in, and `report` puts it into the HTML report.
 
-`report` reads a scan result saved as JSON and makes the report again.
+`report` reads a scan result saved as JSON and makes the report again. The report is written in the language of the scan that produced the result, which the saved result records in `language`. `lang` does not change it: `lang` decides only the language of the confirmation and of an error result.
 
 | Argument | Meaning |
 | --- | --- |
@@ -251,7 +259,7 @@ The HTML report is about 130 kB, which is more than a client usually accepts as 
 
 ## Language
 
-Tool names, tool descriptions and the server instructions are in English in both languages. Their reader is the model, and they are treated like the codes in JSON. Sentences in a result (messages, the report, check titles and fixes) are written in the language named by `lang`. Calls that overlap are each answered in their own language.
+Tool names, tool descriptions and the server instructions are in English in both languages. Their reader is the model, and they are treated like the codes in JSON. Sentences in a result (messages, the report, check titles and fixes) are written in the language named by `lang`. The one exception is the report that `report` makes from a saved result, which keeps the language of that result. Calls that overlap are each answered in their own language.
 
 ## Safeguards
 
@@ -274,4 +282,6 @@ Tool names, tool descriptions and the server instructions are in English in both
 - A scan or an audit that has started runs to its end even if the client cancels the call.
 - `db_audit` judges PostgreSQL and MySQL, and `net_audit` judges Cisco IOS, as on the command line. `db_audit` does not prompt for a password.
 - `demo` returns Markdown only, and `report` does not return HTML as a result. The JSON and HTML forms of the example report are available from `webposture demo`.
-- The server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py` and `tests/unit/test_mcp_local.py`). The local tools are tested with configuration files, file trees and database answers prepared for the tests. `db_audit` has not been run through the server against a running database, and `windows_audit` has not been run through the server on Windows. The server has not been run end to end in Claude Desktop or Claude Code.
+- The server is tested with the client of the MCP Python SDK, in process and over standard input and output (`tests/unit/test_mcp_server.py` and `tests/unit/test_mcp_local.py`). The local tools are tested with configuration files, file trees and database answers prepared for the tests. `db_audit` has not been run through the server against a running database, and `windows_audit` has not been run through the server on Windows.
+- Version 0.15.0 was run in Claude Code 2.1.358 on macOS on 1 January 2027. The server was added with the command under [Claude Code](#claude-code), with `WEBPOSTURE_MCP_PATHS` and `WEBPOSTURE_HOME` set, and a non-interactive session (`claude -p`) called all fourteen tools with files made up for the run. Twelve tools returned the expected result or the expected refusal: `list_domains`, `list_checks`, `explain_check`, `demo`, `assess_init`, `start_verification`, `check_verification`, `scan` (refused for a domain that was not verified), `inspect` (a configuration inside the listed directory was judged and a path outside it was refused), `net_audit` (none of the made-up secrets appeared in the result), `report` (Markdown, and HTML written to a new file) and `windows_audit` (an error result, because the machine was not Windows). `audit` was called with a copy of Linux settings and returned "could not check" for every item, because the server ran on macOS. `db_audit` refused a host that was not listed, and made no connection to this machine because the server had been started without the `dbaudit` extra.
+- Not run in Claude Code: a scan of a verified domain, `db_audit` against a running database, the verdicts of `audit` on a supported operating system, `windows_audit` on Windows, and the interactive screen. The server has not been run in Claude Desktop.
