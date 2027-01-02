@@ -102,6 +102,8 @@ def test_a_copy_without_the_shadow_file_does_not_pass_the_shadow_item(tmp_path: 
     found = {f.code: f for f in run_audit(root, os_name="Linux", copy=True).findings}
     assert found["U-18"].status is UNKNOWN
     assert "/etc/shadow" in found["U-18"].summary
+    # The sentence of the held-back pass is not repeated: it would read "not applicable".
+    assert "해당 없음" not in found["U-18"].summary
     # Items that do not read the absent file are judged as before.
     assert found["U-16"].status is PASS, found["U-16"].summary
     assert found["U-19"].status is PASS, found["U-19"].summary
@@ -136,3 +138,9 @@ def test_a_whole_copy_passes_and_carries_the_note_on_copies(tmp_path: Path) -> N
     assert any("설정 사본을 점검했습니다" in note for note in result.notes)
     host = run_audit(tmp_path, os_name="Linux")
     assert all("설정 사본을 점검했습니다" not in note for note in host.notes)
+
+
+def test_the_result_of_a_copy_does_not_name_this_computer(tmp_path: Path) -> None:
+    root = build(tmp_path)
+    assert run_audit(root, os_name="Linux", copy=True).hostname == ""
+    assert run_audit(root, os_name="Linux").hostname != ""

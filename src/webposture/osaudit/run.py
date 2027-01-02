@@ -246,7 +246,8 @@ def run_audit(root: Path | str = "/", *, os_name: str | None = None, copy: bool 
         tool_version=__version__,
         audited_at=datetime.now(UTC),
         language=get_language(),
-        hostname=socket.gethostname(),
+        # A copied tree is not this computer, so its result does not carry this computer's name.
+        hostname="" if copy else socket.gethostname(),
         os_name=name,
         findings=tuple(findings),
         notes=tuple(notes),

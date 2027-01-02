@@ -3,7 +3,7 @@
   "name": "io.github.kbj804/webposture",
   "title": "webposture",
   "description": "Web security, post-quantum readiness and KISA server audits for hosts you have verified you own",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "websiteUrl": "https://webposture.aloui.kr",
   "repository": {
     "url": "https://github.com/kbj804/webposture",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "webposture",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {

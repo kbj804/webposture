@@ -144,10 +144,12 @@ class OsAudit(BaseModel):
     audited_at: datetime
     language: str
     hostname: str
-    """The name of the machine the audit ran on. It is not checked against any domain."""
+    """The name of the machine the audit ran on. It is not checked against any domain.
+    Empty for a copied tree of settings, which is not that machine."""
 
     os_name: str
-    """The operating system judged, as reported by the host (e.g. ``Linux``)."""
+    """The operating system judged (e.g. ``Linux``): the one the host reports, or for a
+    copied tree the one its ``/etc/os-release`` names."""
 
     findings: tuple[OsFinding, ...] = ()
     notes: tuple[str, ...] = Field(default=())
@@ -197,12 +199,12 @@ def os_hold_back_copy(result: OsFinding, missing: list[str]) -> OsFinding:
         code=result.code,
         status=ItemStatus.UNKNOWN,
         summary=tr(
-            f"사본에 이 항목이 읽는 파일({names})이 없어 양호로 판정하지 않았습니다. 호스트에 "
-            "항상 있는 파일이므로 사본이 설정의 일부만 담은 것으로 봅니다. 읽은 범위에서는 "
-            f"다음과 같습니다: {result.summary}",
+            f"사본에 이 항목이 읽는 파일({names})이 없어 판정하지 않았습니다. 호스트에 항상 "
+            "있는 파일이므로 사본이 설정의 일부만 담은 것으로 봅니다. 이 파일을 포함한 "
+            "사본으로 다시 점검하십시오.",
             f"The copy does not hold a file this item reads ({names}), so the item is not "
-            "judged a pass. Every host has this file, so the copy is taken to hold only "
-            f"part of the settings. Within what was read: {result.summary}",
+            "judged. Every host has this file, so the copy is taken to hold only part of "
+            "the settings. Audit a copy that holds the file.",
         ),
         evidence=result.evidence,
     )
