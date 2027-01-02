@@ -143,6 +143,8 @@ claude mcp add webposture --env WEBPOSTURE_MCP_PATHS=/srv/audit -- uvx --from "w
 
 이 추가 의존성 없이 실행한 서버에서 `db_audit`는 데이터베이스에 접속하기 전에 오류 결과를 반환합니다. 결과는 데이터베이스 드라이버가 설치되지 않았음을 알리고 `pip install 'webposture[dbaudit]'`를 안내합니다. 이 명령은 `pip`로 설치한 경우에 해당합니다. 클라이언트가 `uvx`로 서버를 실행하는 경우에는 위와 같이 `--from` 인자를 바꾸어 서버를 다시 추가합니다.
 
+이 추가 의존성의 데이터베이스 드라이버는 특정 파이썬 버전용으로 배포됩니다. `uvx`가 선택한 파이썬에 맞는 드라이버 파일이 없으면 `uvx`는 `dbaudit` 추가 의존성이 없는 이전 버전의 webposture를 선택할 수 있으며, 이때 경고만 출력합니다. `uvx`가 파이썬 3.14의 free-threaded 빌드를 선택한 컴퓨터에서 위 인자를 그대로 사용한 실행에서는 0.7.0이 실행되었습니다. 파이썬 버전을 지정하면(`uvx --python 3.13 --from "webposture[mcp,dbaudit]" webposture mcp`) 현재 버전이 실행되었고, `--from` 인자에 webposture 버전을 지정하면(`webposture[mcp,dbaudit]==<version>`) 이전 버전이 실행되는 대신 오류로 종료되었습니다. 같은 인자로 `webposture --version`을 실행하면 `uvx`가 실행하는 버전을 확인할 수 있습니다.
+
 ## 컨테이너에서 실행
 
 저장소에는 서버 이미지를 빌드하는 `Dockerfile`이 있습니다. 레지스트리에 게시된 이미지는 없으므로 이미지는 저장소에서 빌드합니다. 빌드는 `uv.lock`에 기록된 버전의 의존성을 설치하며, 서버는 컨테이너 안에서 루트 권한이 없는 계정으로 실행됩니다.
@@ -180,7 +182,9 @@ docker build -t webposture-mcp .
 docker run -i --rm -v /etc/nginx:/audit/nginx:ro -e WEBPOSTURE_MCP_PATHS=/audit webposture-mcp
 ```
 
-이미지는 빌드한 뒤 MCP 파이썬 SDK의 클라이언트로 도구를 호출하여 확인했습니다. Claude Desktop과 Claude Code에서는 실행해 보지 않았습니다.
+마운트한 사본을 판정할 때에는 두 가지를 고려해야 합니다. `audit`에서 파일의 소유자를 판정하는 항목은 컨테이너에 보이는 소유자를 사용합니다. 마운트가 호스트의 소유자를 유지하지 않으면 이 항목은 파일의 내용과 관계없이 "취약"으로 보고됩니다. macOS의 Docker Desktop에서는 마운트한 파일이 컨테이너 계정의 소유로 보였으며, U-15, U-16, U-19가 "취약"으로 보고되었습니다. 사본에 없는 파일이 필요한 항목은 그 파일이 없는 호스트와 같이 판정하며, 파일의 소유자와 권한을 보는 항목에서는 양호가 됩니다. 따라서 사본에는 일부 파일만이 아니라 항목이 읽는 파일을 모두 포함해야 합니다.
+
+이미지는 빌드한 뒤 MCP 파이썬 SDK의 클라이언트로 도구를 호출하여 확인했습니다. 0.15.0으로 빌드한 이미지는 Claude Code에서도 실행했으며, 그 결과는 [한계](#한계) 절에 기재했습니다. Claude Desktop에서는 실행해 보지 않았습니다.
 
 ## 도구 설명
 
@@ -282,6 +286,7 @@ HTML 리포트는 약 130kB로, 클라이언트가 도구 결과로 받는 통�
 - 시작된 점검은 클라이언트가 호출을 취소해도 끝까지 실행됩니다. 로컬 점검도 같습니다.
 - `db_audit`는 PostgreSQL과 MySQL을, `net_audit`는 Cisco IOS를 판정하며 이는 명령줄과 같습니다. `db_audit`는 비밀번호 입력을 요청하지 않습니다.
 - `demo`는 Markdown만 반환하며, `report`는 HTML을 결과로 반환하지 않습니다. 예시 리포트의 JSON과 HTML 형식은 `webposture demo`로 확인할 수 있습니다.
-- 서버는 MCP 파이썬 SDK의 클라이언트를 사용하여 프로세스 내부와 표준 입출력 두 가지 방식으로 테스트했습니다(`tests/unit/test_mcp_server.py`, `tests/unit/test_mcp_local.py`). 로컬 도구는 테스트용으로 준비한 설정 파일, 파일 트리, 데이터베이스 응답으로 테스트했습니다. 실행 중인 데이터베이스에 대한 `db_audit`와 Windows에서의 `windows_audit`는 서버를 통해 실행해 보지 않았습니다.
+- 서버는 MCP 파이썬 SDK의 클라이언트를 사용하여 프로세스 내부와 표준 입출력 두 가지 방식으로 테스트했습니다(`tests/unit/test_mcp_server.py`, `tests/unit/test_mcp_local.py`). 로컬 도구는 테스트용으로 준비한 설정 파일, 파일 트리, 데이터베이스 응답으로 테스트했습니다. Windows에서의 `windows_audit`는 서버를 통해 실행해 보지 않았습니다. 실행 중인 데이터베이스에 대한 `db_audit`는 아래의 2027년 1월 2일 실행에서만 서버를 통해 실행했으며, 대상은 PostgreSQL이고 MySQL은 포함하지 않습니다.
 - 0.15.0을 2027년 1월 1일에 macOS의 Claude Code 2.1.358에서 실행했습니다. [Claude Code](#claude-code) 절의 명령에 `WEBPOSTURE_MCP_PATHS`와 `WEBPOSTURE_HOME`을 지정하여 서버를 추가하고, 비대화형 실행(`claude -p`)에서 확인용으로 작성한 파일로 도구 14개를 모두 호출했습니다. 12개 도구는 예상한 결과 또는 예상한 거부를 반환했습니다. `list_domains`, `list_checks`, `explain_check`, `demo`, `assess_init`, `start_verification`, `check_verification`, `scan`(인증하지 않은 도메인을 거부), `inspect`(지정된 디렉터리 안의 설정을 판정하고 그 밖의 경로를 거부), `net_audit`(확인용으로 작성한 비밀 값이 결과에 나타나지 않음), `report`(Markdown 반환, HTML은 새 파일로 기록), `windows_audit`(Windows가 아니므로 오류 결과)가 이에 해당합니다. `audit`는 Linux 설정 사본을 지정하여 호출했으나, 서버가 macOS에서 실행 중이었으므로 모든 항목을 "점검 불가"로 반환했습니다. `db_audit`는 지정되지 않은 호스트를 거부했으며, 서버를 `dbaudit` 추가 의존성 없이 실행했으므로 이 컴퓨터에 대한 접속은 이루어지지 않았습니다.
-- Claude Code에서 실행해 보지 않은 것은 인증한 도메인의 점검, 실행 중인 데이터베이스에 대한 `db_audit`, 지원하는 운영체제에서의 `audit` 판정, Windows에서의 `windows_audit`, 대화형 화면입니다. Claude Desktop에서는 서버를 실행해 보지 않았습니다.
+- `audit`와 `db_audit`를 확인하기 위하여 0.15.0을 2027년 1월 2일에 macOS의 Claude Code 2.1.358에서 다시 실행했습니다. 비대화형 실행(`claude -p`)에서 설정 파일(`--mcp-config`와 `--strict-mcp-config`)로 서버 두 개를 불러왔습니다. 하나는 [컨테이너에서 실행](#컨테이너에서-실행) 절의 이미지를 0.15.0의 소스로 빌드하고 확인용으로 작성한 Linux 설정 사본을 읽기 전용으로 마운트한 것이며, 다른 하나는 `uvx --python 3.13 --from "webposture[mcp,dbaudit]" webposture mcp`로 실행한 서버입니다. `root`에 마운트한 사본을 지정한 `audit`는 67개 항목을 모두 판정했으며("취약" 10, "확인 필요" 13, 양호 44), 확인용으로 사본에 넣은 설정인 SSH의 root 로그인 허용, 비밀번호 최대 사용 기간, UID가 0인 두 번째 계정, 같은 UID를 쓰는 계정을 "취약"으로 보고했습니다. `root`를 지정하지 않은 `audit`는 컨테이너의 파일 시스템을 판정했습니다("취약" 5, "확인 필요" 16, "점검 불가" 1, 양호 45). `db_audit`는 이 실행을 위하여 시작했고 자체 데이터가 없는 PostgreSQL 17 서버를 대상으로 호출했으며, 요약("취약" 1, "확인 필요" 9, 양호 2, 해당 없음 14)과 JSON 형식의 결과를 반환했습니다. 이 실행에 사용한 비밀번호는 결과, 점검 기록, 데이터베이스의 로그 어디에도 나타나지 않았습니다. 닫힌 포트에 대한 호출은 접속 실패를 반환했습니다.
+- Claude Code에서 실행해 보지 않은 것은 인증한 도메인의 점검, 운영 중인 서버에서의 `audit`, MySQL 또는 운영 중인 데이터베이스에 대한 `db_audit`, Windows에서의 `windows_audit`, 대화형 화면입니다. Claude Desktop에서는 서버를 실행해 보지 않았습니다.
