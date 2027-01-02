@@ -6,6 +6,13 @@ Notable changes to this project. Each release has an English summary below the K
 
 ## [Unreleased]
 
+### 문서
+- MCP 문서(영어·한국어)의 한계 절에 0.16.0의 MCP 도구 `audit`를 macOS의 Claude Code 2.1.358에서 설정 사본으로 호출한 결과를 기재했습니다. Linux 설정 사본과 그 사본에서 `/etc/os-release`를 제거한 사본 모두 명령줄과 같은 판정을 반환했으며, 결과의 `hostname`은 빈 값이었습니다. 동작은 변경하지 않았습니다.
+
+### English summary
+
+The limitations in the MCP document (English and Korean) now record that the MCP tool `audit` of 0.16.0 was called with a copy of settings in Claude Code 2.1.358 on macOS. A copy of Linux settings and the same copy without `/etc/os-release` both returned the same verdicts as the command line, and the `hostname` of the results was empty. No behaviour changed.
+
 ## [0.16.0] - 2027-01-02
 
 ### 추가
