@@ -52,7 +52,7 @@ from webposture.models import Report
 from webposture.netaudit.model import NET_ITEMS, Vendor, vendor_label
 from webposture.netaudit.run import render_net_audit, run_net_audit
 from webposture.osaudit.model import OS_ITEMS
-from webposture.osaudit.run import render_audit, run_audit
+from webposture.osaudit.run import is_copy, render_audit, run_audit
 from webposture.report.html import ComparisonError, guide, render_html
 from webposture.report.load import ResultFileError, load_result
 from webposture.report.render import render_markdown
@@ -444,7 +444,7 @@ def os_audit(*, root: str | None, result_format: ResultFormat) -> str:
         result = run_audit(Path("/"))
     else:
         with confine.confined(allowed_directories()):
-            result = run_audit(root_path)
+            result = run_audit(root_path, copy=is_copy(root_path))
     if result_format == "json":
         return render_audit(result)
     rows = [

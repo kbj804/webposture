@@ -724,6 +724,16 @@ def test_a_copied_tree_is_not_labelled_with_this_machine(allowed: Path) -> None:
     assert "- Host:" not in summary
 
 
+def test_a_copied_tree_is_judged_as_a_copy(allowed: Path) -> None:
+    # The tree has an account file and no shadow file, so it holds only part of a host.
+    write(allowed / "etc" / "passwd", "root:x:0:0:root:/root:/bin/bash\n", mode=0o644)
+    document = json.loads(text(call("audit", {"root": str(allowed), "format": "json"})))
+    shadow = next(f for f in document["findings"] if f["code"] == "U-18")
+    assert shadow["status"] == "unknown"
+    summary = text(call("audit", {"root": str(allowed), "lang": "en"}))
+    assert "A copied tree of settings was audited." in summary
+
+
 def test_a_refusal_does_not_say_where_a_link_leads(allowed: Path, tmp_path: Path) -> None:
     target = write(tmp_path / "elsewhere" / "SECRET-TARGET-NAME" / "backup.sql", "x")
     link = allowed / "link.cfg"

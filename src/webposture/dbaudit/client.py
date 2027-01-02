@@ -107,7 +107,8 @@ class PostgresClient(DbClient):
         except ImportError as exc:  # pragma: no cover - exercised via the CLI message
             raise RuntimeError(
                 "psycopg is not installed; install the DBMS audit extra: "
-                "pip install 'webposture[dbaudit]'"
+                "pip install 'webposture[dbaudit]' (when the command is run with uvx, "
+                "name the extra in --from, for example --from 'webposture[dbaudit]')"
             ) from exc
         conn = psycopg.connect(
             host=host, port=port, dbname=dbname, user=user, password=password, autocommit=True
@@ -147,7 +148,8 @@ class MySQLClient(DbClient):
         except ImportError as exc:  # pragma: no cover - exercised via the CLI message
             raise RuntimeError(
                 "PyMySQL is not installed; install the DBMS audit extra: "
-                "pip install 'webposture[dbaudit]'"
+                "pip install 'webposture[dbaudit]' (when the command is run with uvx, "
+                "name the extra in --from, for example --from 'webposture[dbaudit]')"
             ) from exc
         conn = pymysql.connect(
             host=host, port=port, database=database, user=user, password=password, autocommit=True

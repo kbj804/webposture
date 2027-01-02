@@ -41,7 +41,7 @@ from webposture.models import Report, Target, severity_label
 from webposture.netaudit.model import BUILT_VENDORS, NET_ITEMS, NetAudit, Vendor, vendor_label
 from webposture.netaudit.run import render_net_audit, run_net_audit
 from webposture.osaudit.model import OS_ITEMS, OsAudit
-from webposture.osaudit.run import render_audit, run_audit
+from webposture.osaudit.run import is_copy, render_audit, run_audit
 from webposture.ownership.dns_verify import check_txt
 from webposture.ownership.domain import InvalidDomainError, parse_target
 from webposture.ownership.guard import (
@@ -1088,7 +1088,7 @@ def audit_command(
     lang: LangOption = None,
 ) -> None:
     _use_language(lang)
-    result = run_audit(root or Path("/"))
+    result = run_audit(root or Path("/"), copy=root is not None and is_copy(root))
     text = render_audit(result)
     if output == STDOUT:
         typer.echo(text, nl=False)

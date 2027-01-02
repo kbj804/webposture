@@ -183,3 +183,26 @@ def os_hold_back(result: OsFinding, gaps: list[str]) -> OsFinding:
         ),
         evidence=result.evidence,
     )
+
+
+def os_hold_back_copy(result: OsFinding, missing: list[str]) -> OsFinding:
+    """A pass judged on a copied tree that lacks a file every host has becomes "could not
+    check". ``missing`` names those files. A real host always has them, so their absence
+    shows that the copy holds only part of the settings, and a pass that rests on an
+    absent file says nothing about the host. Any fail or review stands."""
+    if not missing or result.status not in {ItemStatus.PASS, ItemStatus.NOT_APPLICABLE}:
+        return result
+    names = ", ".join(missing)
+    return OsFinding(
+        code=result.code,
+        status=ItemStatus.UNKNOWN,
+        summary=tr(
+            f"사본에 이 항목이 읽는 파일({names})이 없어 양호로 판정하지 않았습니다. 호스트에 "
+            "항상 있는 파일이므로 사본이 설정의 일부만 담은 것으로 봅니다. 읽은 범위에서는 "
+            f"다음과 같습니다: {result.summary}",
+            f"The copy does not hold a file this item reads ({names}), so the item is not "
+            "judged a pass. Every host has this file, so the copy is taken to hold only "
+            f"part of the settings. Within what was read: {result.summary}",
+        ),
+        evidence=result.evidence,
+    )
